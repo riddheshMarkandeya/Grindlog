@@ -38,6 +38,13 @@ describe("filterLabel", () => {
     expect(filterLabel({ playlist: 11 })).toBe("Ranked Doubles");
     expect(filterLabel({ playlist: 99 })).toBe("Unknown playlist (99)");
   });
+
+  test("the scope filters have their own names, so a typed-in one never shows its raw value", () => {
+    expect(filterLabel("classic")).toBe("Classic (2v2, 3v3)");
+    expect(filterLabel("classic-ranked")).toBe("Classic ranked");
+    expect(filterLabel("classic-casual")).toBe("Classic casual");
+    expect(filterLabel("duel")).toBe("Duel (1v1)");
+  });
 });
 
 describe("teammate in the URL", () => {
@@ -185,7 +192,13 @@ describe("teammateMissing", () => {
 
 describe("filter in the URL", () => {
   test("a filter round-trips through its query value", () => {
-    for (const f of ["everything", "ranked", "casual", "extra", "private", { playlist: 53 }] as const) expect(parseFilter(filterValue(f))).toEqual({ filter: f, bad: false });
+    for (const f of ["everything", "ranked", "casual", "extra", "private", "classic", "classic-ranked", "classic-casual", "duel", { playlist: 53 }, { playlist: 10 }] as const) {
+      expect(parseFilter(filterValue(f))).toEqual({ filter: f, bad: false });
+    }
+  });
+
+  test("a hidden or tournament playlist can't be picked singly: it falls back and says so", () => {
+    for (const id of ["65", "81", "34", "22"]) expect(parseFilter(id, "classic")).toEqual({ filter: "classic", bad: true });
   });
 
   test("left out means everything; a bad value falls back to everything and says so", () => {

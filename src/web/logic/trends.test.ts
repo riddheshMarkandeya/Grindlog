@@ -47,6 +47,12 @@ describe("the URL", () => {
     expect(parse("x=auto").bad).toEqual([]);
   });
 
+  test("a hidden playlist is a bad filter: the default stands in", () => {
+    const { state, bad } = parse("filter=65");
+    expect(state.filter).toBe("ranked");
+    expect(bad).toEqual(["filter"]);
+  });
+
   test("round trip, defaults left out", () => {
     const state: TrendsState = { spec: { kind: "week", day: "2026-10-26" }, filter: { playlist: 13 }, teammate: { friends: ["Epic|sam|0"] }, metric: "saves", year: 2025, x: "match" };
     expect(trendsPath(state)).toBe("/trends?kind=week&day=2026-10-26&filter=13&with=Epic%7Csam%7C0&metric=saves&year=2025&x=match");

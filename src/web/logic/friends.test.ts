@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { carryRest, decided, evenShare, diffText, modeSwitch, namedPairs, overtimeNote, pageOf, pickKind, pickMode, pickSize, recordText, shareTitle, sideCopy, winPctText } from "./friends";
+import { carryRest, decided, evenShare, diffText, friendRowFilter, modeSwitch, namedPairs, overtimeNote, pageOf, pickKind, pickMode, pickSize, recordText, shareTitle, sideCopy, winPctText } from "./friends";
 
 describe("pager", () => {
   test("ten a page, clamped to the pages there are", () => {
@@ -150,5 +150,13 @@ describe("overtime and compare text", () => {
     expect(diffText(99.5, 100.2)).toEqual({ text: "−1", dir: -1 });
     expect(diffText(100.2, 100)).toEqual({ text: "0", dir: 0 });
     expect(diffText(99.5, 98.25)).toEqual({ text: "+1.25", dir: 1 });
+  });
+});
+
+describe("match row link", () => {
+  test("a pickable playlist links under itself; a hidden, unmapped or missing one under everything", () => {
+    expect(friendRowFilter(11)).toEqual({ playlist: 11 });
+    expect(friendRowFilter(6)).toEqual({ playlist: 6 });
+    for (const id of [65, 999, null]) expect(friendRowFilter(id)).toBe("everything");
   });
 });

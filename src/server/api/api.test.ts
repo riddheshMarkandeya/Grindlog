@@ -194,6 +194,9 @@ describe("endpoints", () => {
     expect(await bad.json()).toMatchObject({ error: "bad_request", issues: [{ path: ["from"] }] });
     expect(logger.lines.find((l) => l.event === "bad_request")?.fields).toMatchObject({ route: "/api/sessions", issues: ["from"] });
     expect((await fetch(url("/api/period?kind=decade"))).status).toBe(400);
+    // A hidden playlist can't be picked singly; a scope filter can.
+    for (const path of ["/api/period?kind=all&filter=65", "/api/sessions?from=2026-10-01&to=2026-10-31&filter=34"]) expect((await fetch(url(path))).status, path).toBe(400);
+    for (const path of ["/api/period?kind=all&filter=classic", "/api/sessions?from=2026-10-01&to=2026-10-31&filter=classic"]) expect((await fetch(url(path))).status, path).toBe(200);
     for (const year of ["0999", "26", "2026.5", ""]) expect((await fetch(url(`/api/played-days?year=${year}`))).status, year).toBe(400);
     for (const path of ["/api/sessions/nope", "/api/matches/nope", "/api/period?kind=season&season=99", "/api/nothing"]) {
       const res = await fetch(url(path));

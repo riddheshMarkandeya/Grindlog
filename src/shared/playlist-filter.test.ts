@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { inFilter, playlistsPresent, type PlaylistFilter } from "./playlist-filter";
+import { inFilter, inFriendsSet, inTiltPool, isCounted, isHidden, playlistsPresent, type PlaylistFilter } from "./playlist-filter";
 
 // One id per group, plus the second private id and an unmapped one.
 const RANKED = 13;
@@ -12,13 +12,21 @@ const TOURNAMENT = 34;
 const OFFLINE = 8;
 const UNKNOWN = 999;
 
-const filters: PlaylistFilter[] = ["everything", "ranked", "casual", "extra", "private"];
+const DUEL = 1;
+const RANKED_DUEL = 10;
+const HONOR_DUEL = 53;
+const RANKED_HOOPS = 27;
+const CASUAL_QUADS = 4;
+const ROCKET_LABS = 16;
+const CUSTOM_TOURNAMENT = 22;
+
+const filters: PlaylistFilter[] = ["everything", "ranked", "casual", "extra", "private", "classic", "classic-ranked", "classic-casual", "duel"];
 const matching = (id: number | null) => filters.filter((f) => inFilter(id, f));
 
 describe("inFilter", () => {
   test.each([
-    [RANKED, ["everything", "ranked"]],
-    [CASUAL, ["everything", "casual"]],
+    [RANKED, ["everything", "ranked", "classic", "classic-ranked"]],
+    [CASUAL, ["everything", "casual", "classic", "classic-casual"]],
     [EXTRA, ["everything", "extra"]],
     [LTM, ["everything", "extra"]],
     [PRIVATE, ["private"]],
@@ -27,6 +35,14 @@ describe("inFilter", () => {
     [OFFLINE, []],
     [UNKNOWN, ["everything"]],
     [null, ["everything"]],
+    [DUEL, ["everything", "casual", "duel"]],
+    [RANKED_DUEL, ["everything", "ranked", "duel"]],
+    // The old values keep their meaning until their readers move: Honor Duel is still extra,
+    // Ranked Hoops still ranked and Casual Quads still casual, though none is Classic.
+    [HONOR_DUEL, ["everything", "extra", "duel"]],
+    [RANKED_HOOPS, ["everything", "ranked"]],
+    [CASUAL_QUADS, ["everything", "casual"]],
+    [ROCKET_LABS, ["everything", "extra"]],
   ] as const)("playlist %s is in %j", (id, expected) => {
     expect(matching(id)).toEqual(expected);
   });
@@ -43,9 +59,42 @@ describe("inFilter", () => {
   });
 });
 
+describe("scope predicates", () => {
+  // [isCounted, inFriendsSet, inTiltPool, isHidden]: one row per scope, plus unmapped and null.
+  test.each([
+    ["classic", RANKED, [true, true, true, false]],
+    ["duel", DUEL, [true, true, true, false]],
+    ["extra", EXTRA, [true, true, true, false]],
+    ["hidden", LTM, [false, false, true, true]],
+    ["tournament", TOURNAMENT, [false, false, true, true]],
+    ["private", PRIVATE, [false, true, false, false]],
+    ["offline", OFFLINE, [false, false, false, false]],
+    ["unmapped", UNKNOWN, [false, false, true, true]],
+    ["null", null, [false, false, true, true]],
+  ] as const)("%s (%s)", (_scope, id, expected) => {
+    expect([isCounted(id), inFriendsSet(id), inTiltPool(id), isHidden(id)]).toEqual(expected);
+  });
+
+  test("the odd ids: Honor Duel, Ranked Hoops and Casual Quads are counted, Rocket Labs 16 is hidden", () => {
+    for (const id of [HONOR_DUEL, RANKED_HOOPS, CASUAL_QUADS]) expect(isCounted(id)).toBe(true);
+    expect(isHidden(ROCKET_LABS)).toBe(true);
+    expect(isCounted(ROCKET_LABS)).toBe(false);
+  });
+
+  test("everything is Tilt's pool", () => {
+    for (const id of [...[1, 2, 3, 4, 6, 7, 8, 16, 22, 26, 27, 34, 38, 53, 65, 999], null]) {
+      expect(inFilter(id, "everything")).toBe(inTiltPool(id));
+    }
+  });
+});
+
 describe("playlistsPresent", () => {
   test("distinct, sorted, without nulls", () => {
     expect(playlistsPresent([13, null, 3, 13, 26, 3])).toEqual([3, 13, 26]);
     expect(playlistsPresent([])).toEqual([]);
+  });
+
+  test("without hidden or tournament ids", () => {
+    expect(playlistsPresent([13, LTM, TOURNAMENT, CUSTOM_TOURNAMENT, ROCKET_LABS, UNKNOWN, 6])).toEqual([6, 13]);
   });
 });

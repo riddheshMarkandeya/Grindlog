@@ -831,12 +831,12 @@ export const RULES: readonly Rule[] = [
   {
     id: "playlist_filters",
     area: "queries",
-    rule: "Everything leaves out private (6, 26) and offline playlists; ranked is the ranked group without Official Tournament; casual is ids 1–4; extra modes include the LTMs; any single playlist can be picked.",
+    rule: "Everything leaves out private (6, 26) and offline playlists; ranked is the ranked group without Official Tournament; casual is ids 1–4; extra modes include the LTMs. Classic is the classic scope, Classic ranked and Classic casual split it by the ranked flag, and Duel is the duel scope. The counted set is Classic, Duel and Extra scopes; Friends' set is the counted set plus private; Tilt's pool is every playlist but private and offline. A single playlist can be picked unless it's hidden or a tournament.",
     checks: [],
     evidence: "Friends' lobbies and bot games would skew overall stats and the baseline, and extra modes per-game stats (map; user's choices); Official Tournament has its own rank.",
-    version: 1,
+    version: 2,
     applied: "read",
-    refs: [MAP, PLAN_WP5AA],
+    refs: [MAP, PLAN_WP5AA, PLAYLIST_SCOPE_MAP],
   },
   {
     id: "baseline_30_day",

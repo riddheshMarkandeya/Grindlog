@@ -131,11 +131,19 @@ const SECTIONS: readonly { label: string; all: FilterOption | null; has: Has; si
 
 const EVERYTHING: FilterOption = { value: "everything", label: "Everything (excl. private)" };
 
+// Not in the dropdown yet; named so a typed-in one reads as itself there and on the share card.
+const SCOPE_LABELS: Readonly<Record<string, string>> = {
+  classic: "Classic (2v2, 3v3)",
+  "classic-ranked": "Classic ranked",
+  "classic-casual": "Classic casual",
+  duel: "Duel (1v1)",
+};
+
 /** A filter's name where no dropdown is beside it to explain it. */
 export function filterLabel(filter: PlaylistFilter): string {
   if (typeof filter === "object") return playlistInfo(filter.playlist).name;
   if (filter === "everything") return EVERYTHING.label;
-  return SECTIONS.find((s) => s.all?.value === filter)?.all?.label ?? filter;
+  return SECTIONS.find((s) => s.all?.value === filter)?.all?.label ?? SCOPE_LABELS[filter] ?? filter;
 }
 
 export function filterOptions(present: readonly number[], selected: PlaylistFilter): FilterGroup[] {

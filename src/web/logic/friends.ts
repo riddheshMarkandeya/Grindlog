@@ -1,6 +1,7 @@
 // The Friends pages' display logic: the head-to-head pager, the team size × Online/Private switch
 // over the modes a friend has, carry bars, records as text, and the words that change between one
 // friend's page and a pair's. The Recap's Contribution panel uses the switch and the carry bars too.
+import { isHidden, type PlaylistFilter } from "../../shared/playlist-filter";
 import type { FriendDetail } from "../../shared/schemas/responses";
 import { decimal, pctText, WHOLE_FROM, whole } from "./format";
 import { pct } from "./recap";
@@ -10,6 +11,10 @@ type Size = "2" | "3" | "4";
 type Kind = "online" | "private";
 
 export const PAGE_SIZE = 10;
+
+/** The filter a match row's link opens the Recap under: its playlist, or everything when that can't be picked singly. */
+export const friendRowFilter = (playlistId: number | null): PlaylistFilter =>
+  playlistId === null || isHidden(playlistId) ? "everything" : { playlist: playlistId };
 
 /** One page of rows, the page clamped to those there are (at least one, if empty). */
 export function pageOf<T>(rows: readonly T[], page: number): { rows: T[]; page: number; pages: number } {

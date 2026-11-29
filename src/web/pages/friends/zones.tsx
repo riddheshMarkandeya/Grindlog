@@ -17,7 +17,7 @@ import { Scorebug } from "../../components/Scorebug";
 import { Section } from "../../components/Section";
 import { Tile, Tiles } from "../../components/Tile";
 import { dateLabel, decimal, durationText, plural, whole } from "../../logic/format";
-import { decided, diffText, MODE_LABEL, overtimeNote, PAGE_SIZE, pageOf, pickMode, recordLabel, recordText, sideCopy, winPctText, type Mode, type SideCopy } from "../../logic/friends";
+import { decided, diffText, friendRowFilter, MODE_LABEL, overtimeNote, PAGE_SIZE, pageOf, pickMode, recordLabel, recordText, sideCopy, winPctText, type Mode, type SideCopy } from "../../logic/friends";
 import { letter, pct, recapPath } from "../../logic/recap";
 import styles from "./Friends.module.css";
 
@@ -247,7 +247,7 @@ function Matches({ matches, friends }: { matches: AgainstSide["matches"]; friend
               <tr key={m.guid}>
                 <td>
                   {m.sessionKey === null ? day(m.startedAt) : (
-                    <Link to={recapPath(m.sessionKey, m.playlistId === null ? "everything" : { playlist: m.playlistId }, { match: m.guid })}>{day(m.startedAt)}</Link>
+                    <Link to={recapPath(m.sessionKey, friendRowFilter(m.playlistId), { match: m.guid })}>{day(m.startedAt)}</Link>
                   )}{" "}
                   <span className="muted">{m.label}</span>
                 </td>
