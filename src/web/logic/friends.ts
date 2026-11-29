@@ -1,6 +1,7 @@
 // The Friends pages' display logic: the head-to-head pager, the team size × Online/Private switch
-// over the modes a friend has, carry bars, records as text, and the words that change between one
-// friend's page and a pair's. The Recap's Contribution panel uses the switch and the carry bars too.
+// over the modes a friend has, carry bars, records as text, the words that change between one
+// friend's page and a pair's, and the filter a match row links under. The Recap's Contribution
+// panel uses the switch and the carry bars too.
 import { isHidden, type PlaylistFilter } from "../../shared/playlist-filter";
 import type { FriendDetail } from "../../shared/schemas/responses";
 import { decimal, pctText, WHOLE_FROM, whole } from "./format";

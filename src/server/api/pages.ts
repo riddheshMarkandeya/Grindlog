@@ -97,7 +97,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
   }
 
   /** The newest session with a match you played under the filters, however old (null when there's
-   *  none), and the playlists of every match you played. */
+   *  none), and the playlists of every match you played that can be picked (hidden ones left out). */
   function latest(filter: PlaylistFilter, teammate: TeammateFilter = "anyone"): LatestSession {
     const idx = index();
     return {

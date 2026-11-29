@@ -8,7 +8,7 @@ priority Low/Med/High; effort Trivial/Standard/Substantial/TBD.
 Order agreed with the user on 2026-11-26; each step is an item below. Take them in order.
 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
-2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate) is done. Next: WP2, the scope model.
+2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate) and WP2 (scope model) are done. Next: WP3, current and latest session.
 3. Demo stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
@@ -136,11 +136,12 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   and Extra apart; LTMs, unmapped ids and tournaments are hidden. It's a read-side rule, so nothing is deleted.
   Take the WPs in order. Each is planned in its own session from the map's Decisions and its Notes (build notes,
   then the final build order with each WP's rule bumps):
-  - **[feature, Med, Standard]** WP2 Scope model (`scope` beside `group`, the shared predicates, the new values
-    (`duel` included) beside `everything`, `filterParam` rejects hidden ids).
   - **[feature, Med, Standard]** WP3 Current and latest session (`/api/sessions/current` without `filter`, the
     header chip following the Recap default, the button, Recap's "newer session" line). Lands before WP4.
   - **[feature, Med, Standard]** WP4 Dropdown, Settings rows (both with Duel (1v1)) and Classic defaults.
+    Since WP2, `playlistsPresent` drops hidden ids, so a history whose extra-group play is only LTMs or
+    Rocket Labs 16 has no "All extra modes" entry, though `?filter=extra` still matches them; WP4's Extra
+    scope leaves them out, which settles it.
   - **[feature, Med, Standard]** WP5 Clutch and Tilt (two rule commits).
   - **[feature, Med, Standard]** WP6 Hidden rows in sessions (`sessionDetail.uncounted`, tags that say why).
   - **[feature, Med, Standard]** WP7 Links and labels (the match-link helper, `MatchView`, share card label and slug).

@@ -5,7 +5,8 @@
 import { playlistInfo, type PlaylistGroup } from "./playlists";
 
 type GroupFilter = "ranked" | "casual" | "extra" | "private";
-type ScopeFilter = "classic" | "classic-ranked" | "classic-casual" | "duel";
+export const SCOPE_FILTERS = ["classic", "classic-ranked", "classic-casual", "duel"] as const;
+export type ScopeFilter = (typeof SCOPE_FILTERS)[number];
 export type PlaylistFilter = "everything" | GroupFilter | ScopeFilter | { playlist: number };
 
 // LTMs sit with the extra modes; Official Tournament has its own rank, so it isn't in "ranked".

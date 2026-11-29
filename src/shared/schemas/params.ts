@@ -2,14 +2,14 @@
 // real `YYYY-MM-DD`, a number is a whole number, a filter is one the logic knows.
 import { z } from "zod";
 import type { PeriodSpec } from "../periods";
-import { isHidden, type PlaylistFilter } from "../playlist-filter";
+import { isHidden, SCOPE_FILTERS, type PlaylistFilter } from "../playlist-filter";
 import { pairKey, type TeammateFilter } from "../teammate-filter";
 import { ROLLING_WINDOW } from "../trends";
 import { boolParam, groupFilter, windowParam } from "./settings";
 
 export const wholeId = z.string().regex(/^\d{1,9}$/).transform(Number);
 
-export const scopeFilter = z.enum(["classic", "classic-ranked", "classic-casual", "duel"]);
+export const scopeFilter = z.enum(SCOPE_FILTERS);
 
 /**
  * `everything | ranked | casual | extra | private | classic | classic-ranked | classic-casual | duel |

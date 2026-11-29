@@ -1,7 +1,7 @@
 // The playlist dropdown, the same on Recap and Trends: only what was played, no counts. The
 // filter lives in the query string as its API value.
 import { playlistInfo, type PlaylistGroup } from "../../shared/playlists";
-import { filterValue, GROUPS, type PlaylistFilter } from "../../shared/playlist-filter";
+import { filterValue, GROUPS, type PlaylistFilter, type ScopeFilter } from "../../shared/playlist-filter";
 import { filterParam, teammateParam } from "../../shared/schemas/params";
 import { pairKey, type TeammateFilter } from "../../shared/teammate-filter";
 
@@ -137,7 +137,7 @@ const SCOPE_LABELS: Readonly<Record<string, string>> = {
   "classic-ranked": "Classic ranked",
   "classic-casual": "Classic casual",
   duel: "Duel (1v1)",
-};
+} satisfies Record<ScopeFilter, string>;
 
 /** A filter's name where no dropdown is beside it to explain it. */
 export function filterLabel(filter: PlaylistFilter): string {
