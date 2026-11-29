@@ -3,6 +3,7 @@
 // as settings; the inert triggers have no check here, so they never fire.
 import type { Aggregate, MyMatch } from "../../shared/aggregate";
 import { matchClutch, type ClutchGoal, type MatchClutch } from "../../shared/clutch";
+import { BASELINE_MIN_N } from "../../shared/constants";
 import type { TeammateFilter } from "../../shared/teammate-filter";
 import type { Band, GoalKind, TriggerId } from "./copy";
 
@@ -37,12 +38,13 @@ export interface Mood {
   n: number;
 }
 
-/** z = (session win % − baseline win %) / (50 / √n), in points; 50 % stands in for an empty baseline. */
-export function moodOf(session: Pick<Aggregate, "wins" | "losses">, base: Pick<Aggregate, "winPct">): Mood {
+/** z = (session win % − baseline win %) / (50 / √n), in points; 50 % stands in for a baseline under BASELINE_MIN_N matches. */
+export function moodOf(session: Pick<Aggregate, "wins" | "losses">, base: Pick<Aggregate, "winPct" | "matches">): Mood {
   const wins = session.wins ?? 0;
   const n = wins + (session.losses ?? 0);
   if (n < THRESHOLDS.shortUnder) return { band: "short", z: null, n };
-  const z = ((wins / n - (base.winPct ?? 0.5)) * 100) / (50 / Math.sqrt(n));
+  const against = base.matches >= BASELINE_MIN_N ? (base.winPct ?? 0.5) : 0.5;
+  const z = ((wins / n - against) * 100) / (50 / Math.sqrt(n));
   const size = Math.abs(z);
   const band: Band =
     size < THRESHOLDS.usualBelowZ ? "usual" : size < THRESHOLDS.extremeFromZ ? (z > 0 ? "good" : "rough") : z > 0 ? "great" : "disaster";

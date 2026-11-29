@@ -123,7 +123,7 @@ test("the long session's Overview: per game with what stood out marked, by playl
   // A zero average has no fair ratio, so saves (none, then and now) show no comparison.
   await expect(perGame.getByRole("listitem").filter({ hasText: "Saves" })).not.toContainText("avg");
 
-  // Every other stat matches the baseline's one match, so only goals stood out: its card has the "!".
+  // Every other stat matches the baseline's identical matches, so only goals stood out: its card has the "!".
   await expect(perGame.getByRole("button", { name: "Stood out" })).toHaveCount(1);
   await expect(perGame.getByRole("listitem").filter({ hasText: "Goals" }).getByRole("button", { name: "Stood out" })).toHaveAccessibleDescription(
     "Your biggest change from your 30-day average this session: up 12%. Up to 3 stats 10% or more off average are marked.",
@@ -337,6 +337,10 @@ test("the playlist filter: in the URL, only what was played, and notes when noth
   await pick(page, "Playlist", "Ranked Doubles");
   await expect(page).toHaveURL(/\/recap\/e2e-first-a\?filter=11$/);
   await expect(bug(page, "2 wins, 2 losses")).toBeVisible();
+  // Under Ranked Doubles the baseline is e2e-long-02 alone: too few to compare, and it says so.
+  await expect(page.getByText("1 match in the 30 days before: too few to compare (10 needed)")).toBeVisible();
+  await expect(page.getByText("30-day avg")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Per game", exact: true })).toBeVisible();
   // A filter change hands focus back to the filter; Back to a cached entry leaves it there.
   await expect(select).toBeFocused();
   await page.goBack();

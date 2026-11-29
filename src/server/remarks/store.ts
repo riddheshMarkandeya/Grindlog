@@ -76,6 +76,8 @@ export function createRemarks({ tracker, pages, logger, now = Date.now, rng = Ma
           computedBand: mood.band,
           z: mood.z,
           n: mood.n,
+          // Under BASELINE_MIN_N the mood compared with 50 %, not the baseline.
+          baseMatches: detail.baseline.matches,
           fired: fired.map((t) => t.id),
           pinned: fired.filter((t) => t.pinned).map((t) => t.id),
           tier: p.tier,

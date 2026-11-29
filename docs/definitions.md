@@ -593,13 +593,13 @@ Everything leaves out private (6, 26) and offline playlists; ranked is the ranke
 - **Evidence**: Friends' lobbies and bot games would skew overall stats and the baseline, and extra modes per-game stats (map; user's choices); Official Tournament has its own rank.
 - **Decided in**: `docs/plans/2026-10-15-rl-tracker-features-map.md`, `docs/plans/2026-10-21-wp5a-a-query-logic.md`
 
-### `baseline_30_day` · v1 · read
+### `baseline_30_day` · v2 · read
 
-A session's baseline is your matches under the same filters from the same local time BASELINE_DAYS days before the session's start, up to that start.
+A session's baseline is your matches under the same filters from the same local time BASELINE_DAYS days before the session's start, up to that start. Comparisons with it need BASELINE_MIN_N of its matches; under that, the recap compares nothing and says how many there were, and the mood line compares with 50%.
 
-- **Constants**: `BASELINE_DAYS` = 30
-- **Evidence**: The session isn't compared with itself, and an old session is compared with its own era (user's choice).
-- **Decided in**: `docs/plans/2026-10-15-rl-tracker-features-map.md`, `docs/plans/2026-10-21-wp5a-a-query-logic.md`
+- **Constants**: `BASELINE_DAYS` = 30, `BASELINE_MIN_N` = 10
+- **Evidence**: The session isn't compared with itself, and an old session is compared with its own era (user's choice). Under BASELINE_MIN_N matches a 30-day average swings too much to compare with (user's choice).
+- **Decided in**: `docs/plans/2026-10-15-rl-tracker-features-map.md`, `docs/plans/2026-10-21-wp5a-a-query-logic.md`, `docs/plans/2026-11-27-playlist-scope-map.md`
 
 ### `streaks` · v1 · read
 

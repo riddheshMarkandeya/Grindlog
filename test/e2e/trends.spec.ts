@@ -1,4 +1,4 @@
-// The Trends page against the rich seed: 33 matches at today, last month and the month before. Its
+// The Trends page against the rich seed: 42 matches at today, last month and the month before. Its
 // checks don't depend on the run's date: every quick pick and stepper shows its title line and then
 // either the tiles and charts or the empty-period note, and last month is reached from the current
 // month's strip cell.

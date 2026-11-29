@@ -78,12 +78,12 @@ const wl = (w: number, l: number) => ({ wins: w, losses: l });
 
 describe("moodOf", () => {
   test("under 4 decided matches is the short set, unjudged", () => {
-    expect(moodOf(wl(3, 0), { winPct: 0.1 })).toEqual({ band: "short", z: null, n: 3 });
+    expect(moodOf(wl(3, 0), { winPct: 0.1, matches: 10 })).toEqual({ band: "short", z: null, n: 3 });
   });
 
   test("4 matches with one undecided is still short: z counts decided matches", () => {
     const ms = [match(), match(), match(), match({ result: null, winnerTeamNum: null })];
-    expect(moodOf(aggregate(ms), { winPct: 0.5 }).band).toBe("short");
+    expect(moodOf(aggregate(ms), { winPct: 0.5, matches: 10 }).band).toBe("short");
   });
 
   // n = 4 gives a standard error of 25 points, so these land exactly on the edges.
@@ -93,19 +93,24 @@ describe("moodOf", () => {
     [1, 3, 0.375, -0.5, "rough"],
     [0, 4, 0.375, -1.5, "disaster"],
   ] as const)("%i-%i against %f is z %f: %s", (w, l, base, z, band) => {
-    expect(moodOf(wl(w, l), { winPct: base })).toEqual({ band, z, n: 4 });
+    expect(moodOf(wl(w, l), { winPct: base, matches: 10 })).toEqual({ band, z, n: 4 });
   });
 
   test("just inside the edges", () => {
-    expect(moodOf(wl(3, 1), { winPct: 0.626 }).band).toBe("usual");
-    expect(moodOf(wl(4, 0), { winPct: 0.626 }).band).toBe("good");
-    expect(moodOf(wl(1, 3), { winPct: 0.374 }).band).toBe("usual");
-    expect(moodOf(wl(0, 4), { winPct: 0.374 }).band).toBe("rough");
+    expect(moodOf(wl(3, 1), { winPct: 0.626, matches: 10 }).band).toBe("usual");
+    expect(moodOf(wl(4, 0), { winPct: 0.626, matches: 10 }).band).toBe("good");
+    expect(moodOf(wl(1, 3), { winPct: 0.374, matches: 10 }).band).toBe("usual");
+    expect(moodOf(wl(0, 4), { winPct: 0.374, matches: 10 }).band).toBe("rough");
   });
 
   test("with no baseline it compares against 50 %", () => {
-    expect(moodOf(wl(4, 0), { winPct: null })).toEqual({ band: "great", z: 2, n: 4 });
-    expect(moodOf(wl(2, 2), { winPct: null })).toEqual({ band: "usual", z: 0, n: 4 });
+    expect(moodOf(wl(4, 0), { winPct: null, matches: 0 })).toEqual({ band: "great", z: 2, n: 4 });
+    expect(moodOf(wl(2, 2), { winPct: null, matches: 0 })).toEqual({ band: "usual", z: 0, n: 4 });
+  });
+
+  test("a baseline under 10 matches compares against 50 %, though it has a win %; 10 compares against it", () => {
+    expect(moodOf(wl(2, 2), { winPct: 0.1, matches: 9 })).toEqual({ band: "usual", z: 0, n: 4 });
+    expect(moodOf(wl(2, 2), { winPct: 0.1, matches: 10 }).z).toBeCloseTo(1.6);
   });
 });
 

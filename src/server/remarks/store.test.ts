@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import { BASELINE_MIN_N } from "../../shared/constants";
 import { createPages } from "../api/pages";
 import { createQueryReader } from "../query/read";
 import { createRecordWriter } from "../records/save";
@@ -171,9 +172,9 @@ describe("remarks store", () => {
     expect(live?.mood.band).toBe("great");
     play("M4", slot(4)); // still great
     expect(remarks(T0 + DAY).get("M0", "everything")?.mood).toEqual(live?.mood);
-    for (let i = 0; i < 6; i++) play(`B${String(i)}`, T0 - 5 * DAY + i * 10 * MIN); // a perfect baseline would make it usual
+    for (let i = 0; i < BASELINE_MIN_N; i++) play(`B${String(i)}`, T0 - 5 * DAY + i * 10 * MIN); // a perfect baseline would make it usual
     expect(remarks(T0 + 2 * DAY).get("M0", "everything")?.mood).toEqual(live?.mood);
-    expect(picked().map((f) => f.reason)).toEqual(["first"]);
+    expect(picked().map((f) => [f.reason, f.baseMatches])).toEqual([["first", 0]]);
     expect(logged("remark_final")).toEqual([{ sessionKey: "M0", filter: "everything", pickedAt: slot(3) + 6 * MIN, endedAt: slot(4) + 5 * MIN, at: T0 + DAY }]);
   });
 

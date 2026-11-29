@@ -2,6 +2,8 @@
 // with nothing behind it is left out rather than shown as a zero.
 import type { PlaylistFilter } from "../../shared/playlist-filter";
 import { playlistInfo } from "../../shared/playlists";
+import { aggregate } from "../../shared/aggregate";
+import { BASELINE_DAYS, BASELINE_MIN_N } from "../../shared/constants";
 import type { MatchClutch } from "../../shared/clutch";
 import type { FlagReason } from "../../shared/flags";
 import type { AggregateWire, MatchDetail, MyMatchWire, SessionDetail } from "../../shared/schemas/responses";
@@ -12,6 +14,19 @@ import type { IconKey } from "./icons";
 
 /** A share as whole percent. */
 export const pct = (share: number) => Math.round(share * 100);
+
+/**
+ * The baseline every comparison reads: itself, or an empty one when it has under BASELINE_MIN_N
+ * matches. Substituting the empty aggregate (rather than checking `matches` at each comparison)
+ * means no comparison can miss a field a thin baseline still has, like its win %.
+ */
+export const comparedBaseline = (base: AggregateWire): AggregateWire => (base.matches < BASELINE_MIN_N ? aggregate([]) : base);
+
+/** The quiet line for a baseline with some matches but too few to compare with; null otherwise. */
+export function thinBaselineNote(base: AggregateWire): string | null {
+  if (base.matches === 0 || base.matches >= BASELINE_MIN_N) return null;
+  return `${plural(base.matches, "match", "matches")} in the ${String(BASELINE_DAYS)} days before: too few to compare (${String(BASELINE_MIN_N)} needed)`;
+}
 
 /** Session win % minus the baseline's, and the baseline's, in whole points; null with nothing to compare. */
 export function winPctDelta(session: AggregateWire, base: AggregateWire): { points: number; avg: number } | null {

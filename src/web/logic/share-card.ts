@@ -7,7 +7,7 @@ import type { TeammateFilter } from "../../shared/teammate-filter";
 import type { AggregateWire, SessionDetail, SessionSummary } from "../../shared/schemas/responses";
 import { filterLabel } from "./filter-options";
 import { clock, dayLabel, decimal, durationText, SPEED_LABEL, speedIn, type Units } from "./format";
-import { pct, stoodOut } from "./recap";
+import { comparedBaseline, pct, stoodOut } from "./recap";
 
 /** The teammate filter as the card shows it: the friends by display name, joined with " + ". */
 export type ShareTeammate = "anyone" | "solo" | { name: string };
@@ -115,7 +115,7 @@ export function shareCard({ detail, summary, filter, name, mood, units, teammate
     results: summary.results,
     mood,
     tiles,
-    stood: stoodLine(a, detail.baseline, units),
+    stood: stoodLine(a, comparedBaseline(detail.baseline), units),
     nullStats,
   };
 }

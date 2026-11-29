@@ -29,7 +29,7 @@ import { ALT, freePort, goal, ME, player, readFixture, record, THEM } from "../.
 import { dayStart, dayOf } from "../../src/shared/periods";
 import type { Seed } from "./fixtures";
 import { STATS_CONFIG_SUBDIR } from "./stats-config-dir";
-import { DASHBOARD_HOST, STATS_INI } from "../../src/shared/constants";
+import { BASELINE_MIN_N, DASHBOARD_HOST, STATS_INI } from "../../src/shared/constants";
 
 const REPO = join(import.meta.dirname, "..", "..");
 const MIN = 60_000;
@@ -116,9 +116,11 @@ const HAT_TRICK: Parameters<typeof record>[2] = {
  * loss that failed a check, a loss you left, and a win with an inferred MVP. Its win is 3–2 from
  * 0–2 down and its first loss 2–3 after leading 2–0, with goals that add up to the score, so
  * Clutch has a goal order, a comeback and a blown lead. Of the rest, only HAT_TRICK's 4–1 has goals
- * that add up; the others' one goal a side never matches their 2–1. The month before: one session, the
- * 26-match session's only baseline match. In the 26-match session, match 2 is HAT_TRICK and match 3
- * is on Ranked Doubles.
+ * that add up; the others' one goal a side never matches their 2–1. The month before: one session of
+ * BASELINE_MIN_N identical matches (e2e-old, then e2e-old-1 to -9), the 26-match session's baseline.
+ * In the 26-match session, match 2 is HAT_TRICK and match 3 is on Ranked Doubles. The current
+ * session's baseline depends on the run date (anything from none to a thin one with its quiet line
+ * to 31 matches), so no test asserts on its comparisons.
  * `tables`: `rich`, plus a pending guess per You test that answers one and a rejected id, none of
  * them a player in any match (TABLE_IDS).
  * `guess`: `rich`, plus GUESS_IDS: two pending guesses for the recap's "Is this you?" card.
@@ -217,7 +219,8 @@ function seed(dir: string, mode: Seed): void {
       for (const [i, id] of [KIM, LEE, MAX].entries()) storage.tracker.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, NULL, ?)", id, now + i);
       return;
     }
-    writer.save(match("e2e-old", day(2, 15), 14 * HOUR, true));
+    // Identical, so the 26-match session's per-game averages are e2e-old's own.
+    for (let i = 0; i < BASELINE_MIN_N; i++) writer.save(match(i === 0 ? "e2e-old" : `e2e-old-${String(i)}`, day(2, 15), 14 * HOUR + i * 6 * MIN, true));
     for (let i = 0; i < 26; i++) {
       writer.save(match(`e2e-long-${String(i).padStart(2, "0")}`, day(1, 5), 10 * HOUR + i * 6 * MIN, i % 3 !== 0, i === 2 ? { playlistId: 11 } : i === 1 ? { scoreTeam0: 4 } : {}, i === 1 ? HAT_TRICK : {}));
     }
@@ -275,7 +278,7 @@ const OTHER = "Epic|e2e-other|0";
 
 function seedShare(storage: ReturnType<typeof openStorage>, logger: ReturnType<typeof createLogger>, now: number): void {
   const writer = createRecordWriter({ tracker: storage.tracker, logger });
-  for (let i = 0; i < 6; i++) writer.save(record(`e2e-base-${String(i)}`, now - 3 * 24 * HOUR + i * 6 * MIN, { players: [player(ME, 0, { saves: 1 }), player(FRIEND, 0, { saves: 0 }), player(THEM, 1)] }, { endedAt: now - 3 * 24 * HOUR + i * 6 * MIN + 5 * MIN }));
+  for (let i = 0; i < BASELINE_MIN_N; i++) writer.save(record(`e2e-base-${String(i)}`, now - 3 * 24 * HOUR + i * 6 * MIN, { players: [player(ME, 0, { saves: 1 }), player(FRIEND, 0, { saves: 0 }), player(THEM, 1)] }, { endedAt: now - 3 * 24 * HOUR + i * 6 * MIN + 5 * MIN }));
   const me = player(ME, 0, { name: SHARE_NAME, saves: 3, extras: { ...player(ME, 0).extras, woodwork_hits: 0, aerial_touches: 4 } });
   const friend = player(FRIEND, 0, { saves: 0 });
   const start = now - (47 * 6 + 10) * MIN;

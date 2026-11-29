@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { MatchClutch } from "../../shared/clutch";
 import type { AggregateWire, MatchDetail, MyMatchWire } from "../../shared/schemas/responses";
+import { BASELINE_MIN_N } from "../../shared/constants";
 import {
+  comparedBaseline,
   keepDetailWhileWithChanges,
   extrasCards,
   flagLines,
@@ -20,6 +22,7 @@ import {
   scoreFor,
   stoodOut,
   stoodOutNote,
+  thinBaselineNote,
   tilesFor,
   vsAverage,
   vsAvgText,
@@ -40,6 +43,38 @@ const agg = (over: Partial<AggregateWire>): AggregateWire => ({
   ...over,
 });
 const none = agg({ matches: 0, wins: null, losses: null, winPct: null, mvps: null, shootingPct: null, bestWinStreak: null, bestLossStreak: null, endedOn: null });
+
+describe("thin baseline gate", () => {
+  // A thin baseline still has a win % and a shooting %, so the gate can't be a `matches === 0` check.
+  const thin = agg({ matches: 9, winPct: 0.4, shootingPct: 0.2, perGame: { goals: 0.5, assists: 0.25, saves: 2, shots: 2.5, demos: 0, score: 300 } });
+  const enough = { ...thin, matches: 10 };
+  test("under 10 matches compares with nothing; 10 compares", () => {
+    expect(BASELINE_MIN_N).toBe(10);
+    expect(comparedBaseline(none)).toMatchObject({ matches: 0, winPct: null, shootingPct: null });
+    expect(comparedBaseline(agg({ matches: 1 })).matches).toBe(0);
+    expect(comparedBaseline(thin).winPct).toBeNull();
+    expect(comparedBaseline(enough)).toBe(enough);
+  });
+  test("every comparison reads a thin baseline as none", () => {
+    const b = comparedBaseline(thin);
+    expect(winPctVs(agg({}), b)).toBeNull();
+    expect(tilesFor(agg({}), b).find((t) => t.id === "shooting")?.vs).toBeUndefined();
+    expect(perGameCards(agg({}), b).every((c) => c.avg === null && c.vs === null)).toBe(true);
+    expect(stoodOut(agg({}), b)).toBeNull();
+  });
+  test("at 10 the comparisons come back", () => {
+    const b = comparedBaseline(enough);
+    expect(winPctVs(agg({}), b)).toEqual({ dir: "up", amount: "35 pts", rest: "vs 30-day avg (40%)" });
+    expect(tilesFor(agg({}), b).find((t) => t.id === "shooting")?.vs).toEqual({ avg: "20%", dir: "up", points: 20 });
+    expect(stoodOut(agg({}), b)?.map((s) => s.id)).toEqual(["goals", "saves", "score"]);
+  });
+  test("the quiet line: only from 1 to 9 matches", () => {
+    expect(thinBaselineNote(none)).toBeNull();
+    expect(thinBaselineNote(agg({ matches: 1 }))).toBe("1 match in the 30 days before: too few to compare (10 needed)");
+    expect(thinBaselineNote(thin)).toBe("9 matches in the 30 days before: too few to compare (10 needed)");
+    expect(thinBaselineNote(enough)).toBeNull();
+  });
+});
 
 describe("vsAvgText", () => {
   test("up or down: the amount, then the average it's against", () => {

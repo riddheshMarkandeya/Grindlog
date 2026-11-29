@@ -110,9 +110,10 @@
     }
   },
   "baseline_30_day": {
-    "version": 1,
+    "version": 2,
     "constants": {
-      "BASELINE_DAYS": 30
+      "BASELINE_DAYS": 30,
+      "BASELINE_MIN_N": 10
     }
   },
   "clutch_goal_order": {

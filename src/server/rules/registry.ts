@@ -3,6 +3,7 @@
 // constants are the values the code runs on, not copies.
 import {
   BASELINE_DAYS,
+  BASELINE_MIN_N,
   DAY_CUTOFF_HOUR,
   GOAL_LINE_Y,
   RETENTION_DAYS,
@@ -81,6 +82,7 @@ const PLAN_WP6AC = "docs/plans/2026-10-27-wp6a-c-matches-and-match-page.md";
 const PLAN_CONTRIBUTION = "docs/plans/2026-11-16-contribution-stats.md";
 const PLAN_ACCOUNTS = "docs/plans/2026-11-22-account-profiles.md";
 const ANALYTICS_MAP = "docs/plans/2026-11-23-analytics-map.md";
+const PLAYLIST_SCOPE_MAP = "docs/plans/2026-11-27-playlist-scope-map.md";
 const PLAN_GOAL_CLOCK = "docs/plans/2026-11-24-goal-clock.md";
 const PLAN_GOAL_TIMELINE = "docs/plans/2026-11-24-goal-timeline.md";
 const PLAN_LATE_GOALS = "docs/plans/2026-11-25-late-goals.md";
@@ -838,13 +840,14 @@ export const RULES: readonly Rule[] = [
   {
     id: "baseline_30_day",
     area: "queries",
-    rule: "A session's baseline is your matches under the same filters from the same local time BASELINE_DAYS days before the session's start, up to that start.",
-    constants: { BASELINE_DAYS },
+    rule: "A session's baseline is your matches under the same filters from the same local time BASELINE_DAYS days before the session's start, up to that start. Comparisons with it need BASELINE_MIN_N of its matches; under that, the recap compares nothing and says how many there were, and the mood line compares with 50%.",
+    constants: { BASELINE_DAYS, BASELINE_MIN_N },
     checks: [],
-    evidence: "The session isn't compared with itself, and an old session is compared with its own era (user's choice).",
-    version: 1,
+    evidence:
+      "The session isn't compared with itself, and an old session is compared with its own era (user's choice). Under BASELINE_MIN_N matches a 30-day average swings too much to compare with (user's choice).",
+    version: 2,
     applied: "read",
-    refs: [MAP, PLAN_WP5AA],
+    refs: [MAP, PLAN_WP5AA, PLAYLIST_SCOPE_MAP],
   },
   {
     id: "streaks",

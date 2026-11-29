@@ -18,6 +18,7 @@ import { Tile, Tiles, VsText } from "../../components/Tile";
 import { clock, dayLabel, decimal, durationText, plural, whole } from "../../logic/format";
 import {
   clutchStory,
+  comparedBaseline,
   lateWinnerMark,
   extrasCards,
   highlights,
@@ -32,6 +33,7 @@ import {
   scoreFor,
   stoodOut,
   stoodOutNote,
+  thinBaselineNote,
   tilesFor,
   vsAvgText,
   winPctVs,
@@ -111,13 +113,17 @@ function Remarks({ sessionKey, filter, teammate }: { sessionKey: string; filter:
 function Headline({ detail, filter, teammate }: { detail: SessionDetail; filter: PlaylistFilter; teammate: TeammateFilter }) {
   // Off, the lines aren't fetched either, so no pick is stored for a headline nobody saw.
   const { remarks } = useSettings();
-  const winVs = winPctVs(detail.aggregate, detail.baseline);
-  const tiles = tilesFor(detail.aggregate, detail.baseline);
+  const base = comparedBaseline(detail.baseline);
+  const winVs = winPctVs(detail.aggregate, base);
+  const tiles = tilesFor(detail.aggregate, base);
+  const thin = thinBaselineNote(detail.baseline);
   return (
     <div className={styles.sub}>
       {/* Keyed so a reroll's pending or failed state doesn't follow you to another session. */}
       {remarks && <Remarks key={`${detail.key}|${filterValue(filter)}|${teammateValue(teammate) ?? ""}`} sessionKey={detail.key} filter={filter} teammate={teammate} />}
       {winVs && <p className={styles.delta}>Win % <VsText vs={winVs} /></p>}
+      {/* A thin baseline compares nothing, so this never shows beside the line above. */}
+      {thin && <p className={cx(styles.delta, "muted")}>{thin}</p>}
       {tiles.length > 0 && (
         <Tiles>
           {tiles.map((t) => (
@@ -201,9 +207,9 @@ function StoodOutMark({ dir, note }: { dir: "up" | "down"; note: string }) {
   );
 }
 
-function PerGameCards({ cards, detail }: { cards: ReturnType<typeof perGameCards>; detail: SessionDetail }) {
+function PerGameCards({ cards, aggregate, base }: { cards: ReturnType<typeof perGameCards>; aggregate: AggregateWire; base: AggregateWire }) {
   // Their rank in stoodOut()'s order, biggest first; none without a baseline or when nothing moved 10%.
-  const rank = new Map((stoodOut(detail.aggregate, detail.baseline) ?? []).map((s, i) => [s.id, i]));
+  const rank = new Map((stoodOut(aggregate, base) ?? []).map((s, i) => [s.id, i]));
   return (
     <StatCards>
       {cards.map((c) => {
@@ -221,11 +227,12 @@ function PerGameCards({ cards, detail }: { cards: ReturnType<typeof perGameCards
 }
 
 function PerGame({ detail }: { detail: SessionDetail }) {
-  const cards = perGameCards(detail.aggregate, detail.baseline);
+  const base = comparedBaseline(detail.baseline);
+  const cards = perGameCards(detail.aggregate, base);
   if (!cards.length) return null;
   return (
-    <Section title={detail.baseline.matches > 0 ? "Per game vs your 30-day average" : "Per game"}>
-      <PerGameCards cards={cards} detail={detail} />
+    <Section title={base.matches > 0 ? "Per game vs your 30-day average" : "Per game"}>
+      <PerGameCards cards={cards} aggregate={detail.aggregate} base={base} />
     </Section>
   );
 }
