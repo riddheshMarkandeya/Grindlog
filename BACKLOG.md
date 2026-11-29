@@ -7,9 +7,8 @@ priority Low/Med/High; effort Trivial/Standard/Substantial/TBD.
 
 Order agreed with the user on 2026-11-26; each step is an item below. Take them in order.
 
-1. Release v0.1.7 (`docs/releasing.md`): Clutch, Tilt, the goal clock and timeline, the account picker and the
-   dropdowns are unreleased since v0.1.6. The flaky `tray.test.ts` can fail the tag's `bun run check`; re-run it.
-2. Playlist scope (`/wayfinder`).
+1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
+2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). Next: WP1, the thin baseline gate.
 3. Demo stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
@@ -132,17 +131,24 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   - Clutch tiles on a handful of matches (comebacks, blown leads), Contribution shares and the Trends lines over
     short periods, and remark triggers that can fire on noise.
   - New: win % by demo difference and by boost steal difference.
-- [ ] **[design, Med, Substantial]** Playlist scope (user, 2026-11-26; replaces "drop unknown and limited-time
-  playlists" from analytics step A). Decided: record every match as today, but stats count only chosen playlists,
-  and nothing is deleted: a read-side filter, so a correction to `src/shared/playlists.ts` still reaches past
-  matches. Ranked counts only standard 1v1, 2v2 and 3v3; extra modes (ranked or casual Hoops, Rumble, Dropshot,
-  Snow Day, Heatseeker) and limited-time modes stay out of stats, in their own group if shown at all. 1v1 leaves
-  the default stats or gets its own view: duels score more and swing more (kickoff goals, one mistake is a goal),
-  so pooled they skew Clutch and the goal clock. Open, for `/wayfinder` with `research` and `grill-me`: the
-  tournament ids (34 Official, 22 Custom, any others) and ids not yet played; Ranked Solo Standard (12), casual
-  Quads (4) and Honor Duel (53); whether Tilt pools across modes (it measures you, not the game); how the
-  playlist filter shows the groups. `clutchCounts` in `src/shared/clutch.ts` has today's
-  casual/ranked/tournament rule.
+- [ ] **[feature, Med, Substantial]** Playlist scope build (user, 2026-11-26; designed by the frozen map
+  `docs/plans/2026-11-27-playlist-scope-map.md`, 2026-11-28). Stats count Classic (2v2, 3v3) by default, with Duel
+  and Extra apart; LTMs, unmapped ids and tournaments are hidden. It's a read-side rule, so nothing is deleted.
+  Take the WPs in order. Each is planned in its own session from the map's Decisions and its Notes (build notes,
+  then the final build order with each WP's rule bumps):
+  - **[feature, Med, Standard]** WP1 Thin baseline gate (`BASELINE_MIN_N`, every `detail.baseline` read, `moodOf`).
+  - **[feature, Med, Standard]** WP2 Scope model (`scope` beside `group`, the shared predicates, the new values
+    (`duel` included) beside `everything`, `filterParam` rejects hidden ids).
+  - **[feature, Med, Standard]** WP3 Current and latest session (`/api/sessions/current` without `filter`, the
+    header chip following the Recap default, the button, Recap's "newer session" line). Lands before WP4.
+  - **[feature, Med, Standard]** WP4 Dropdown, Settings rows (both with Duel (1v1)) and Classic defaults.
+  - **[feature, Med, Standard]** WP5 Clutch and Tilt (two rule commits).
+  - **[feature, Med, Standard]** WP6 Hidden rows in sessions (`sessionDetail.uncounted`, tags that say why).
+  - **[feature, Med, Standard]** WP7 Links and labels (the match-link helper, `MatchView`, share card label and slug).
+  - **[feature, Med, Standard]** WP8 Friends (Friends' set, suggestions, links, table).
+  - **[refactor, Med, Standard]** WP9 Remove `everything`, the old values and `group` (about 170 test hits).
+  - **[feature, Low, Standard]** WP10 Tournament check (`tournament_playlist`), its Watch item, and the
+    `TIMELINE_PLAYLISTS` comment.
 - [ ] **[feature, Med, Standard]** Demo stats (user, 2026-11-26). The `Demolish` statfeed names the attacker
   (`MainTarget`) and the victim (`SecondaryTarget`) by name, shortcut and team; its seq gives a clock time.
   Build: demos taken (a new rule; `src/server/remarks/copy.ts` notes the gap), given, taken and the difference

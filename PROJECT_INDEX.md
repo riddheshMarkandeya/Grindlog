@@ -185,6 +185,8 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/plans/2026-11-27-playlist-scope-map.md`: the playlist scope map (charted 2026-11-27): Classic (2v2, 3v3)
+  as the default, Duel and Extra apart, LTMs, unmapped ids and tournaments hidden; filter values `classic`, `classic-ranked`, `classic-casual`, `extra`, `private`; the 30-day comparison needs 10 baseline matches; the goal timeline keeps its own playlist set; Contribution keeps its team-size modes. Two plan reviews and a layman-readability review (Duel (1v1) entry, the chip following the Recap default, tags that say why) folded in; frozen 2026-11-28 with build WP1–WP10 (BACKLOG).
 - `docs/plans/2026-11-24-goal-timeline.md`: analytics map step C part 2, the goal timeline (variant H): the
   `timeline_moments` and `end_clock` rules (WP1), then the match-page timeline (WP2); plan review folded in.
 - `docs/plans/2026-11-24-goal-clock.md`: analytics map step C part 1, the `goal_clock` and `regulation_length`
@@ -249,6 +251,8 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
   and each one's status. Start here for what's next.
 
 ## Research
+- `docs/research/2026-11-27-playlist-ids.md`: tournament ids and data in the Stats API (none beyond PlaylistId
+  and Arena), Ranked Solo Standard retired, the unnamed ids 81 and 90.
 - `docs/overtime-rl/2026-11-26-round-1.md`: review of a friend's separate app (OvertimeRL) for features to adopt;
   most rejected (car positions guessed from ball hits), 4 adopted. Later rounds get a new file in that folder.
 - `docs/research/2026-11-17-ui-motion.md`: what motion to add and how (tokens, springs, reduced motion); its
