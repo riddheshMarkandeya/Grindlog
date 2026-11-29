@@ -1,35 +1,61 @@
 import { describe, expect, test } from "vitest";
-import { PLAYLISTS, TIMELINE_PLAYLISTS, playlistInfo } from "./playlists";
+import { PLAYLISTS, TIMELINE_PLAYLISTS, playlistInfo, type PlaylistScope } from "./playlists";
 
 describe("playlistInfo", () => {
   test("known ids", () => {
-    expect(playlistInfo(13)).toEqual({ name: "Ranked Standard", group: "ranked", ranked: true });
-    expect(playlistInfo(2)).toEqual({ name: "Doubles", group: "casual", ranked: false });
-    expect(playlistInfo(6)).toEqual({ name: "Private Match", group: "private", ranked: false });
-    expect(playlistInfo(27)).toEqual({ name: "Ranked Hoops", group: "ranked", ranked: true });
-    expect(playlistInfo(38)).toMatchObject({ group: "ltm", ranked: false });
+    expect(playlistInfo(13)).toEqual({ name: "Ranked Standard", group: "ranked", scope: "classic", ranked: true });
+    expect(playlistInfo(2)).toEqual({ name: "Doubles", group: "casual", scope: "classic", ranked: false });
+    expect(playlistInfo(6)).toEqual({ name: "Private Match", group: "private", scope: "private", ranked: false });
+    expect(playlistInfo(27)).toEqual({ name: "Ranked Hoops", group: "ranked", scope: "extra", ranked: true });
+    expect(playlistInfo(38)).toMatchObject({ group: "ltm", scope: "hidden", ranked: false });
   });
 
   test("4 is Casual Quads, not Chaos: the id was reused (seen live)", () => {
-    expect(playlistInfo(4)).toEqual({ name: "Casual Quads", group: "casual", ranked: false });
+    expect(playlistInfo(4)).toEqual({ name: "Casual Quads", group: "casual", scope: "extra", ranked: false });
   });
 
   test("53 is Honor Duel: a 1v1 seen live, named by the user", () => {
-    expect(playlistInfo(53)).toEqual({ name: "Honor Duel", group: "extra", ranked: false });
+    expect(playlistInfo(53)).toEqual({ name: "Honor Duel", group: "extra", scope: "duel", ranked: false });
   });
 
   test("63 is Ranked Heatseeker: a 2v2 seen live, named by the user", () => {
-    expect(playlistInfo(63)).toEqual({ name: "Ranked Heatseeker", group: "ranked", ranked: true });
+    expect(playlistInfo(63)).toEqual({ name: "Ranked Heatseeker", group: "ranked", scope: "extra", ranked: true });
   });
 
-  test("an unknown id, or none, names itself and has no group or ranked flag", () => {
-    expect(playlistInfo(999)).toEqual({ name: "Unknown playlist (999)", group: null, ranked: null });
-    expect(playlistInfo(null)).toEqual({ name: "Unknown playlist", group: null, ranked: null });
+  test("an unknown id, or none, names itself, is hidden and has no group or ranked flag", () => {
+    expect(playlistInfo(999)).toEqual({ name: "Unknown playlist (999)", group: null, scope: "hidden", ranked: null });
+    expect(playlistInfo(null)).toEqual({ name: "Unknown playlist", group: null, scope: "hidden", ranked: null });
   });
 
   test("menu states are not playlists", () => {
     expect(playlistInfo(0).group).toBeNull();
     expect(playlistInfo(-2).group).toBeNull();
+  });
+});
+
+describe("scope per id", () => {
+  // The scope map's per-id table; every other mapped id is hidden, so a new id must be placed deliberately.
+  const EXPECTED: Readonly<Record<Exclude<PlaylistScope, "hidden">, readonly number[]>> = {
+    classic: [2, 3, 11, 12, 13],
+    duel: [1, 10, 53],
+    extra: [4, 15, 17, 18, 23, 27, 28, 29, 30, 63],
+    tournament: [22, 34],
+    private: [6, 26],
+    offline: [7, 8, 9, 19, 20, 21, 24],
+  };
+  const expectedScope = (id: number): PlaylistScope =>
+    (Object.entries(EXPECTED) as [PlaylistScope, readonly number[]][]).find(([, ids]) => ids.includes(id))?.[0] ?? "hidden";
+
+  test.each(Object.keys(PLAYLISTS).map(Number))("%i", (id) => {
+    expect(PLAYLISTS[id]?.scope).toBe(expectedScope(id));
+  });
+
+  test("every id in the table is mapped", () => {
+    for (const id of Object.values(EXPECTED).flat()) expect(PLAYLISTS[id]).toBeDefined();
+  });
+
+  test("Rocket Labs 16 is hidden though its group is extra", () => {
+    expect(playlistInfo(16)).toMatchObject({ group: "extra", scope: "hidden" });
   });
 });
 
