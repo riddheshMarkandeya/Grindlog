@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { subscribe } from "./client";
-import { invalidateFresh, staleAfterLive } from "../logic/invalidation";
+import { invalidateFresh, refetchOnLink, staleAfterLive } from "../logic/invalidation";
 import { createVersionWatch } from "../logic/version-watch";
 import { live } from "./live";
 
@@ -20,13 +20,14 @@ export function useLiveEvents(): void {
             live.set({ status: message.data });
             break;
           case "link": {
-            const wasDown = live.get().link === "down";
-            const open = message.link === "open";
+            const previous = live.get().link;
             // Open again means whatever this tab's Quit stopped is running again.
-            live.set(open ? { link: "open", stopped: false } : { link: message.link });
-            // Events sent while the stream was down are lost, and a query that failed on the
-            // startup 503 stays failed under staleTime Infinity: refetch everything on reconnect.
-            if (open && wasDown) void invalidateFresh(queryClient);
+            live.set(message.link === "open" ? { link: "open", stopped: false } : { link: message.link });
+            // Any event published before this open missed the tab.
+            if (refetchOnLink(previous, message.link)) {
+              console.info("[grindlog] cache/refetch_on_open", { from: previous });
+              void invalidateFresh(queryClient);
+            }
             break;
           }
           case "match_ended":

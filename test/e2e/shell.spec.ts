@@ -2,9 +2,9 @@
 // (chip 1–0), then a replay of the completed fixture, which the camera player loses (chip 1–1).
 // Serial: the replay is one-shot.
 import AxeBuilder from "@axe-core/playwright";
-import type { Page, Route } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { dropdown } from "./dropdown";
-import { expect, test } from "./fixtures";
+import { expect, test, waitLive } from "./fixtures";
 import { indDuration, indPos, leftOf, transitionEnd } from "./indicator";
 
 test.describe.configure({ mode: "serial" });
@@ -63,18 +63,28 @@ test("before the match: redirect, live status, chip, navigation, deep link, not 
   await expect(page.getByText("There's no page here.")).toBeVisible();
 });
 
+/**
+ * Holds every latest-session request until released: the stream's open refetches it, and that
+ * second request must not slip past the hold. Wait for the stream (`waitLive`) before releasing.
+ */
+const holdLatest = async (page: Page) => {
+  const { promise: held, resolve } = Promise.withResolvers<undefined>();
+  await page.route("**/api/sessions/latest?*", async (route) => { await held; await route.continue(); });
+  return () => { resolve(undefined); };
+};
+
 test("a header click while the start page's redirect is pending is kept", async ({ page }) => {
   // The slowed page is the race window: the click's navigation is still rendering when the held
   // latest session lands.
   test.setTimeout(60_000);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("Emulation.setCPUThrottlingRate", { rate: 10 });
-  const held = new Promise<Route>((resolve) => void page.route("**/api/sessions/latest?*", resolve, { times: 1 }));
+  const release = await holdLatest(page);
   await page.goto("/");
-  const latest = await held;
+  await waitLive(page);
   const landed = page.waitForResponse("**/api/sessions/latest?*");
   await page.getByRole("link", { name: "Friends", exact: true }).click();
-  await latest.continue();
+  release();
   await landed;
   // Two frames: React commits whatever the landed data renders, so a redirect would have run.
   await page.evaluate("new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))");
@@ -83,14 +93,14 @@ test("a header click while the start page's redirect is pending is kept", async 
 });
 
 test("a redirect decided on a URL that has since moved on is skipped and logged", async ({ page }) => {
-  const held = new Promise<Route>((resolve) => void page.route("**/api/sessions/latest?*", resolve, { times: 1 }));
+  const release = await holdLatest(page);
   await page.goto("/recap");
-  const latest = await held;
+  await waitLive(page);
   // The URL moves on without the router seeing it yet: the state a click leaves between the
   // redirect's render and its effect, made to last.
   await page.evaluate(`history.pushState(null, "", "/friends")`);
   const skipped = page.waitForEvent("console", (m) => m.text().includes("[grindlog] redirect/skipped"));
-  await latest.continue();
+  release();
   await skipped;
   await expect(page).toHaveURL(/\/friends$/);
 });

@@ -3,7 +3,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { option, options, withButton } from "./dropdown";
-import { expect, test } from "./fixtures";
+import { expect, test, waitLive } from "./fixtures";
 
 test.use({ seed: "trio" });
 
@@ -96,8 +96,12 @@ test("clicking the With already set is no change: the list closes and the URL (x
 
 test("Recap while a tick loads: the old With's matches don't grey anyone but the cap, and Share hides", async ({ page }) => {
   const share = page.getByRole("button", { name: "Share", exact: true });
-  /** Holds the next detail load under `with`, to look at the page while it's placeholder data. */
+  /**
+   * Holds the next detail load under `with`, to look at the page while it's placeholder data. Waits
+   * for the stream first: its open refetch would otherwise take the one-time hold.
+   */
   const hold = async (with_: string) => {
+    await waitLive(page);
     const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
     await page.route(`**/api/sessions/*with=${with_}`, async (route) => { await held; await route.continue(); }, { times: 1 });
     return () => { release(undefined); };

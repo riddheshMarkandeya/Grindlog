@@ -4,7 +4,7 @@
 // month's strip cell.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, test, waitLive } from "./fixtures";
 
 const THEMES = ["carbon", "slate", "oled"] as const;
 const title = (page: Page) => page.getByRole("heading", { level: 2 });
@@ -56,6 +56,8 @@ test("while the next period loads, the old one stays dimmed under aria-busy, wit
   const titleLine = page.locator("[class*=head] .muted");
   const before = await titleLine.textContent();
   expect(before).toMatch(/compared with|had no matches|nothing earlier/);
+  // After the stream's open refetch, which would otherwise take the one-time hold.
+  await waitLive(page);
   // Hold the next period's request, so the page sits in its loading state.
   const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
   await page.route("**/api/period?*", async (route) => { await held; await route.continue(); }, { times: 1 });

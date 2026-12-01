@@ -3,7 +3,7 @@
 import { spawn, spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import { test as base } from "@playwright/test";
+import { expect, type Page, test as base } from "@playwright/test";
 
 // Longer than the stack's own 30 s, so its "never became ready" message and tracker.log tail arrive first.
 const READY_TIMEOUT_MS = 45_000;
@@ -130,3 +130,7 @@ export const test = base.extend<{ consoleErrors: string[] }, { stack: Stack; see
 });
 
 export { expect } from "@playwright/test";
+
+/** The header status once the events stream is open (the open-time refetch has been sent). */
+export const LIVE = /^(connected|waiting for game)$/;
+export const waitLive = (page: Page) => expect(page.getByRole("status").filter({ hasText: LIVE })).toBeVisible();

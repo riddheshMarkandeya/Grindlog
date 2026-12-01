@@ -3,6 +3,7 @@
 // two tables.
 
 import type { Query, QueryClient } from "@tanstack/react-query";
+import type { Link } from "./status";
 
 export interface CachedQuery {
   queryKey: readonly unknown[];
@@ -19,6 +20,13 @@ export const staleAfterLive = ({ queryKey: [kind] }: CachedQuery): boolean => ki
  * account, and a table's save put its own answer in the cache.
  */
 export const staleAfterTables = ({ queryKey: [kind] }: CachedQuery): boolean => kind !== "settings" && kind !== "ids" && kind !== "seasons";
+
+/**
+ * Whether a link change should refetch everything: on every open, the first included. Events
+ * published before this tab's stream opened, or while it was down, never reach it; and a query that
+ * failed on the startup 503 stays failed under staleTime Infinity.
+ */
+export const refetchOnLink = (previous: Link, next: Link): boolean => next === "open" && previous !== "open";
 
 /**
  * `invalidateQueries`, except that a query still on its first fetch is cancelled first: invalidating

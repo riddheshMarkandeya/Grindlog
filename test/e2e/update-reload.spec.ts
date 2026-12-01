@@ -4,11 +4,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, test } from "./fixtures";
+import { expect, LIVE, test } from "./fixtures";
 
 test.use({ seed: "update" });
 
-const LIVE = /^(connected|waiting for game)$/;
 /** Long enough for a reload loop to show itself: a status arrives within a second of each load. */
 const settle = () => new Promise((resolve) => setTimeout(resolve, 3000));
 const marked = (page: Page) => page.evaluate(() => (globalThis as { __beforeUpdate?: boolean }).__beforeUpdate === true);

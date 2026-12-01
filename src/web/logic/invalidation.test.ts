@@ -1,6 +1,6 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { expect, test, vi } from "vitest";
-import { invalidateFresh, staleAfterLive, staleAfterTables } from "./invalidation";
+import { describe, expect, test, vi } from "vitest";
+import { invalidateFresh, refetchOnLink, staleAfterLive, staleAfterTables } from "./invalidation";
 
 const q = (queryKey: readonly unknown[]) => ({ queryKey });
 
@@ -92,4 +92,23 @@ test("a first fetch the predicate spares is neither cancelled nor refetched", as
   await vi.waitFor(() => { expect(observer.getCurrentResult().data).toBe("old"); });
   expect(calls()).toBe(1);
   unsubscribe();
+});
+
+describe("refetchOnLink", () => {
+  test.each([
+    ["connecting", "open"],
+    ["down", "open"],
+  ] as const)("%s to %s refetches", (previous, next) => {
+    expect(refetchOnLink(previous, next)).toBe(true);
+  });
+
+  test.each([
+    ["open", "down"],
+    ["connecting", "down"],
+    ["down", "connecting"],
+    ["open", "open"],
+    ["connecting", "connecting"],
+  ] as const)("%s to %s does not", (previous, next) => {
+    expect(refetchOnLink(previous, next)).toBe(false);
+  });
 });
