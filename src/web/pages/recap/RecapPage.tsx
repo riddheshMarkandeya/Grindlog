@@ -11,7 +11,10 @@ import { Loading } from "../../components/Loading";
 import { PlaylistFilter } from "../../components/PlaylistFilter";
 import { TeammateFilter } from "../../components/TeammateFilter";
 import { parseFilter, parseTeammate, recapReset, togetherInMatches } from "../../logic/filter-options";
-import { recapPath, type RecapView } from "../../logic/recap";
+import { newerSessionText, recapPath, type RecapView } from "../../logic/recap";
+import { dayOf } from "../../../shared/periods";
+import type { LatestSession } from "../../../shared/schemas/responses";
+import { useNow } from "../../components/useNow";
 import { useLatestSession, useSessionDetail, useSettings } from "../../queries";
 import { redirect, Redirect } from "../../redirect";
 import { GuessCard } from "./GuessCard";
@@ -70,6 +73,20 @@ function RecapLoading() {
   );
 }
 
+/** One quiet line linking to a newer session under another pick, keeping the teammate filter. */
+function NewerSession({ newer, teammate }: { newer: NonNullable<LatestSession["newer"]>; teammate: Teammate }) {
+  const { filter, bad } = useMemo(() => parseFilter(newer.filter), [newer.filter]);
+  useEffect(() => {
+    if (bad) console.warn("[grindlog] recap/bad_newer_filter", { value: newer.filter });
+  }, [bad, newer.filter]);
+  const today = dayOf(useNow());
+  return (
+    <p className={styles.newer}>
+      <Link to={recapPath(newer.key, filter, "overview", teammate)}>{newerSessionText({ ...newer, filter }, today)}</Link>
+    </p>
+  );
+}
+
 const NOT_ENOUGH = "Not enough data yet. Play a match with the tracker running and its recap appears here.";
 
 export function RecapIndex() {
@@ -77,7 +94,8 @@ export function RecapIndex() {
   const teammate = useRecapTeammate();
   const navigate = useNavigate();
   const latest = useLatestSession(filter, teammate);
-  const reset = latest.data?.session === null && teammate !== "anyone";
+  // Not while a newer session with that teammate is offered: its link keeps the filter.
+  const reset = latest.data?.session === null && latest.data.newer === null && teammate !== "anyone";
   useEffect(() => {
     if (reset) console.info("[grindlog] recap/with_reset", { with: teammateValue(teammate), reason: "no_session" });
   }, [reset, teammate]);
@@ -88,7 +106,7 @@ export function RecapIndex() {
   if (latest.isError) return <Notice title="Couldn't load the recap. Is the tracker running?" />;
   if (!latest.data) return <RecapLoading />;
   // Nothing under this filter: an empty history, or a filter that misses everything played.
-  const { playlistsPresent } = latest.data;
+  const { playlistsPresent, newer } = latest.data;
   if (!playlistsPresent.length) return <Notice title={NOT_ENOUGH} />;
   return (
     <>
@@ -97,7 +115,7 @@ export function RecapIndex() {
       <div className={styles.bar}>
         <PlaylistFilter value={filter} present={playlistsPresent} onChange={(f) => { void navigate(recapPath(null, f)); }} />
       </div>
-      <EmptyState title="No matches under this filter yet." />
+      {newer ? <NewerSession newer={newer} teammate={teammate} /> : <EmptyState title="No matches under this filter yet." />}
     </>
   );
 }
@@ -111,6 +129,8 @@ export function RecapSession({ view }: { view: SessionView }) {
   const navigate = useNavigate();
   const location = useLocation();
   const detail = useSessionDetail(session, filter, teammate);
+  // Usually cached from /recap's redirect; it says whether this is the filter's latest session.
+  const latest = useLatestSession(filter, teammate);
   const page = useRef<HTMLDivElement>(null);
   const pickerButton = useRef<HTMLButtonElement>(null);
   const filterSelect = useRef<HTMLButtonElement>(null);
@@ -198,6 +218,7 @@ export function RecapSession({ view }: { view: SessionView }) {
         </div>
       </div>
       <RecapTabs session={session} filter={filter} teammate={teammate} view={view} />
+      {latest.data?.session?.key === d.key && latest.data.newer && <NewerSession newer={latest.data.newer} teammate={teammate} />}
       {!d.summary ? (
         <EmptyState title="No matches under these filters in this session." />
       ) : view === "overview" ? (

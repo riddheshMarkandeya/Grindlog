@@ -17,7 +17,7 @@ function useOffline(): string | undefined {
 }
 
 export function StartSessionButton() {
-  const { data: session } = useCurrentSession();
+  const { data } = useCurrentSession();
   const offline = useOffline();
   return (
     <ConfirmButton
@@ -25,7 +25,7 @@ export function StartSessionButton() {
       question="Start new session?"
       failText="Couldn't start a new session"
       doneText="New session started"
-      disabledReason={offline ?? (session ? undefined : "No session in progress")}
+      disabledReason={offline ?? (data?.running ? undefined : "No session in progress")}
       // The tracker's session_break event refetches the session in every tab, this one included.
       onConfirm={async () => { await post("/api/sessions/break", { [REQUEST_HEADER]: "1" }); }}
     />

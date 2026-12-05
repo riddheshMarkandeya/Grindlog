@@ -169,10 +169,22 @@ export const monthsResponse = z.object({
   months: z.array(z.object({ month: z.string(), sessions: z.number(), wins: z.number(), losses: z.number() })),
 });
 
-export const currentResponse = z.object({ session: sessionSummarySchema.nullable() });
+/**
+ * `running`: the current session has a match you played, in any playlist. `session`: that session under the
+ * Recap default from Settings, with no teammate filter; null when nothing in it is under that default.
+ */
+export const currentResponse = z.object({ running: z.boolean(), session: sessionSummarySchema.nullable() });
 
-/** The newest session under the filter, and every playlist you've played, so an empty history and a narrow filter can be told apart. */
-export const latestResponse = z.object({ session: sessionSummarySchema.nullable(), playlistsPresent: z.array(z.number()) });
+/**
+ * The newest session under the filter, and every playlist you've played, so an empty history and a narrow filter
+ * can be told apart. `newer` is the newest session another pick covers, when it's newer than that one: `filter`
+ * is the pick's query value and `matches` counts what it opens.
+ */
+export const latestResponse = z.object({
+  session: sessionSummarySchema.nullable(),
+  playlistsPresent: z.array(z.number()),
+  newer: z.object({ key: z.string(), day: z.string(), startedAt: z.number(), matches: z.number(), filter: z.string() }).nullable(),
+});
 
 export const sessionDetailResponse = z.object({
   key: z.string(),
@@ -523,6 +535,7 @@ export type Moment = z.infer<typeof momentSchema>;
 export type SessionSummary = z.infer<typeof sessionSummarySchema>;
 export type SessionList = z.infer<typeof sessionsResponse>;
 export type LatestSession = z.infer<typeof latestResponse>;
+export type CurrentSession = z.infer<typeof currentResponse>;
 export type MonthFolds = z.infer<typeof monthsResponse>;
 export type PeriodView = z.infer<typeof periodResponse>;
 export type ClutchView = z.infer<typeof clutchSchema>;

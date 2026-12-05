@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { inFilter, inFriendsSet, inTiltPool, isCounted, isHidden, playlistsPresent, type PlaylistFilter } from "./playlist-filter";
+import { inFilter, inFriendsSet, inTiltPool, isCounted, isHidden, linkPick, playlistsPresent, type PlaylistFilter } from "./playlist-filter";
 
 // One id per group, plus the second private id and an unmapped one.
 const RANKED = 13;
@@ -96,5 +96,56 @@ describe("playlistsPresent", () => {
 
   test("without hidden or tournament ids", () => {
     expect(playlistsPresent([13, LTM, TOURNAMENT, CUSTOM_TOURNAMENT, ROCKET_LABS, UNKNOWN, 6])).toEqual([6, 13]);
+  });
+});
+
+describe("linkPick", () => {
+  const SNOW_DAY = 15;
+
+  test("the scope with the most matches, counting what the link opens", () => {
+    expect(linkPick([CASUAL, DUEL, RANKED, DUEL, DUEL])).toEqual({ filter: "duel", matches: 3 });
+  });
+
+  test("a tie goes to the newest counted match's scope", () => {
+    expect(linkPick([DUEL, CASUAL, RANKED, DUEL])).toEqual({ filter: "duel", matches: 2 });
+    expect(linkPick([DUEL, CASUAL, DUEL, RANKED, LTM])).toEqual({ filter: "classic", matches: 2 });
+  });
+
+  test("a tie among the leaders goes to the leader with the newest match, not the newest match overall", () => {
+    expect(linkPick([CASUAL, DUEL, CASUAL, DUEL, PRIVATE])).toEqual({ filter: "duel", matches: 2 });
+  });
+
+  test("Honor Duel counts as Duel", () => {
+    expect(linkPick([HONOR_DUEL, SNOW_DAY, HONOR_DUEL])).toEqual({ filter: "duel", matches: 2 });
+  });
+
+  test("hidden matches never sway the pick", () => {
+    expect(linkPick([LTM, LTM, DUEL])).toEqual({ filter: "duel", matches: 1 });
+  });
+
+  test("no line for a session with nothing pickable", () => {
+    expect(linkPick([LTM, ROCKET_LABS])).toBeNull();
+    expect(linkPick([OFFLINE, OFFLINE])).toBeNull();
+    expect(linkPick([UNKNOWN, null])).toBeNull();
+    expect(linkPick([TOURNAMENT, CUSTOM_TOURNAMENT])).toBeNull();
+    expect(linkPick([])).toBeNull();
+  });
+
+  test("private matches", () => {
+    expect(linkPick([PRIVATE, EXTERNAL])).toEqual({ filter: "private", matches: 2 });
+  });
+
+  test("extra modes the extra group holds link to it", () => {
+    expect(linkPick([EXTRA, SNOW_DAY])).toEqual({ filter: "extra", matches: 2 });
+  });
+
+  test("an extra mode outside the extra group links to the newest such playlist", () => {
+    expect(linkPick([RANKED_HOOPS, EXTRA])).toEqual({ filter: "17", matches: 1 });
+    expect(linkPick([EXTRA, RANKED_HOOPS])).toEqual({ filter: "27", matches: 1 });
+    expect(linkPick([CASUAL_QUADS, RANKED_DUEL, CASUAL_QUADS])).toEqual({ filter: "4", matches: 2 });
+  });
+
+  test("the extra group still wins when it opens more of the session than the newest playlist alone", () => {
+    expect(linkPick([EXTRA, EXTRA, RANKED_HOOPS])).toEqual({ filter: "extra", matches: 2 });
   });
 });

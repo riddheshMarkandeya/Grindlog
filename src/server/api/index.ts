@@ -165,10 +165,8 @@ export function createApi({ tracker, reader, status, staticDir, logger, now = Da
     {
       method: "GET",
       path: "/api/sessions/current",
-      handler: ({ query }) => {
-        const p = parse(filterOnly, query);
-        return ok(currentResponse, { session: pages.currentSummary(p.filter, p.with) });
-      },
+      // No params: the chip follows the Recap default from Settings, so a leftover filter= or with= is ignored.
+      handler: () => ok(currentResponse, pages.current(settings.get().recapFilter)),
     },
     {
       method: "GET",

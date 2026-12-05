@@ -49,12 +49,18 @@ function withQuery(t: TeammateFilter): string {
 }
 const withKey = (t: TeammateFilter) => teammateValue(t) ?? "anyone";
 
-/** The current session under "everything", for the header chip and the Start new session button. */
+/**
+ * The current session, for the header chip and the Start new session button: `running` when it has a match you
+ * played in any playlist, and `session` under the Recap default from Settings, which the server reads itself.
+ * The default is in the key so a saved one refetches; waiting on settings saves a second fetch on a cold load.
+ */
 export function useCurrentSession() {
+  const settingsQuery = useSettingsQuery();
+  const recapFilter = settingsQuery.data?.recapFilter ?? DEFAULT_SETTINGS.recapFilter;
   return useQuery({
-    queryKey: ["sessions", "current", "everything"],
-    queryFn: () => getJson("/api/sessions/current?filter=everything", currentResponse),
-    select: (data) => data.session,
+    queryKey: ["sessions", "current", recapFilter],
+    queryFn: () => getJson("/api/sessions/current", currentResponse),
+    enabled: !settingsQuery.isPending,
   });
 }
 

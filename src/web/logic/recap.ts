@@ -9,7 +9,8 @@ import type { FlagReason } from "../../shared/flags";
 import type { AggregateWire, MatchDetail, MyMatchWire, SessionDetail } from "../../shared/schemas/responses";
 import { filterValue } from "../../shared/playlist-filter";
 import { teammateValue, type TeammateFilter } from "../../shared/teammate-filter";
-import { clock, decimal, mmss, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
+import { clock, dayLabel, decimal, mmss, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
+import { filterLabel } from "./filter-options";
 import type { IconKey } from "./icons";
 
 /** A share as whole percent. */
@@ -237,6 +238,12 @@ export function recapPath(key: string | null, filter: PlaylistFilter, view: Reca
   const t = teammateValue(teammate);
   // A PrimaryId has bars, so it's encoded.
   return `${path}?filter=${filterValue(filter)}${t === null ? "" : `&with=${encodeURIComponent(t)}`}`;
+}
+
+/** The line pointing to a newer session under another pick, naming the pick as the dropdown will after the click. */
+export function newerSessionText(newer: { day: string; matches: number; filter: PlaylistFilter }, todayDay: string): string {
+  const when = newer.day === todayDay ? "today" : dayLabel(newer.day);
+  return `A newer session (${when}, ${plural(newer.matches, "match", "matches")}) is under ${filterLabel(newer.filter)}`;
 }
 
 const counted = (r: "win" | "loss") => `counted as a ${r}`;

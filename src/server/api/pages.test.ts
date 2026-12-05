@@ -35,6 +35,9 @@ const MIN = 60_000;
 const t = (mo: number, d: number, h: number, mi = 0) => Date.UTC(2026, mo - 1, d, h, mi);
 const CASUAL = 2; // Doubles
 const RANKED = 13; // Ranked Standard
+const DUEL = 1;
+const PRIVATE = 6;
+const OFFLINE = 8; // Exhibition
 
 function seed() {
   const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
@@ -83,19 +86,64 @@ describe("session list", () => {
     watch("W", t(10, 10, 18, 20));
     const p = pages(t(10, 10, 18, 40));
     expect(p.sessionList("everything", "2026-10-10", "2026-10-10").currentKey).toBe("A");
-    expect(p.currentSummary("everything")?.key).toBe("A");
-    expect(p.currentSummary("casual")).toBeNull();
+    expect(p.current("everything")).toMatchObject({ running: true, session: { key: "A" } });
+    expect(p.current("casual")).toEqual({ running: true, session: null });
     // Only a key the filtered list can hold.
     expect(p.sessionList("casual", "2026-10-10", "2026-10-10").currentKey).toBeNull();
     // Over the gap after the spectated match's end: no current session.
-    expect(pages(t(10, 10, 19, 0)).currentSummary("everything")).toBeNull();
+    expect(pages(t(10, 10, 19, 0)).current("everything")).toEqual({ running: false, session: null });
   });
 
-  test("the current chip is null when the current session has only spectating", () => {
+  test("a current session with only spectating isn't running", () => {
     const { play, watch, pages } = seed();
     play("A", t(10, 10, 10));
     watch("W", t(10, 10, 18));
-    expect(pages(t(10, 10, 18, 10)).currentSummary("everything")).toBeNull();
+    expect(pages(t(10, 10, 18, 10)).current("everything")).toEqual({ running: false, session: null });
+  });
+
+  test("a private-only current session is running with no chip under everything", () => {
+    const { play } = seed();
+    play("A", t(10, 10, 18), { playlistId: PRIVATE });
+    const logger = memoryLogger();
+    const p = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(10, 10, 18, 10) });
+    expect(p.current("everything")).toEqual({ running: true, session: null });
+    expect(p.current("private")).toMatchObject({ running: true, session: { key: "A", matches: 1 } });
+    expect(logger.lines.find((l) => l.event === "current")?.fields).toEqual({ filter: "everything", running: true, matches: 0 });
+  });
+});
+
+describe("latest's newer session", () => {
+  test("none when the newest pickable session is the filter's own", () => {
+    const { play, pages } = seed();
+    play("A", t(10, 10, 10), { playlistId: DUEL });
+    play("B", t(10, 10, 14));
+    expect(pages().latest("everything")).toMatchObject({ session: { key: "B" }, newer: null });
+  });
+
+  test("a newer session under another pick, linked by its majority", () => {
+    const { play } = seed();
+    play("A", t(10, 10, 10));
+    play("B", t(10, 10, 14), { playlistId: DUEL });
+    play("C", t(10, 10, 14, 10), { playlistId: DUEL });
+    play("D", t(10, 10, 14, 20), { playlistId: CASUAL });
+    const logger = memoryLogger();
+    const p = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) });
+    expect(p.latest("ranked")).toMatchObject({ session: { key: "A" }, newer: { key: "B", day: "2026-10-10", startedAt: t(10, 10, 14), matches: 2, filter: "duel" } });
+    expect(logger.lines.find((l) => l.event === "latest")?.fields).toEqual({ filter: "ranked", found: true, newer: "duel", newerMatches: 2 });
+  });
+
+  test("offered when nothing is under the filter", () => {
+    const { play, pages } = seed();
+    play("A", t(10, 10, 10));
+    expect(pages().latest("private")).toMatchObject({ session: null, newer: { key: "A", matches: 1, filter: "classic" } });
+  });
+
+  test("an offline-only newest session is skipped for an older pickable one", () => {
+    const { play, pages } = seed();
+    play("A", t(10, 10, 10), { playlistId: PRIVATE });
+    play("B", t(10, 10, 14), { playlistId: OFFLINE });
+    expect(pages().latest("ranked")).toMatchObject({ session: null, newer: { key: "A", filter: "private" } });
+    expect(pages().latest("private").newer).toBeNull();
   });
 });
 
@@ -501,8 +549,20 @@ describe("the teammate filter", () => {
     expect(p.sessionList("everything", "2026-10-01", "2026-10-31", sam).sessions.map((s) => [s.key, s.matches])).toEqual([["A", 1]]);
     expect(p.sessionList("everything", "2026-10-01", "2026-10-31", "solo").sessions.map((s) => [s.key, s.matches])).toEqual([["C", 1], ["A", 1]]);
     expect(p.monthFolds("everything", "2026-11-01", sam).months).toEqual([{ month: "2026-10", sessions: 1, wins: 1, losses: 0 }]);
-    expect(p.currentSummary("everything", sam)).toBeNull();
+    // The chip ignores teammates.
+    expect(p.current("everything")).toMatchObject({ running: true, session: { key: "C", matches: 1 } });
     expect(p.latest("everything", sam).session?.key).toBe("A");
+  });
+
+  test("latest's newer session counts only the matches with the friend", () => {
+    const { play, pages } = seedWith();
+    addFriend(SAM);
+    play("A", t(10, 10, 10), [[SAM, 0]]);
+    play("B", t(10, 12, 10), [[SAM, 0]], { playlistId: 1 });
+    play("C", t(10, 12, 10, 10), [], { playlistId: 1 });
+    play("D", t(10, 14, 10), [], { playlistId: 1 });
+    expect(pages().latest("ranked", sam)).toMatchObject({ session: { key: "A" }, newer: { key: "B", matches: 1, filter: "duel" } });
+    expect(pages().latest("ranked").newer).toMatchObject({ key: "D", matches: 1 });
   });
 
   test("soloqueue: a friend on the other team doesn't count against it", () => {

@@ -350,12 +350,24 @@ test("the playlist filter: in the URL, only what was played, and notes when noth
   await page.goto("/recap?filter=private");
   await expect(page).toHaveURL(/\/recap\/e2e-private\?filter=private$/);
   await expect(bug(page, "1 win, 0 losses")).toBeVisible();
+  // The filter's latest session points to the newer one under another pick.
+  const newer = page.getByRole("link", { name: "A newer session (today, 1 match) is under Classic (2v2, 3v3)" });
+  await expect(newer).toBeVisible();
 
   await page.goto("/recap/e2e-seed-won?filter=private");
   await expect(page.getByText("No matches under these filters in this session.")).toBeVisible();
 
+  // Nothing under Hoops: the newer session's line stands in for the empty state, and opens it under its pick.
   await page.goto("/recap?filter=17");
-  await expect(page.getByText("No matches under this filter yet.")).toBeVisible();
+  await expect(page.getByText("No matches under this filter yet.")).toHaveCount(0);
+  // Classic's latest hasn't been fetched yet; wait for it so the absence check below means something.
+  const classicLatest = page.waitForResponse((r) => r.url().includes("/api/sessions/latest?filter=classic"));
+  await newer.click();
+  await expect(page).toHaveURL(/\/recap\/e2e-seed-won\?filter=classic$/);
+  await expect(bug(page, "1 win, 0 losses")).toBeVisible();
+  await classicLatest;
+  // The current session is the filter's latest there, so no line.
+  await expect(newer).toHaveCount(0);
 
   await page.goto("/recap/no-such-session");
   await expect(page.getByText("This session isn't here any more.")).toBeVisible();

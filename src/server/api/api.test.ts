@@ -174,7 +174,7 @@ describe("endpoints", () => {
     const list = await get(sessionsResponse, "/api/sessions?from=2026-10-01&to=2026-10-31");
     expect(list).toMatchObject({ sessions: [{ key: "A", matches: 2, wins: 1, losses: 1 }], currentKey: "A" });
     expect((await get(monthsResponse, "/api/sessions/months?before=2026-12-01&filter=ranked")).months).toEqual([{ month: "2026-10", sessions: 1, wins: 1, losses: 1 }]);
-    expect((await get(currentResponse, "/api/sessions/current")).session?.key).toBe("A");
+    expect(await get(currentResponse, "/api/sessions/current")).toMatchObject({ running: true, session: { key: "A" } });
     const detail = await get(sessionDetailResponse, "/api/sessions/A?filter=13");
     expect(detail.matches.map((m) => m.guid)).toEqual(["A", "B"]);
     expect((await get(matchDetailResponse, "/api/matches/B")).sessionKey).toBe("A");
@@ -258,7 +258,7 @@ describe("latest session", () => {
   test("lists the playlists played across all history, whatever the filter", async () => {
     createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 }).save(record("C", T0 + 60 * MIN, {}, { endedAt: T0 + 65 * MIN, playlistId: 6 }));
     const body = await get(latestResponse, "/api/sessions/latest?filter=17");
-    expect(body).toEqual({ session: null, playlistsPresent: [6, 13] });
+    expect(body).toMatchObject({ session: null, playlistsPresent: [6, 13], newer: { key: "C", filter: "private" } });
   });
 });
 
@@ -269,7 +269,7 @@ describe("session break", () => {
     const res = await breakNow();
     expect(breakResponse.parse(await res.json())).toEqual({ at: clock });
     expect(await events.next()).toEqual({ event: "session_break", data: { at: clock } });
-    expect((await get(currentResponse, "/api/sessions/current")).session).toBeNull();
+    expect(await get(currentResponse, "/api/sessions/current")).toEqual({ running: false, session: null });
     // A second break at the same instant is the same break.
     expect((await breakNow()).status).toBe(200);
     expect(storage.tracker.all("SELECT at FROM session_breaks")).toEqual([{ at: clock }]);
@@ -319,6 +319,11 @@ describe("settings", () => {
     for (const q of ["rollingWindow=4", "theme=midnight", "colour=red", ""]) expect((await save(q)).status, q).toBe(400);
     expect((await save("theme=slate", {})).status).toBe(403);
     expect(await get(settingsSchema, "/api/settings")).toEqual(DEFAULT_SETTINGS);
+  });
+
+  test("the current session follows the saved Recap default", async () => {
+    expect((await save("recapFilter=private")).status).toBe(200);
+    expect(await get(currentResponse, "/api/sessions/current")).toEqual({ running: true, session: null });
   });
 
   test("a period takes the rolling window", async () => {
@@ -600,7 +605,8 @@ describe("friends", () => {
     expect([detail.matches.map((m) => m.guid), detail.friendsPresent]).toEqual([["C"], [{ id: SAM, name: "Sam" }]]);
     expect((await get(sessionDetailResponse, "/api/sessions/A")).matches[2]?.friends).toEqual([SAM]);
     expect((await get(monthsResponse, `/api/sessions/months?before=2026-12-01&${w}`)).months[0]?.sessions).toBe(1);
-    expect((await get(currentResponse, `/api/sessions/current?${w}`)).session?.matches).toBe(1);
+    // The chip ignores with= (and every param): it follows the Recap default alone.
+    expect((await get(currentResponse, `/api/sessions/current?${w}`)).session?.matches).toBe(3);
     expect((await get(latestResponse, `/api/sessions/latest?${w}`)).session?.key).toBe("A");
     expect((await get(periodResponse, `/api/period?kind=month&day=2026-10-01&${w}`)).aggregate.matches).toBe(1);
     expect((await get(playedDaysResponse, `/api/played-days?year=2026&${w}`)).days).toEqual([{ day: "2026-10-10", matches: 1 }]);

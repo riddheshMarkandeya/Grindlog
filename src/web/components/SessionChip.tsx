@@ -4,6 +4,6 @@ import styles from "./Header.module.css";
 import { useCurrentSession } from "../queries";
 
 export function SessionChip() {
-  const text = chipText(useCurrentSession().data);
+  const text = chipText(useCurrentSession().data?.session);
   return text ? <span className={cx(styles.chip, "num")}>{text}</span> : null;
 }

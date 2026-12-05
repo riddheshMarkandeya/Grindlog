@@ -9,3 +9,7 @@
 /* The indicator sits over the nav's own bottom border, where the tab's border did. */
 .tabs::after { bottom: -1px; height: 2px; background: var(--accent); }
 .tabs[data-ind] a[aria-current] { border-bottom-color: transparent; }
+/* The muted note pattern, as a link to a newer session under another pick. */
+.newer { margin: var(--s3) 0 0; font-size: 13px; color: var(--ink2); }
+.newer a { color: inherit; }
+.newer a:hover { color: var(--ink); }

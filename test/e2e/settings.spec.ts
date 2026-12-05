@@ -121,6 +121,10 @@ test("the start page and each page's default filter; a filter in the URL still w
   await expect(dropdown(page, "Playlist")).toHaveText("Everything (excl. private)");
   await page.goto("/recap");
   await expect(page).toHaveURL(/\/recap\/e2e-private\?filter=private$/);
+  // The chip follows the Recap default: the current session has nothing private, but it's still running.
+  // The button check retries until the current session has loaded, so the chip's absence after it is real.
+  await expect(page.getByRole("button", { name: "Start new session" })).not.toHaveAttribute("aria-disabled", "true");
+  await expect(page.getByText(/^This session: /)).toHaveCount(0);
   await page.goto("/recap/e2e-first-a?filter=everything");
   await expect(dropdown(page, "Playlist")).toHaveText("Everything (excl. private)");
   await page.goto("/trends?filter=ranked");

@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { MatchClutch } from "../../shared/clutch";
 import type { AggregateWire, MatchDetail, MyMatchWire } from "../../shared/schemas/responses";
 import { BASELINE_MIN_N } from "../../shared/constants";
+import type { PlaylistFilter } from "../../shared/playlist-filter";
 import {
   comparedBaseline,
   keepDetailWhileWithChanges,
@@ -12,6 +13,7 @@ import {
   isDense,
   letter,
   matchLabel,
+  newerSessionText,
   clutchStory,
   lateWinnerMark,
   perGameCards,
@@ -31,7 +33,7 @@ import {
 } from "./recap";
 
 const KMH = { clock: "24h", speed: "kmh" } as const;
-import { clock } from "./format";
+import { clock, dayLabel } from "./format";
 
 const agg = (over: Partial<AggregateWire>): AggregateWire => ({
   matches: 4, wins: 3, losses: 1, noResult: 0, winPct: 0.75, leftEarly: 0, mvps: 2,
@@ -435,5 +437,23 @@ describe("keepDetailWhileWithChanges", () => {
     expect(keepDetailWhileWithChanges(["session", "K1", "ranked", "anyone"], ["session", "K2", "ranked", "Epic|sam|0"])).toBe(false);
     expect(keepDetailWhileWithChanges(["session", "K1", "ranked", "anyone"], ["session", "K1", "casual", "anyone"])).toBe(false);
     expect(keepDetailWhileWithChanges(undefined, ["session", "K1", "ranked", "anyone"])).toBe(false);
+  });
+});
+
+describe("newerSessionText", () => {
+  const TODAY = "2026-11-29";
+  const newer = (day: string, matches: number, filter: PlaylistFilter) => ({ day, matches, filter });
+
+  test("today, or the day; one match or many", () => {
+    expect(newerSessionText(newer(TODAY, 3, "duel"), TODAY)).toBe("A newer session (today, 3 matches) is under Duel (1v1)");
+    expect(newerSessionText(newer("2026-11-27", 1, "duel"), TODAY)).toBe(`A newer session (${dayLabel("2026-11-27")}, 1 match) is under Duel (1v1)`);
+  });
+
+  test("names the pick as the dropdown will", () => {
+    const under = (filter: PlaylistFilter) => newerSessionText(newer(TODAY, 2, filter), TODAY).split(" is under ")[1];
+    expect(under("extra")).toBe("All extra modes");
+    expect(under({ playlist: 27 })).toBe("Ranked Hoops");
+    expect(under("private")).toBe("Private matches");
+    expect(under("classic")).toBe("Classic (2v2, 3v3)");
   });
 });

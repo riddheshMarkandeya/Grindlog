@@ -4,9 +4,9 @@
 // starting at 03:30 counts toward the day before, but its later matches start after that day ends.
 import { BASELINE_DAYS } from "../../shared/constants";
 import { daysBefore, dayOf, monthOf, periodRange, type PeriodRange, type PeriodSpec, type Season } from "../../shared/periods";
-import { inFilter, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
+import { filterValue, inFilter, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
 import { pairKey, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
-import type { FriendCard, FriendDetail, FriendPair, FriendSuggestions, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
+import type { CurrentSession, FriendCard, FriendDetail, FriendPair, FriendSuggestions, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
 import { aggregate, baseline, byPlaylist, type MyMatch } from "../../shared/aggregate";
 import { clutchCounts, clutchStats, type ClutchRef } from "../../shared/clutch";
 import { sessionContribution } from "../../shared/contribution";
@@ -90,20 +90,44 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     return { months: months.reverse() };
   }
 
-  /** Null when there's no current session or nothing in it is under the filters. */
-  function currentSummary(filter: PlaylistFilter, teammate: TeammateFilter = "anyone"): SessionSummary | null {
+  /** Whether the current session has a match you played in any playlist, and its summary under the
+   *  filter with no teammate filter (null when nothing in it is under the filter). */
+  function current(filter: PlaylistFilter): CurrentSession {
     const idx = index();
-    return idx.current === null ? null : (summaries(idx, filter, teammate).find((s) => s.key === idx.current?.key) ?? null);
+    const key = idx.current?.key;
+    const running = idx.current?.guids.some((g) => idx.byGuid.get(g)?.played) ?? false;
+    const session = key === undefined ? null : (summaries(idx, filter, "anyone").find((s) => s.key === key) ?? null);
+    logger.info(C, "current", { filter: filterValue(filter), running, matches: session?.matches ?? 0 });
+    return { running, session };
   }
 
   /** The newest session with a match you played under the filters, however old (null when there's
-   *  none), and the playlists of every match you played that can be picked (hidden ones left out). */
+   *  none), and the playlists of every match you played that can be picked (hidden ones left out).
+   *  `newer` is the newest session some link pick covers, when it starts after that one. */
   function latest(filter: PlaylistFilter, teammate: TeammateFilter = "anyone"): LatestSession {
     const idx = index();
+    const session = summaries(idx, filter, teammate).at(-1) ?? null;
+    const newer = newestPickable(idx, teammate);
+    const offered = newer !== null && (session === null || newer.startedAt > session.startedAt) ? newer : null;
+    logger.info(C, "latest", { filter: filterValue(filter), found: session !== null, newer: offered?.filter ?? null, newerMatches: offered?.matches ?? 0 });
     return {
-      session: summaries(idx, filter, teammate).at(-1) ?? null,
+      session,
       playlistsPresent: playlistsPresent(idx.results.filter((r) => r.played).map((r) => r.playlistId)),
+      newer: offered,
     };
+  }
+
+  /** The newest session whose played matches (under the teammate filter) give a link pick. */
+  function newestPickable({ all, byGuid }: Index, teammate: TeammateFilter): LatestSession["newer"] {
+    for (const s of all.toReversed()) {
+      const ids = s.guids.flatMap((g) => {
+        const r = byGuid.get(g);
+        return r?.played && withTeammate(r.friends, teammate) ? [r.playlistId] : [];
+      });
+      const pick = linkPick(ids);
+      if (pick) return { key: s.key, day: dayOf(s.startedAt), startedAt: s.startedAt, ...pick };
+    }
+    return null;
   }
 
   /** Null for a key no session has, such as one a break has since re-cut. */
@@ -364,7 +388,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     pairDetail,
     neverSuggested,
     monthFolds,
-    currentSummary,
+    current,
     latest,
     sessionDetail,
     matchDetail,

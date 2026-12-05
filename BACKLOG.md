@@ -8,7 +8,8 @@ priority Low/Med/High; effort Trivial/Standard/Substantial/TBD.
 Order agreed with the user on 2026-11-26; each step is an item below. Take them in order.
 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
-2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate) and WP2 (scope model) are done. Next: WP3, current and latest session.
+2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate), WP2 (scope model) and WP3 (current and latest session) are done. Next: WP4, dropdown,
+   Settings rows and Classic defaults.
 3. Demo stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
@@ -136,8 +137,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   and Extra apart; LTMs, unmapped ids and tournaments are hidden. It's a read-side rule, so nothing is deleted.
   Take the WPs in order. Each is planned in its own session from the map's Decisions and its Notes (build notes,
   then the final build order with each WP's rule bumps):
-  - **[feature, Med, Standard]** WP3 Current and latest session (`/api/sessions/current` without `filter`, the
-    header chip following the Recap default, the button, Recap's "newer session" line). Lands before WP4.
   - **[feature, Med, Standard]** WP4 Dropdown, Settings rows (both with Duel (1v1)) and Classic defaults.
     Since WP2, `playlistsPresent` drops hidden ids, so a history whose extra-group play is only LTMs or
     Rocket Labs 16 has no "All extra modes" entry, though `?filter=extra` still matches them; WP4's Extra
@@ -147,6 +146,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   - **[feature, Med, Standard]** WP7 Links and labels (the match-link helper, `MatchView`, share card label and slug).
   - **[feature, Med, Standard]** WP8 Friends (Friends' set, suggestions, links, table).
   - **[refactor, Med, Standard]** WP9 Remove `everything`, the old values and `group` (about 170 test hits).
+    Check that `linkPick`'s playlist-id fallback (Extra sessions with ranked extra modes or Casual Quads) never
+    fires once `extra` takes the scope meaning, and remove it.
   - **[feature, Low, Standard]** WP10 Tournament check (`tournament_playlist`), its Watch item, and the
     `TIMELINE_PLAYLISTS` comment.
 - [ ] **[feature, Med, Standard]** Demo stats (user, 2026-11-26). The `Demolish` statfeed names the attacker
@@ -204,6 +205,11 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   `docs/plans/2026-11-24-goal-timeline.md`, `git log --grep=goal_team`.
 
 ## Watch list
+- [ ] **[bug (latent), Low, Standard]** Trigger: a header chip that disagrees with its tab's Settings page, or a
+  report of a stale chip after saving the Recap default in another tab. The chip's query key uses the tab's cached
+  `recapFilter` while the server reads the saved one, and settings are never refetched (`staleTime: Infinity`, no
+  focus refetch), so a save in another tab leaves this tab's key and the server's answer apart. Record:
+  `git log --grep="playlist scope WP3"`.
 - [ ] **[bug (latent), Low, Standard]** Trigger: a `seasons_changed` or `match_ended` log with `subscribers: 0` while a
   tab was loading, or a page that stays stale after a fresh load. An event published before a tab's first stream `open`
   is lost: that open doesn't invalidate, since `wasDown` is false while connecting (`src/web/events/live.ts:13`).
