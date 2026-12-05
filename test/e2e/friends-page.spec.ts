@@ -6,7 +6,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
 import { dropdown, options } from "./dropdown";
-import { expect, test } from "./fixtures";
+import { expect, test, waitLive } from "./fixtures";
 
 // Its own seed name: it writes, and the friends spec shares the "friends" stack.
 test.use({ seed: "friends-page" });
@@ -30,11 +30,33 @@ async function pairUp(request: APIRequestContext) {
   }
 }
 
-/** The browser logs an expected 404 itself; anything else still fails the test. */
-function expect404(consoleErrors: string[], route: RegExp) {
-  const at = consoleErrors.findIndex((e) => route.test(e));
-  expect(at).toBeGreaterThanOrEqual(0);
-  consoleErrors.splice(at, 1);
+/** This test's /api/friends/ requests: how many are in flight, and the URLs that came back 404. */
+let friendsApi = { inFlight: 0, notFound: [] as string[] };
+test.beforeEach(({ page }) => {
+  const api = { inFlight: 0, notFound: [] as string[] };
+  friendsApi = api;
+  const ours = (url: string) => url.includes("/api/friends/");
+  page.on("request", (req) => { if (ours(req.url())) api.inFlight++; });
+  page.on("requestfailed", (req) => { if (ours(req.url())) api.inFlight--; });
+  page.on("response", (res) => {
+    if (!ours(res.url())) return;
+    api.inFlight--;
+    if (res.status() === 404) api.notFound.push(res.url());
+  });
+});
+
+/** The browser logs an expected 404 itself; anything else still fails the test. A cold load
+ * refetches when its event stream opens, so the 404 can log once or twice: wait for the stream and
+ * for the requests to settle, then drop every 404 line for `path` (a substring of the URL). */
+async function expect404(page: Page, consoleErrors: string[], path: string) {
+  await waitLive(page);
+  const ours = (e: string) => e.includes("404") && e.includes(path);
+  await expect.poll(() => {
+    const seen = friendsApi.notFound.filter((url) => url.includes(path)).length;
+    return friendsApi.inFlight === 0 && seen >= 1 && consoleErrors.filter(ours).length === seen;
+  }).toBe(true);
+  // In place: the array is the fixture's, which afterEach reads.
+  consoleErrors.splice(0, consoleErrors.length, ...consoleErrors.filter((e) => !ours(e)));
 }
 
 test.afterEach(({ consoleErrors }) => {
@@ -201,7 +223,7 @@ test("a pair link with someone who isn't a friend says so", async ({ page, reque
   await pairUp(request);
   await page.goto(`/friends/${encodeURIComponent(KIM)}/Epic%7Ce2e-other%7C0`);
   await expect(page.getByText("These two aren't both your friends.")).toBeVisible();
-  expect404(consoleErrors, /404 .*\/api\/friends\/pair/);
+  await expect404(page, consoleErrors, "/api/friends/pair?");
 });
 
 test("a cached pair page after one of them is removed says they aren't both friends", async ({ page, request, consoleErrors }) => {
@@ -215,7 +237,7 @@ test("a cached pair page after one of them is removed says they aren't both frie
   await expect(page).toHaveURL(/\/friends$/);
   await goInApp(page, PAIR);
   await expect(page.getByText("These two aren't both your friends.")).toBeVisible();
-  expect404(consoleErrors, /404 .*\/api\/friends\/pair/);
+  await expect404(page, consoleErrors, "/api/friends/pair?");
 });
 
 test("nickname: set, then cleared back to the name they last used", async ({ page }) => {
@@ -258,7 +280,7 @@ test("remove: Escape goes back; Remove returns to the landing without them", asy
   // Back to their page in the same app (no reload): their cached page is gone, so it says so.
   await goInApp(page, path ?? "");
   await expect(page.getByText("This player isn't one of your friends.")).toBeVisible();
-  expect404(consoleErrors, /404 .*\/api\/friends\/detail/);
+  await expect404(page, consoleErrors, "/api/friends/detail?");
 });
 
 test("a remove that lands after you've moved to another friend doesn't pull you back to the landing", async ({ page, request }) => {
@@ -284,7 +306,7 @@ test("a remove that lands after you've moved to another friend doesn't pull you 
 test("a link to someone who isn't a friend says so", async ({ page, consoleErrors }) => {
   await page.goto("/friends/Epic%7Ce2e-other%7C0");
   await expect(page.getByText("This player isn't one of your friends.")).toBeVisible();
-  expect404(consoleErrors, /404 .*\/api\/friends\/detail/);
+  await expect404(page, consoleErrors, "/api/friends/detail?");
   await page.getByRole("link", { name: "See your friends" }).click();
   await expect(h1(page)).toHaveText("Friends");
 });
