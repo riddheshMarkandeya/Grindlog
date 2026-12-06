@@ -14,7 +14,7 @@ import { recordLabel, recordText, winPctText } from "../../logic/friends";
 import type { TrendsState } from "../../logic/trends";
 import styles from "./Clutch.module.css";
 
-const INTRO = `How your team does when it's tight or the lead swings: every number here counts your team's goals and results, not just yours. A comeback or blown lead means ${swingText} goals down or up at some point; a 1-goal deficit happens in almost every match, so it isn't counted. Every match counts, forfeits included. Late means the last ${String(LATE_SECONDS)} s of regular match time; overtime goals are never late. Casual, ranked and tournament playlists only.`;
+const INTRO = `How your team does when it's tight or the lead swings: every number here counts your team's goals and results, not just yours. A comeback or blown lead means ${swingText} goals down or up at some point; a 1-goal deficit happens in almost every match, so it isn't counted. Every match counts, forfeits included. Late means the last ${String(LATE_SECONDS)} s of regular match time; overtime goals are never late. Classic, Duel and Extra modes only; limited-time modes, tournaments, private and offline matches aren't counted.`;
 
 const SIDES = {
   down: { title: "Win % by the most you trailed by", hint: "Each match counted once, at its biggest deficit." },
@@ -26,7 +26,7 @@ export function Clutch({ view, state }: { view: PeriodView; state: Pick<TrendsSt
   return (
     <Section level={3} title="Clutch" intro={INTRO}>
       {c === null ? (
-        <p className="muted">No casual, ranked or tournament matches here.</p>
+        <p className="muted">No Classic, Duel or Extra mode matches here.</p>
       ) : (
         <>
           <Tiles>

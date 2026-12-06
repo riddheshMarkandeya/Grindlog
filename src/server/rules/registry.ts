@@ -863,12 +863,12 @@ export const RULES: readonly Rule[] = [
   {
     id: "clutch_playlists",
     area: "queries",
-    rule: "Clutch counts casual, ranked (ranked extras included) and tournament playlists, and of those every match with a team of yours and a win or loss, forfeits and matches you left included. Private, casual extras, LTMs, offline and unknown ids aren't counted, nor is a match with no result.",
+    rule: "Clutch counts the shared counted set (the Classic, Duel and Extra scopes, ranked and casual), and of those every match with a team of yours and a win or loss, forfeits and matches you left included. Hidden playlists (LTMs, unmapped ids, tournaments), private and offline aren't counted, nor is a match with no result.",
     checks: [],
-    evidence: "The user's choice (2026-11-23): only team modes where the most goals win. In the prototype's data, 59–19 of 340 counted matches were forfeits, shown on their own.",
-    version: 1,
+    evidence: "The user's choice (2026-11-23): only team modes where the most goals win. In the prototype's data, 59–19 of 340 counted matches were forfeits, shown on their own. The user's choice (2026-11-28): Clutch takes the shared counted set, so Honor Duel and casual Extra (Hoops, Rumble, Dropshot, Snow Day) come in with no ranked split inside Extra, and tournaments drop out with the rest of hidden.",
+    version: 2,
     applied: "read",
-    refs: [ANALYTICS_MAP],
+    refs: [ANALYTICS_MAP, PLAYLIST_SCOPE_MAP],
   },
   {
     id: "clutch_goal_order",

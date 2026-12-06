@@ -608,12 +608,12 @@ Win and loss streaks run in start order; a match with no result neither extends 
 - **Evidence**: A restart leaves the result unknown, which says nothing about the run.
 - **Decided in**: `docs/plans/2026-10-21-wp5a-a-query-logic.md`
 
-### `clutch_playlists` · v1 · read
+### `clutch_playlists` · v2 · read
 
-Clutch counts casual, ranked (ranked extras included) and tournament playlists, and of those every match with a team of yours and a win or loss, forfeits and matches you left included. Private, casual extras, LTMs, offline and unknown ids aren't counted, nor is a match with no result.
+Clutch counts the shared counted set (the Classic, Duel and Extra scopes, ranked and casual), and of those every match with a team of yours and a win or loss, forfeits and matches you left included. Hidden playlists (LTMs, unmapped ids, tournaments), private and offline aren't counted, nor is a match with no result.
 
-- **Evidence**: The user's choice (2026-11-23): only team modes where the most goals win. In the prototype's data, 59–19 of 340 counted matches were forfeits, shown on their own.
-- **Decided in**: `docs/plans/2026-11-23-analytics-map.md`
+- **Evidence**: The user's choice (2026-11-23): only team modes where the most goals win. In the prototype's data, 59–19 of 340 counted matches were forfeits, shown on their own. The user's choice (2026-11-28): Clutch takes the shared counted set, so Honor Duel and casual Extra (Hoops, Rumble, Dropshot, Snow Day) come in with no ranked split inside Extra, and tournaments drop out with the rest of hidden.
+- **Decided in**: `docs/plans/2026-11-23-analytics-map.md`, `docs/plans/2026-11-27-playlist-scope-map.md`
 
 ### `clutch_goal_order` · v1 · read
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ANSWER_SECONDS, clockChecked, clutchCounts, clutchStats, goalOrder, LATE_SECONDS, matchClutch, secondsBetween, type ClutchGoal, type ClutchMatch } from "./clutch";
+import { ANSWER_SECONDS, clockChecked, clutchStats, goalOrder, LATE_SECONDS, matchClutch, secondsBetween, type ClutchGoal, type ClutchMatch } from "./clutch";
 
 let n = 0;
 /** A counted match by default: Ranked Doubles, you on team 0, a 3–2 win with no goals given. */
@@ -23,21 +23,24 @@ const goals = (m: ClutchMatch, teams: readonly number[]): ClutchGoal[] => teams.
 const clocked = (m: ClutchMatch, spec: readonly (readonly [number, number] | readonly [number, number, "ot"])[]): ClutchGoal[] =>
   spec.map(([teamNum, seconds, ot], idx) => ({ matchGuid: m.guid, idx, teamNum, clock: { seconds, overtime: ot === "ot" } }));
 
-describe("clutchCounts", () => {
+describe("matchClutch playlist gate", () => {
   test.each([
-    [1, true], // casual
-    [11, true], // ranked
-    [27, true], // ranked extra
-    [22, true], // tournament
-    [34, true], // official tournament
-    [17, false], // casual extra
+    [2, true], // Classic casual
+    [13, true], // Classic ranked
+    [1, true], // Duel casual
+    [53, true], // Honor Duel
+    [27, true], // ranked Extra
+    [17, true], // casual Extra (Hoops)
+    [22, false], // tournament
+    [34, false], // official tournament
     [33, false], // LTM
     [6, false], // private
     [8, false], // offline
     [999, false], // unknown id
     [null, false],
-  ] as const)("playlist %s counts: %s", (id, counts) => {
-    expect(clutchCounts(id)).toBe(counts);
+  ] as const)("playlist %s counts: %s", (playlistId, counts) => {
+    const m = match({ playlistId });
+    expect(matchClutch(m, []) !== null).toBe(counts);
   });
 });
 
