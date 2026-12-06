@@ -7,7 +7,7 @@ import { Section } from "../../components/Section";
 import { tiltDisplay, type LegendKey, type TiltColumn, type TiltDisplay } from "../../logic/tilt";
 import styles from "./Tilt.module.css";
 
-const INTRO = "Do you play worse the longer a session goes, or after a losing run? Each match is placed by when it came in the session and by the run of results just before it. Both count every match you played that session, even ones the filters hide (private and offline matches aside): your fifth game of the session is game 5 even when only ranked is shown. Only casual, ranked and tournament matches are shown.";
+const INTRO = "Do you play worse the longer a session goes, or after a losing run? Each match is placed by when it came in the session and by the run of results just before it. Losing runs and game numbers count every match you played, LTMs included. Private and offline matches aside, your fifth game of the session is game 5 even when only Classic is shown; only the Classic, Duel and Extra matches in your pick land in the charts.";
 
 const pos = (x: number) => `${String(100 * x)}%`;
 
@@ -15,7 +15,7 @@ export function Tilt({ view }: { view: PeriodView }) {
   const t = view.tilt;
   return (
     <Section level={3} title="Tilt" intro={INTRO}>
-      {t === null ? <p className="muted">No casual, ranked or tournament matches with a result here.</p> : <Chart d={tiltDisplay(t)} />}
+      {t === null ? <p className="muted">No Classic, Duel or Extra mode matches with a result here.</p> : <Chart d={tiltDisplay(t)} />}
     </Section>
   );
 }

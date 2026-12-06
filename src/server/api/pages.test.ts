@@ -451,18 +451,27 @@ describe("Clutch on the period", () => {
   });
 });
 
+const SAM = "Epic|sam|0";
+let added = 0;
+const addFriend = (id: string, nickname: string | null = null) =>
+  storage.tracker.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, ?, ?)", id, nickname, (added += 1));
+
 describe("Tilt on the period", () => {
   const PRIVATE = 6;
   const OFFLINE = 8;
+  const DUEL = 1;
+  const HOOPS = 17;
+  const TOURNAMENT = 34;
   const wl = (w: number, l: number) => ({ w, l });
   const ZERO = wl(0, 0);
   function setup(now = t(12, 31, 12)) {
     const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
     const logger = memoryLogger();
     const pages = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => now });
-    /** A 5-minute match of yours: won, lost, or no result (null). */
-    const play = (guid: string, at: number, won: boolean | null, playlistId = RANKED) => {
-      writer.save(record(guid, at, {}, { endedAt: at + 5 * MIN, playlistId, winnerTeamNum: won === null ? null : won ? 0 : 1 }));
+    /** A 5-minute match of yours: won, lost, or no result (null); `others` play beside you and THEM. */
+    const play = (guid: string, at: number, won: boolean | null, playlistId = RANKED, others: readonly string[] = []) => {
+      const over = others.length ? { players: [player(ME, 0), player(THEM, 1), ...others.map((id) => player(id, 0, { name: id }))] } : {};
+      writer.save(record(guid, at, over, { endedAt: at + 5 * MIN, playlistId, winnerTeamNum: won === null ? null : won ? 0 : 1 }));
     };
     const watch = (guid: string, at: number) => {
       writer.save(record(guid, at, { players: [player(THEM, 0), player("Epic|x|0", 1)], goals: [], statfeed: [] }, { endedAt: at + 5 * MIN }));
@@ -509,6 +518,41 @@ describe("Tilt on the period", () => {
     expect(pages.period(MONTH, "private", ROLLING_WINDOW)?.tilt).toBeNull();
   });
 
+  test("ended on a loss counts only sessions with a match of the pick in the period", () => {
+    const { play, pages } = setup();
+    play("X", t(10, 10, 10, 0), false, HOOPS);
+    play("Y", t(10, 12, 10, 0), true);
+    const tilt = pages.period(MONTH, "classic", ROLLING_WINDOW)?.tilt;
+    expect([tilt?.sessions, tilt?.endedOnLoss]).toEqual([1, 0]);
+  });
+
+  test("a session is judged by its last decided match in any mode, which lands in no bucket outside the pick", () => {
+    const { play, pages } = setup();
+    play("A", t(10, 10, 10, 0), true);
+    play("B", t(10, 10, 10, 10), false, DUEL);
+    const tilt = pages.period(MONTH, "classic", ROLLING_WINDOW)?.tilt;
+    expect(tilt).toEqual({ games: [wl(1, 0), ZERO, ZERO, ZERO], streaks: [ZERO, ZERO, ZERO, ZERO], sessions: 1, endedOnLoss: 1 });
+  });
+
+  test("ended on a loss counts only sessions with a match passing the teammate filter", () => {
+    const { play, pages } = setup();
+    addFriend(SAM);
+    play("A", t(10, 10, 10, 0), true, RANKED, [SAM]);
+    play("B", t(10, 12, 10, 0), false);
+    const tilt = pages.period(MONTH, "classic", ROLLING_WINDOW, { friends: [SAM] })?.tilt;
+    expect([tilt?.sessions, tilt?.endedOnLoss]).toEqual([1, 0]);
+  });
+
+  test("under everything a tournament numbers and streaks but lands in no bucket; casual Extra lands", () => {
+    const { play, pages } = setup();
+    play("T", t(10, 10, 10, 0), false, TOURNAMENT);
+    play("A", t(10, 10, 10, 10), true);
+    play("H", t(10, 10, 10, 20), true, HOOPS);
+    const tilt = pages.period(MONTH, "everything", ROLLING_WINDOW)?.tilt;
+    expect(tilt?.games).toEqual([wl(2, 0), ZERO, ZERO, ZERO]);
+    expect(tilt?.streaks).toEqual([wl(1, 0), wl(1, 0), ZERO, ZERO]);
+  });
+
   test("the current session's matches land in buckets but it isn't counted as ended; the log line", () => {
     const { play, pages, logger } = setup(t(10, 12, 10, 30));
     play("A", t(10, 10, 10, 0), false);
@@ -522,11 +566,7 @@ describe("Tilt on the period", () => {
 });
 
 describe("the teammate filter", () => {
-  const SAM = "Epic|sam|0";
   const ALEX = "Epic|alex|0";
-  let added = 0;
-  const addFriend = (id: string, nickname: string | null = null) =>
-    storage.tracker.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, ?, ?)", id, nickname, (added += 1));
   /** A match of yours with these players beside you and THEM: [id, team, name]. */
   function seedWith() {
     const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });

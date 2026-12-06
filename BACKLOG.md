@@ -8,8 +8,8 @@ priority Low/Med/High; effort Trivial/Standard/Substantial/TBD.
 Order agreed with the user on 2026-11-26; each step is an item below. Take them in order.
 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
-2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate), WP2 (scope model), WP3 (current and latest session) and WP4 (dropdown, Settings rows,
-   Classic defaults) are done. Next: WP5, Clutch and Tilt.
+2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate), WP2 (scope model), WP3 (current and latest session), WP4 (dropdown, Settings rows,
+   Classic defaults) and WP5 (Clutch and Tilt) are done. Next: WP6, hidden rows in sessions.
 3. Demo stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
@@ -137,7 +137,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   and Extra apart; LTMs, unmapped ids and tournaments are hidden. It's a read-side rule, so nothing is deleted.
   Take the WPs in order. Each is planned in its own session from the map's Decisions and its Notes (build notes,
   then the final build order with each WP's rule bumps):
-  - **[feature, Med, Standard]** WP5 Clutch and Tilt (two rule commits).
   - **[feature, Med, Standard]** WP6 Hidden rows in sessions (`sessionDetail.uncounted`, tags that say why).
     Layman review 4's "Settings (or a help line) lists what counts" lands here too: the map's build order didn't
     place it, and this is where the reasons first appear.

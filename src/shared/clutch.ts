@@ -2,7 +2,6 @@
 // overtime, end kind and each goal's team and game clock in scoring order. Shared so the server's period stats,
 // the recap's match cards and the remarks agree on what a comeback is.
 import { isCounted } from "./playlist-filter";
-import { playlistInfo } from "./playlists";
 import type { Result, ResultInput } from "./result";
 
 /**
@@ -138,12 +137,6 @@ export interface ClutchStats {
   ladder: { down: Rungs; up: Rungs };
   best: ClutchRef | null;
   worst: ClutchRef | null;
-}
-
-/** Casual, ranked (extras included) and tournaments: Tilt's bucket gate until it moves to the counted set. */
-export function clutchCounts(playlistId: number | null): boolean {
-  const group = playlistInfo(playlistId).group;
-  return group === "casual" || group === "ranked" || group === "tournament";
 }
 
 const scoreOf = (mine: number, theirs: number) => `${String(mine)}–${String(theirs)}`;

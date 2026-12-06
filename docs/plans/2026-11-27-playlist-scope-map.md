@@ -52,7 +52,7 @@ the groups.
     and one final, mostly mechanical WP removes `everything`, the old values (`ranked`, `casual`, …) and `group`.
     Until then the old values keep today's meaning: `casual` is still ids 1–4, Honor Duel still `extra`.
   - *`scope` beside `group`*: WP2 adds `scope` and leaves `group` in place. `group` is dropped in the last WP, once
-    every reader has moved. Its readers are `clutch.ts:144`, `friend-stats.ts:69`, `lobby.ts:69`,
+    every reader has moved. Its readers are `friend-stats.ts:69`, `lobby.ts:69`,
     `records/save.ts:77`, `filter-options.ts:121-145` and `playlist-filter.ts:10`.
   - *Baseline gate call sites*: `BASELINE_MIN_N` goes in `src/shared/constants.ts` beside `BASELINE_DAYS`, because
     `moodOf` is server-side (`server/remarks/triggers.ts:41`). `moodOf` takes the baseline's match count. Every

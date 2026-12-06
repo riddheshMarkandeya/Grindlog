@@ -648,12 +648,12 @@ A match's deciding goal is the winner's (loser's final + 1)-th goal: the go-ahea
 - **Evidence**: Real data (2026-11-25): 32 of 354 deciding goals came in the last 30 s (both teams' wins; 59 were in overtime). 1 forfeit win at 2–2 has no deciding goal. The recap shows it as a clock icon on the match card (user's choice from the late-goals prototype).
 - **Decided in**: `docs/plans/2026-11-23-analytics-map.md`, `docs/plans/2026-11-25-late-goals.md`
 
-### `tilt_session_order` · v1 · read
+### `tilt_session_order` · v2 · read
 
-A match's session game number and the run before it count every match you played in its session under "everything" (private and offline left out), whatever the page's period or filters. Game numbers bucket 1–3, 4–6, 7–9, 10+; the run before a match buckets as after a win, 1 loss, 2 losses or 3+ losses (none for the session's first decided match). A match with no result keeps its game number but neither extends nor breaks the run. Only casual, ranked and tournament matches with a result that started in the period and pass the filters land in buckets. Sessions ended on a loss: by each session's last decided match, over the whole session, the current session left out.
+A match's session game number and the run before it count every match you played in its session but private and offline (Duel, Extra and hidden included), whatever the page's period or filters. Game numbers bucket 1–3, 4–6, 7–9, 10+; the run before a match buckets as after a win, 1 loss, 2 losses or 3+ losses (none for the session's first decided match). A match with no result keeps its game number but neither extends nor breaks the run. Only counted matches (Classic, Duel, Extra) with a result that started in the period and pass the filters land in buckets. Sessions ended on a loss: over sessions with a counted match in the period that passes the filters, with or without a result, each by its last decided match in any pooled mode, the current session left out.
 
-- **Evidence**: The Tilt prototype (2026-11-24, three rounds on real data): a session is time at the PC, so a ranked match after four casual ones is game 5. Private and offline left out as the prototype did (user's choice, 2026-11-24).
-- **Decided in**: `docs/plans/2026-11-23-analytics-map.md`
+- **Evidence**: The Tilt prototype (2026-11-24, three rounds on real data): a session is time at the PC, so a ranked match after four casual ones is game 5. Private and offline left out as the prototype did (user's choice, 2026-11-24). Tilt pooling (user's choice, 2026-11-27, revised in the 2026-11-28 Layman review): only the shared counted set lands in buckets, so casual Extra and Honor Duel come in and tournaments only number and streak; ended on a loss counts the sessions with a match in the pick that passes the teammate filter. Under the old "everything" value this drops sessions whose only in-period matches are hidden.
+- **Decided in**: `docs/plans/2026-11-23-analytics-map.md`, `docs/plans/2026-11-27-playlist-scope-map.md`
 
 ### `tilt_verdict` · v1 · read
 

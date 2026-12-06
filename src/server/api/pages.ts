@@ -4,11 +4,11 @@
 // starting at 03:30 counts toward the day before, but its later matches start after that day ends.
 import { BASELINE_DAYS } from "../../shared/constants";
 import { daysBefore, dayOf, monthOf, periodRange, type PeriodRange, type PeriodSpec, type Season } from "../../shared/periods";
-import { filterValue, inFilter, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
+import { filterValue, inFilter, inTiltPool, isCounted, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
 import { pairKey, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
 import type { CurrentSession, FriendCard, FriendDetail, FriendPair, FriendSuggestions, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
 import { aggregate, baseline, byPlaylist, type MyMatch } from "../../shared/aggregate";
-import { clutchCounts, clutchStats, type ClutchRef } from "../../shared/clutch";
+import { clutchStats, type ClutchRef } from "../../shared/clutch";
 import { sessionContribution } from "../../shared/contribution";
 import { friendCard, friendView, together } from "../../shared/friend-stats";
 import type { Logger } from "../log";
@@ -228,20 +228,21 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
   }
 
   /**
-   * Tilt over the sessions with a match in the period. Game number and streak run over every match you
-   * played in the session under "everything" (private and offline left out), even outside the period
-   * or the filters; only the period's counted matches under the filters land in buckets. The current
-   * session isn't counted as ended. Null when no decided match lands.
+   * Tilt over the sessions with a kept match: one in the period, in the pick, counted (Classic, Duel,
+   * Extra) and passing the teammate filter. Game number, streak and how a session ended run over every
+   * match you played in it (private and offline left out), even outside the period or the filters; only
+   * kept matches land in buckets. The current session isn't counted as ended. Null when no decided match lands.
    */
   function tilt(idx: Index, inRange: (r: MatchResult) => boolean, wanted: ReturnType<typeof yours>): PeriodView["tilt"] {
+    const kept = (r: MatchResult) => inRange(r) && wanted(r) && isCounted(r.playlistId);
     const sessions = idx.all.flatMap((s) => {
       const matches = s.guids.flatMap((g) => {
         const r = idx.byGuid.get(g);
-        return r?.played && inFilter(r.playlistId, "everything") ? [r] : [];
+        return r?.played && inTiltPool(r.playlistId) ? [r] : [];
       });
-      return matches.some(inRange) ? [{ matches, ended: s !== idx.current }] : [];
+      return matches.some(kept) ? [{ matches, ended: s !== idx.current }] : [];
     });
-    const { counts, noResult } = tiltCounts(sessions, (r) => inRange(r) && wanted(r) && clutchCounts(r.playlistId));
+    const { counts, noResult } = tiltCounts(sessions, kept);
     const matches = counts.games.reduce((n, r) => n + r.w + r.l, 0);
     logger.info(C, "tilt", { matches, sessions: counts.sessions, endedOnLoss: counts.endedOnLoss, noResult });
     return matches ? counts : null;
