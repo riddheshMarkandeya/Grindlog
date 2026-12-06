@@ -586,11 +586,11 @@ The rolling periods are today and the days before it, ROLLING_SHORT_DAYS and ROL
 - **Evidence**: Counted in local days, not 24 h steps, so a window across DST still starts at the cutoff.
 - **Decided in**: `docs/plans/2026-10-15-rl-tracker-features-map.md`, `docs/plans/2026-10-21-wp5a-a-query-logic.md`
 
-### `playlist_filters` · v2 · read
+### `playlist_filters` · v3 · read
 
-Everything leaves out private (6, 26) and offline playlists; ranked is the ranked group without Official Tournament; casual is ids 1–4; extra modes include the LTMs. Classic is the classic scope, Classic ranked and Classic casual split it by the ranked flag, and Duel is the duel scope. The counted set is Classic, Duel and Extra scopes; Friends' set is the counted set plus private; Tilt's pool is every playlist but private and offline. A single playlist can be picked unless it's hidden or a tournament.
+Classic is the classic scope, Classic ranked and Classic casual split it by the ranked flag, Duel is the duel scope and Extra modes is the extra scope (LTMs out); Recap and Trends default to Classic. Everything leaves out private (6, 26) and offline playlists; ranked is the ranked group without Official Tournament; casual is ids 1–4. The counted set is Classic, Duel and Extra scopes; Friends' set is the counted set plus private; Tilt's pool is every playlist but private and offline. A single playlist can be picked unless it's hidden or a tournament.
 
-- **Evidence**: Friends' lobbies and bot games would skew overall stats and the baseline, and extra modes per-game stats (map; user's choices); Official Tournament has its own rank.
+- **Evidence**: Friends' lobbies and bot games would skew overall stats and the baseline, and extra modes or 1v1 pooled with team modes would skew per-game stats (map; user's choices); Official Tournament has its own rank.
 - **Decided in**: `docs/plans/2026-10-15-rl-tracker-features-map.md`, `docs/plans/2026-10-21-wp5a-a-query-logic.md`, `docs/plans/2026-11-27-playlist-scope-map.md`
 
 ### `baseline_30_day` · v2 · read

@@ -8,8 +8,8 @@ priority Low/Med/High; effort Trivial/Standard/Substantial/TBD.
 Order agreed with the user on 2026-11-26; each step is an item below. Take them in order.
 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
-2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate), WP2 (scope model) and WP3 (current and latest session) are done. Next: WP4, dropdown,
-   Settings rows and Classic defaults.
+2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate), WP2 (scope model), WP3 (current and latest session) and WP4 (dropdown, Settings rows,
+   Classic defaults) are done. Next: WP5, Clutch and Tilt.
 3. Demo stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
@@ -137,17 +137,16 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   and Extra apart; LTMs, unmapped ids and tournaments are hidden. It's a read-side rule, so nothing is deleted.
   Take the WPs in order. Each is planned in its own session from the map's Decisions and its Notes (build notes,
   then the final build order with each WP's rule bumps):
-  - **[feature, Med, Standard]** WP4 Dropdown, Settings rows (both with Duel (1v1)) and Classic defaults.
-    Since WP2, `playlistsPresent` drops hidden ids, so a history whose extra-group play is only LTMs or
-    Rocket Labs 16 has no "All extra modes" entry, though `?filter=extra` still matches them; WP4's Extra
-    scope leaves them out, which settles it.
   - **[feature, Med, Standard]** WP5 Clutch and Tilt (two rule commits).
   - **[feature, Med, Standard]** WP6 Hidden rows in sessions (`sessionDetail.uncounted`, tags that say why).
+    Layman review 4's "Settings (or a help line) lists what counts" lands here too: the map's build order didn't
+    place it, and this is where the reasons first appear.
   - **[feature, Med, Standard]** WP7 Links and labels (the match-link helper, `MatchView`, share card label and slug).
+    Since WP4's Classic default the share card already names every slice; only its `everything` branch is left.
   - **[feature, Med, Standard]** WP8 Friends (Friends' set, suggestions, links, table).
   - **[refactor, Med, Standard]** WP9 Remove `everything`, the old values and `group` (about 170 test hits).
-    Check that `linkPick`'s playlist-id fallback (Extra sessions with ranked extra modes or Casual Quads) never
-    fires once `extra` takes the scope meaning, and remove it.
+    Remove the dropdown's top-group fallback for old values (`filterOptions`) and their labels. (`linkPick`'s
+    playlist-id fallback went in WP4, once `extra` took the scope meaning.)
   - **[feature, Low, Standard]** WP10 Tournament check (`tournament_playlist`), its Watch item, and the
     `TIMELINE_PLAYLISTS` comment.
 - [ ] **[feature, Med, Standard]** Demo stats (user, 2026-11-26). The `Demolish` statfeed names the attacker

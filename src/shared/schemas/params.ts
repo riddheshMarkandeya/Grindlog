@@ -5,11 +5,13 @@ import type { PeriodSpec } from "../periods";
 import { isHidden, SCOPE_FILTERS, type PlaylistFilter } from "../playlist-filter";
 import { pairKey, type TeammateFilter } from "../teammate-filter";
 import { ROLLING_WINDOW } from "../trends";
-import { boolParam, groupFilter, windowParam } from "./settings";
+import { boolParam, windowParam } from "./settings";
 
 export const wholeId = z.string().regex(/^\d{1,9}$/).transform(Number);
 
 export const scopeFilter = z.enum(SCOPE_FILTERS);
+/** The named filters other than the scopes (`extra` is the Extra scope); `everything`, `ranked` and `casual` stay valid in links until they're retired. */
+const groupFilter = z.enum(["everything", "ranked", "casual", "extra", "private"]);
 
 /**
  * `everything | ranked | casual | extra | private | classic | classic-ranked | classic-casual | duel |

@@ -4,8 +4,8 @@ import { z } from "zod";
 import { ROLLING_WINDOW } from "../trends";
 
 export const THEMES = ["carbon", "slate", "oled"] as const;
-/** The group filters (no single playlists): the settings' default filters, and the named half of a filter param. */
-export const groupFilter = z.enum(["everything", "ranked", "casual", "extra", "private"]);
+/** The filters Settings offers as a page's default, in the rows' order: the dropdown's entries, flattened. */
+export const pageFilter = z.enum(["classic", "duel", "extra", "classic-ranked", "classic-casual", "private"]);
 /** The `account` setting's value for every account together. */
 export const ALL_ACCOUNTS = "all";
 const rollingWindow = z.number().int().min(5).max(100);
@@ -16,8 +16,8 @@ export const settingFields = {
   clock: z.enum(["24h", "12h"]),
   speed: z.enum(["kmh", "mph"]),
   startPage: z.enum(["recap", "trends"]),
-  recapFilter: groupFilter,
-  trendsFilter: groupFilter,
+  recapFilter: pageFilter,
+  trendsFilter: pageFilter,
   rollingWindow,
   remarks: z.boolean(),
   moodLine: z.boolean(),
@@ -36,8 +36,8 @@ export const DEFAULT_SETTINGS: Settings = {
   clock: "24h",
   speed: "kmh",
   startPage: "recap",
-  recapFilter: "everything",
-  trendsFilter: "ranked",
+  recapFilter: "classic",
+  trendsFilter: "classic",
   rollingWindow: ROLLING_WINDOW,
   remarks: true,
   moodLine: true,

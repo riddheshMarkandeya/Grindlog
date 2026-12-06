@@ -202,6 +202,21 @@ function seed(dir: string, mode: Seed): void {
       storage.tracker.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, NULL, ?)", OPAL, now + 1);
       return;
     }
+    if (mode === "extra") {
+      // One of each dropdown section: both sides of Classic, a lone Duel playlist, a mixed Extra session
+      // (Casual Quads, four on your team, so Contribution has a mode; Hoops has none) and a private match.
+      const quads = [player(ME, 0), player(KIM, 0, { name: "Kim" }), player(LEE, 0, { name: "Lee" }), player(MAX, 0, { name: "Max" }), player(THEM, 1)];
+      writer.save(match("e2e-x-classic-a", day(1, 10), 10 * HOUR, true, { playlistId: 13 }));
+      writer.save(match("e2e-x-classic-b", day(1, 10), 10 * HOUR + 10 * MIN, false, { playlistId: 2 }));
+      writer.save(match("e2e-x-duel", day(1, 12), 10 * HOUR, true, { playlistId: 10 }));
+      writer.save(match("e2e-x-quads-0", day(1, 14), 10 * HOUR, true, { playlistId: 4 }, { players: quads }));
+      writer.save(match("e2e-x-quads-1", day(1, 14), 10 * HOUR + 10 * MIN, false, { playlistId: 4 }, { players: quads }));
+      writer.save(match("e2e-x-hoops", day(1, 14), 10 * HOUR + 20 * MIN, true, { playlistId: 17 }));
+      writer.save(match("e2e-x-private", day(1, 16), 10 * HOUR, true, { playlistId: 6 }));
+      // Past the Trends page's 20 matches, on an earlier day, all Ranked Standard.
+      for (let i = 0; i < 14; i++) writer.save(match(`e2e-x-pad-${String(i).padStart(2, "0")}`, day(1, 5), 10 * HOUR + i * 6 * MIN, i % 2 === 0));
+      return;
+    }
     if (mode === "trio") {
       // Kim and Lee together in 3 matches over 2 sessions (the Friends page's pair threshold, which
       // Trends greys by); Max on your team only without them, in the first of those sessions.
@@ -316,6 +331,7 @@ const SEED_DATA: Partial<Record<string, Seed>> = {
   friends: "friends",
   "friends-page": "friends",
   trio: "trio",
+  extra: "extra",
   accounts: "accounts",
   setup: "empty",
 };

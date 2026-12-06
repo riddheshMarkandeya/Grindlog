@@ -82,7 +82,7 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   the carry and per-session contribution (shares and touch thirds per mode), `playlists.ts` ID map, `goal-range.ts`
   close/mid/long, `clutch.ts` Clutch's counted matches, goal order, comebacks, the goal clock (late goals, goals answered,
   late winners) and the period's stats (Trends, the recap's match cards and the remarks share it), `tilt.ts` Tilt's session game number and streak buckets,
-  Wilson ranges and verdict (the server counts, the web reads the verdict), `periods.ts` local days and periods, `playlist-filter.ts` filter groups, `accounts.ts` which account the dashboard shows (server and picker share
+  Wilson ranges and verdict (the server counts, the web reads the verdict), `periods.ts` local days and periods, `playlist-filter.ts` filter values and scope predicates, `accounts.ts` which account the dashboard shows (server and picker share
   it), `schemas/` API params
   and response shapes),
   `scripts/` (standalone `capture.ts`; `make-icons.ts` packs `src/web/assets/icon.svg` and

@@ -103,7 +103,8 @@ test("add moves focus to the next suggestion, the one before after the last; nev
   await expect(h1(page)).toBeFocused();
 
   // Lee and Max are now offered by the recap's With on a session they're in.
-  await page.goto("/recap/e2e-pair-0");
+  // Casual Quads is an Extra mode, outside the Classic default.
+  await page.goto("/recap/e2e-pair-0?filter=extra");
   await dropdown(page, "With").click();
   await expect(options(page)).toHaveText(["Anyone", "Soloqueue", "Lee", "Max"]);
 });

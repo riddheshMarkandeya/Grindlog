@@ -34,6 +34,8 @@ import {
   stoodOut,
   stoodOutNote,
   thinBaselineNote,
+  mixedModesNote,
+  contributionNote,
   tilesFor,
   vsAvgText,
   winPctVs,
@@ -51,7 +53,7 @@ export function Overview({ detail, summary, filter, teammate }: { detail: Sessio
       <Headline detail={detail} filter={filter} teammate={teammate} />
       <MatchCards matches={detail.matches} goals={detail.goals} matchPath={matchPath} />
       <PerGame detail={detail} />
-      <GoalsAndShares detail={detail} teammate={teammate} matchPath={matchPath} />
+      <GoalsAndShares detail={detail} filter={filter} teammate={teammate} matchPath={matchPath} />
       <ExtrasSection agg={detail.aggregate} matches={detail.matches} heading="Extras" />
     </>
   );
@@ -117,6 +119,7 @@ function Headline({ detail, filter, teammate }: { detail: SessionDetail; filter:
   const winVs = winPctVs(detail.aggregate, base);
   const tiles = tilesFor(detail.aggregate, base);
   const thin = thinBaselineNote(detail.baseline);
+  const mixed = mixedModesNote(filter, detail.byPlaylist);
   return (
     <div className={styles.sub}>
       {/* Keyed so a reroll's pending or failed state doesn't follow you to another session. */}
@@ -124,6 +127,7 @@ function Headline({ detail, filter, teammate }: { detail: SessionDetail; filter:
       {winVs && <p className={styles.delta}>Win % <VsText vs={winVs} /></p>}
       {/* A thin baseline compares nothing, so this never shows beside the line above. */}
       {thin && <p className={cx(styles.delta, "muted")}>{thin}</p>}
+      {mixed && <p className={cx(styles.delta, "muted")}>{mixed}</p>}
       {tiles.length > 0 && (
         <Tiles>
           {tiles.map((t) => (
@@ -241,7 +245,7 @@ function PerGame({ detail }: { detail: SessionDetail }) {
  * The goal map at about 3/5 width and, beside it, By playlist (two playlists or more) then
  * Contribution and the touches (a session with a mode). Either side alone takes the full width.
  */
-function GoalsAndShares({ detail, teammate, matchPath }: { detail: SessionDetail; teammate: TeammateFilter; matchPath: (guid: string) => string }) {
+function GoalsAndShares({ detail, filter, teammate, matchPath }: { detail: SessionDetail; filter: PlaylistFilter; teammate: TeammateFilter; matchPath: (guid: string) => string }) {
   const rows = playlistRows(detail.byPlaylist);
   const c = detail.contribution;
   const goals = detail.goals.length > 0;
@@ -263,7 +267,7 @@ function GoalsAndShares({ detail, teammate, matchPath }: { detail: SessionDetail
         <div className={styles.col}>
           {rows !== null && <PlaylistBars rows={rows} />}
           {/* Keyed by session: the mode pick survives a filter change, not a move to another session. */}
-          {c !== null && <ContributionSections key={detail.key} contribution={c} friends={friends} />}
+          {c !== null && <ContributionSections key={detail.key} contribution={c} friends={friends} note={contributionNote(filter, detail.byPlaylist)} />}
         </div>
       )}
     </div>

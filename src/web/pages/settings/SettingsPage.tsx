@@ -4,7 +4,7 @@
 // failed save leaves the old one. Each settings section resets to its defaults. A sticky list of
 // links jumps to each section.
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { groupFilter, THEMES, type Settings, type SettingsPatch } from "../../../shared/schemas/settings";
+import { pageFilter, THEMES, type Settings, type SettingsPatch } from "../../../shared/schemas/settings";
 import { cx } from "../../components/cx";
 import { EmptyState } from "../../components/EmptyState";
 import { useIndicator } from "../../components/useIndicator";
@@ -150,10 +150,10 @@ function WindowInput({ id, stored, from, onSave }: { id: string; stored: number;
   );
 }
 
-const GROUP_OPTIONS = [{ label: null, options: groupFilter.options.map((f) => ({ value: f, label: filterLabel(f) })) }];
+const FILTER_OPTIONS = [{ label: null, options: pageFilter.options.map((f) => ({ value: f, label: filterLabel(f) })) }];
 
 function FilterSelect({ labelId, value, onPick }: { labelId: string; value: Settings["recapFilter"]; onPick: (f: Settings["recapFilter"]) => void }) {
-  return <Select label={{ labelledBy: labelId }} value={value} groups={GROUP_OPTIONS} onChange={(v) => { onPick(groupFilter.parse(v)); }} />;
+  return <Select label={{ labelledBy: labelId }} value={value} groups={FILTER_OPTIONS} onChange={(v) => { onPick(pageFilter.parse(v)); }} />;
 }
 
 const THEME_NAMES: Record<Settings["theme"], string> = { carbon: "Carbon", slate: "Slate", oled: "OLED" };

@@ -41,6 +41,10 @@ describe("filterParam", () => {
   test("a group, a playlist id, or everything by default", () => {
     expect(filterParam.parse("ranked")).toBe("ranked");
     expect(filterParam.parse("private")).toBe("private");
+    expect(filterParam.parse("everything")).toBe("everything");
+    expect(filterParam.parse("casual")).toBe("casual");
+    expect(filterParam.parse("extra")).toBe("extra");
+    expect(filterParam.parse("classic")).toBe("classic");
     expect(filterParam.parse("13")).toEqual({ playlist: 13 });
     expect(filterParam.parse(undefined)).toBe("everything");
     for (const bad of ["Ranked", "-1", "1.5", "1e3", "", "99999999999"]) expect(filterParam.safeParse(bad).success, bad).toBe(false);

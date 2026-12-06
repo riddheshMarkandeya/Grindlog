@@ -141,6 +141,11 @@ describe("shareCard header and record", () => {
     expect(shareCard(input({ teammate: { name: "Sam" } })).label).toBe("with Sam");
     expect(shareCard(input({ filter: "ranked", teammate: "solo" })).label).toBe("All ranked · Soloqueue");
   });
+
+  test("Classic, the pages' default, is named on the card and in the file like any slice", () => {
+    expect(shareCard(input({ filter: "classic" })).label).toBe("Classic (2v2, 3v3)");
+    expect(shareFilename({ startedAt: new Date(2026, 9, 7, 9, 5).getTime() }, "classic")).toBe("rl-session-2026-10-07-0905-classic.png");
+  });
 });
 
 describe("shareFilename", () => {

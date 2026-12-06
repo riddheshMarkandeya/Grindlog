@@ -38,7 +38,7 @@ export interface ShareCardView {
   name: string | null;
   when: string;
   live: boolean;
-  /** The chosen filters, " · " between; null on the defaults, which say nothing a friend would need. */
+  /** The chosen filters, " · " between: every playlist pick is named (without it a friend can't tell which slice it is); null only for "everything" with anyone. */
   label: string | null;
   wins: number;
   losses: number;

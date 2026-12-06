@@ -29,7 +29,8 @@ export function PlaylistBars({ rows }: { rows: readonly PlaylistRow[] }) {
 
 type SessionContribution = NonNullable<SessionDetail["contribution"]>;
 
-export function ContributionSections({ contribution, friends }: { contribution: SessionContribution; friends: readonly Who[] }) {
+/** `note` stands in for a lone mode's name when the pick holds matches Contribution can't split (Extra modes). */
+export function ContributionSections({ contribution, friends, note = null }: { contribution: SessionContribution; friends: readonly Who[]; note?: string | null }) {
   const modes = contribution.modes.map((m) => m.mode);
   const [picked, setPicked] = useState<Mode | null>(null);
   const mode = pickMode(modes, contribution.defaultMode, picked);
@@ -41,7 +42,7 @@ export function ContributionSections({ contribution, friends }: { contribution: 
   const rest = carryRest(mode, friends.length, touchesOf(thirds[friends.length + 1] ?? NO_THIRDS) > 0);
   return (
     <>
-      <Section title="Contribution" aside={modes.length === 1 ? <span className="muted">{label}</span> : <ModeSwitch modes={modes} mode={mode} pick={setPicked} />}>
+      <Section title="Contribution" aside={modes.length === 1 ? <span className="muted">{note ?? label}</span> : <ModeSwitch modes={modes} mode={mode} pick={setPicked} />}>
         <Contribution carry={carry} mode={mode} friends={friends} scope="this session" />
       </Section>
       {/* With every match switched, Contribution already says why there's nothing to split. */}

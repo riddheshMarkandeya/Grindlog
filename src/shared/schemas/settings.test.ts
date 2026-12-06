@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_SETTINGS, HEADER_SETTINGS, SETTINGS_SECTIONS, settingsPatch, settingsSchema, windowParam } from "./settings";
+import { DEFAULT_SETTINGS, HEADER_SETTINGS, pageFilter, SETTINGS_SECTIONS, settingsPatch, settingsSchema, windowParam } from "./settings";
 
 describe("settings", () => {
   test("the defaults are a valid settings object, and every key is in one section or the header", () => {
@@ -8,14 +8,14 @@ describe("settings", () => {
     expect(keys).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
   });
 
-  test("the defaults: carbon, 24h, km/h, recap, everything / ranked, 20, remarks and mood on, seasons automatic, all accounts", () => {
+  test("the defaults: carbon, 24h, km/h, recap, Classic on both pages, 20, remarks and mood on, seasons automatic, all accounts", () => {
     expect(DEFAULT_SETTINGS).toEqual({
       theme: "carbon",
       clock: "24h",
       speed: "kmh",
       startPage: "recap",
-      recapFilter: "everything",
-      trendsFilter: "ranked",
+      recapFilter: "classic",
+      trendsFilter: "classic",
       rollingWindow: 20,
       remarks: true,
       moodLine: true,
@@ -36,12 +36,12 @@ describe("settingsPatch", () => {
   });
 
   test("query strings become typed values", () => {
-    expect(settingsPatch.parse({ rollingWindow: "35", remarks: "false", moodLine: "true", autoSeasons: "false", trendsFilter: "casual" })).toEqual({
+    expect(settingsPatch.parse({ rollingWindow: "35", remarks: "false", moodLine: "true", autoSeasons: "false", trendsFilter: "duel" })).toEqual({
       rollingWindow: 35,
       remarks: false,
       moodLine: true,
       autoSeasons: false,
-      trendsFilter: "casual",
+      trendsFilter: "duel",
     });
   });
 
@@ -56,11 +56,20 @@ describe("settingsPatch", () => {
       { autoSeasons: "1" },
       { theme: "midnight" },
       { recapFilter: "13" },
+      { recapFilter: "everything" },
+      { trendsFilter: "ranked" },
+      { trendsFilter: "casual" },
       { clock: "24H" },
       { colour: "red" },
       {},
     ];
     for (const b of bad) expect(settingsPatch.safeParse(b).success, JSON.stringify(b)).toBe(false);
+  });
+});
+
+describe("pageFilter", () => {
+  test("the six scope values, in the Settings row order", () => {
+    expect(pageFilter.options).toEqual(["classic", "duel", "extra", "classic-ranked", "classic-casual", "private"]);
   });
 });
 

@@ -2,7 +2,7 @@
 // so what it saves can't reach the other specs. Each test starts from the defaults.
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page } from "@playwright/test";
-import { dropdown, pick } from "./dropdown";
+import { dropdown, options, pick } from "./dropdown";
 import { expect, test } from "./fixtures";
 import { openCard, shareDialog } from "./share-card";
 import { indPos, leftOf } from "./indicator";
@@ -10,7 +10,7 @@ import { indPos, leftOf } from "./indicator";
 test.use({ seed: "settings" });
 
 const THEMES = ["carbon", "slate", "oled"] as const;
-const DEFAULTS = "theme=carbon&clock=24h&speed=kmh&startPage=recap&recapFilter=everything&trendsFilter=ranked&rollingWindow=20&remarks=true&moodLine=true&autoSeasons=true";
+const DEFAULTS = "theme=carbon&clock=24h&speed=kmh&startPage=recap&recapFilter=classic&trendsFilter=classic&rollingWindow=20&remarks=true&moodLine=true&autoSeasons=true";
 const HEADER = { "X-Grindlog-Request": "1" };
 // The failed saves tests bring about on purpose.
 const SAVE_FAILED = /^Failed to load resource: .* (500|409|429) .*\/api\/(settings|autostart|update)/;
@@ -46,7 +46,12 @@ test("each setting saves, says so, and survives a reload", async ({ page }) => {
   await expect(saved(page, "Start page")).toHaveText("✓ Saved");
   await pick(page, "Recap playlist", "Private matches");
   await expect(saved(page, "Recap playlist")).toHaveText("✓ Saved");
-  await pick(page, "Trends playlist", "Everything (excl. private)");
+  await expect(dropdown(page, "Trends playlist")).toHaveText("Classic (2v2, 3v3)");
+  await dropdown(page, "Trends playlist").click();
+  await expect(options(page)).toHaveText(["Classic (2v2, 3v3)", "Duel (1v1)", "Extra modes", "Classic ranked", "Classic casual", "Private matches"]);
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await pick(page, "Trends playlist", "Duel (1v1)");
   await expect(saved(page, "Trends playlist")).toHaveText("✓ Saved");
   const window = page.getByLabel("Trends rolling window");
   await window.fill("35");
@@ -65,7 +70,7 @@ test("each setting saves, says so, and survives a reload", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "mph" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Trends" })).toBeChecked();
   await expect(dropdown(page, "Recap playlist")).toHaveText("Private matches");
-  await expect(dropdown(page, "Trends playlist")).toHaveText("Everything (excl. private)");
+  await expect(dropdown(page, "Trends playlist")).toHaveText("Duel (1v1)");
   await expect(window).toHaveValue("35");
   await expect(page.getByRole("switch", { name: "Mood line" })).not.toBeChecked();
   await expect(page.getByRole("switch", { name: "Show remarks" })).toBeChecked();
@@ -115,10 +120,10 @@ test("12h times and mph speeds on the recap", async ({ page, request }) => {
 });
 
 test("the start page and each page's default filter; a filter in the URL still wins", async ({ page, request }) => {
-  await put(request, "startPage=trends&recapFilter=private&trendsFilter=everything");
+  await put(request, "startPage=trends&recapFilter=private&trendsFilter=extra");
   await page.goto("/");
   await expect(page).toHaveURL(/\/trends$/);
-  await expect(dropdown(page, "Playlist")).toHaveText("Everything (excl. private)");
+  await expect(dropdown(page, "Playlist")).toHaveText("Extra modes");
   await page.goto("/recap");
   await expect(page).toHaveURL(/\/recap\/e2e-private\?filter=private$/);
   // The chip follows the Recap default: the current session has nothing private, but it's still running.
@@ -129,6 +134,13 @@ test("the start page and each page's default filter; a filter in the URL still w
   await expect(dropdown(page, "Playlist")).toHaveText("Everything (excl. private)");
   await page.goto("/trends?filter=ranked");
   await expect(dropdown(page, "Playlist")).toHaveText("All ranked");
+});
+
+test("an old filter value can't be saved as a default", async ({ request }) => {
+  for (const value of ["everything", "ranked", "casual"]) {
+    const res = await request.post(`/api/settings?recapFilter=${value}`, { headers: HEADER });
+    expect(res.status(), value).toBe(400);
+  }
 });
 
 test("the rolling window: a new size reaches Trends; a bad one says why and sends nothing", async ({ page }) => {

@@ -1,19 +1,19 @@
-// The playlist filters pages offer, and the scope predicates stats are built on. Tilt's pool
-// ("Everything") leaves out private matches (friends' lobbies) and offline play (bot games), so
-// neither reaches overall stats or the baseline. The counted set is the classic, duel and extra
-// scopes; hidden playlists (LTMs, unmapped ids, tournaments) can't be picked singly.
+// The playlist filters pages offer, and the scope predicates stats are built on. The counted set is
+// the classic, duel and extra scopes; hidden playlists (LTMs, unmapped ids, tournaments) can't be
+// picked singly. Tilt's pool is every playlist but private (friends' lobbies) and offline (bot
+// games), so neither reaches its baseline.
 import { playlistInfo, type PlaylistGroup } from "./playlists";
 
+// The named filters other than the scopes; "extra" sits here only because SCOPE_FILTERS doesn't hold it.
 type GroupFilter = "ranked" | "casual" | "extra" | "private";
 export const SCOPE_FILTERS = ["classic", "classic-ranked", "classic-casual", "duel"] as const;
 export type ScopeFilter = (typeof SCOPE_FILTERS)[number];
 export type PlaylistFilter = "everything" | GroupFilter | ScopeFilter | { playlist: number };
 
-// LTMs sit with the extra modes; Official Tournament has its own rank, so it isn't in "ranked".
-export const GROUPS: Readonly<Record<GroupFilter, readonly PlaylistGroup[]>> = {
+// "extra" is the Extra scope, not a group; Official Tournament has its own rank, so it isn't in "ranked".
+const GROUPS: Readonly<Record<Exclude<GroupFilter, "extra">, readonly PlaylistGroup[]>> = {
   ranked: ["ranked"],
   casual: ["casual"],
-  extra: ["extra", "ltm"],
   private: ["private"],
 };
 
@@ -48,6 +48,8 @@ export function inFilter(playlistId: number | null, f: PlaylistFilter): boolean 
       return scope === "classic" && !ranked;
     case "duel":
       return scope === "duel";
+    case "extra":
+      return scope === "extra";
     default:
       return group !== null && GROUPS[f].includes(group);
   }
@@ -65,28 +67,21 @@ const isPickScope = (scope: string): scope is PickScope => (PICK_SCOPES as reado
 /**
  * The pick a link to another session should open, from its matches' playlist ids in start order: the scope
  * holding most of them (a tie goes to whichever tied scope has the newer match), with hidden, tournament and
- * offline left out, so a session of only those gets null. The link is the scope's filter when that holds every
- * one of its matches; otherwise whichever of it and the newest such match's playlist id opens more (a tie goes
- * to the playlist). Only Extra falls back: "extra" still means the old extra group, which misses the ranked
- * extra modes (and Casual Quads). `matches` counts what the link opens.
+ * offline left out, so a session of only those gets null. The link is that scope's filter, which holds every one
+ * of its matches; `matches` counts them.
  */
 export function linkPick(ids: readonly (number | null)[]): { filter: string; matches: number } | null {
-  // Per scope: how many matches, and the position and playlist id of its newest one.
-  const tally = new Map<PickScope, { n: number; at: number; id: number }>();
+  // Per scope: how many matches, and the position of its newest one.
+  const tally = new Map<PickScope, { n: number; at: number }>();
   ids.forEach((id, at) => {
     const scope = scopeOf(id);
-    if (id === null || !isPickScope(scope)) return;
-    tally.set(scope, { n: (tally.get(scope)?.n ?? 0) + 1, at, id });
+    if (!isPickScope(scope)) return;
+    tally.set(scope, { n: (tally.get(scope)?.n ?? 0) + 1, at });
   });
-  let best: [PickScope, { n: number; at: number; id: number }] | null = null;
+  let best: [PickScope, { n: number; at: number }] | null = null;
   for (const entry of tally) {
     const [, t] = entry;
     if (best === null || t.n > best[1].n || (t.n === best[1].n && t.at > best[1].at)) best = entry;
   }
-  if (best === null) return null;
-  const [pick, { id: newestId }] = best;
-  const opens = (f: PlaylistFilter) => ids.filter((id) => inFilter(id, f)).length;
-  const holdsAll = ids.every((id) => scopeOf(id) !== pick || inFilter(id, pick));
-  const link: PlaylistFilter = holdsAll || opens(pick) > opens({ playlist: newestId }) ? pick : { playlist: newestId };
-  return { filter: filterValue(link), matches: opens(link) };
+  return best === null ? null : { filter: best[0], matches: best[1].n };
 }

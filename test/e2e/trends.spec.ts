@@ -124,9 +124,9 @@ test("By date a day's point sits over its W/L bar, and the W/L chart doesn't mov
 
 test("a day's W/L column opens that day's first session's recap under the filter", async ({ page }) => {
   await lastMonth(page);
-  // Day 12 is the only 2–2 day last month.
-  await page.getByRole("link", { name: /: 2 wins, 2 losses\. Open its recap\.$/ }).click();
-  await expect(page).toHaveURL(/\/recap\/e2e-first-a\?filter=ranked$/);
+  // Day 12 is the only 2–3 day last month: e2e-first-a's 2–2 and e2e-second's loss, both Classic.
+  await page.getByRole("link", { name: /: 2 wins, 3 losses\. Open its recap\.$/ }).click();
+  await expect(page).toHaveURL(/\/recap\/e2e-first-a\?filter=classic$/);
   await expect(page.getByRole("img", { name: "2 wins, 2 losses" })).toContainText(/4 matches/i);
 });
 
@@ -141,7 +141,7 @@ test("on all time a month's W/L column opens that month", async ({ page }) => {
   await charted(page);
 });
 
-test("Clutch: its tiles over last month's ranked matches, and the best comeback opens its match", async ({ page }) => {
+test("Clutch: its tiles over last month's Classic matches, and the best comeback opens its match", async ({ page }) => {
   await lastMonth(page);
   const clutch = page.getByRole("region", { name: "Clutch" });
   await expect(clutch.getByRole("heading", { level: 3, name: "Clutch" })).toBeVisible();
@@ -150,7 +150,7 @@ test("Clutch: its tiles over last month's ranked matches, and the best comeback 
   await expect(clutch.getByText("lost 1 of 2 after going 2+ up")).toBeVisible();
   await expect(clutch.getByText("1 won, 0 lost").first()).toBeAttached();
   await clutch.getByRole("link", { name: "Best: won 3–2 from 0–2" }).click();
-  await expect(page).toHaveURL(/\/recap\/e2e-first-a\/match\/e2e-first-a\?filter=ranked$/);
+  await expect(page).toHaveURL(/\/recap\/e2e-first-a\/match\/e2e-first-a\?filter=classic$/);
 });
 
 test("Tilt: below Clutch, a verdict, both charts with match counts; the seed is too small to judge", async ({ page }) => {

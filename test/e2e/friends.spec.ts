@@ -25,19 +25,19 @@ test("the recap's With: the session's friends only, filters the matches, and kee
 
   // A tick keeps the list open, with focus on the friend, while the session reloads under it.
   await option(page, "Sammy").click();
-  await expect(page).toHaveURL(new RegExp(`/recap/e2e-fr-00\\?filter=everything&with=${SAM}$`));
+  await expect(page).toHaveURL(new RegExp(`/recap/e2e-fr-00\\?filter=classic&with=${SAM}$`));
   await expect(bug(page, "2 wins, 2 losses")).toBeVisible();
   await expect(option(page, "Sammy")).toBeFocused();
 
   // Sammy on the other team in the fifth match doesn't count against soloqueue. Soloqueue closes the list.
   await option(page, "Soloqueue").click();
-  await expect(page).toHaveURL(/\/recap\/e2e-fr-00\?filter=everything&with=solo$/);
+  await expect(page).toHaveURL(/\/recap\/e2e-fr-00\?filter=classic&with=solo$/);
   await expect(bug(page, "12 wins, 6 losses")).toBeVisible();
   await expect(withButton(page)).toBeFocused();
 
   // The filter rides along to the matches page.
   await page.getByRole("link", { name: "Matches & numbers" }).click();
-  await expect(page).toHaveURL(/\/recap\/e2e-fr-00\/matches\?filter=everything&with=solo$/);
+  await expect(page).toHaveURL(/\/recap\/e2e-fr-00\/matches\?filter=classic&with=solo$/);
 });
 
 test("a session with no friend: With is disabled, and a link naming one goes back to Anyone", async ({ page }) => {
@@ -96,7 +96,7 @@ test("Trends lists only friends ever on your team (not Opal); picking one goes i
   await page.keyboard.press("Escape");
   await expect(withButton(page)).toBeFocused();
   // The playlist's focus too.
-  await pick(page, "Playlist", "Everything (excl. private)");
+  await pick(page, "Playlist", "Classic ranked");
   await expect(page.getByRole("heading", { level: 3, name: /^Win % · / })).toBeVisible();
   await expect(dropdown(page, "Playlist")).toBeFocused();
 

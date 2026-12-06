@@ -5,28 +5,68 @@ import { filterLabel, filterOptions, offeredFriends, parseFilter, parseTeammate,
 const flat = (groups: ReturnType<typeof filterOptions>) => groups.map((g) => [g.label, g.options.map((o) => `${o.value}=${o.label}`)]);
 
 describe("filterOptions", () => {
-  test("only groups with a playlist present, each with its 'All' entry, in id order", () => {
-    expect(flat(filterOptions([11, 2, 10, 53, 17], "everything"))).toEqual([
-      [null, ["everything=Everything (excl. private)"]],
-      ["Ranked", ["ranked=All ranked", "10=Ranked Duel", "11=Ranked Doubles"]],
-      ["Casual", ["casual=All casual", "2=Doubles"]],
-      ["Extra modes", ["extra=All extra modes", "17=Hoops", "53=Honor Duel"]],
-    ]);
+  const CLASSIC = [null, ["classic=Classic (2v2, 3v3)"]];
+
+  test("Classic alone shows always, played or not", () => {
+    expect(flat(filterOptions([], "classic"))).toEqual([CLASSIC]);
+    expect(flat(filterOptions([13], "classic"))).toEqual([CLASSIC]);
   });
 
-  test("private, then unmapped, offline and tournament ids under Other", () => {
-    expect(flat(filterOptions([6, 999, 8, 34], "everything")).slice(1)).toEqual([
+  test("every section, in order: singles ranked first, then by id", () => {
+    expect(flat(filterOptions([3, 13, 2, 11, 12, 53, 1, 10, 23, 4, 27, 63, 15, 6, 26, 9, 8], "classic"))).toEqual([
+      [null, ["classic=Classic (2v2, 3v3)", "duel=Duel (1v1)", "extra=Extra modes"]],
+      ["Classic", ["classic-ranked=Classic ranked", "classic-casual=Classic casual", "11=Ranked Doubles", "12=Ranked Solo Standard", "13=Ranked Standard", "2=Doubles", "3=Standard"]],
+      ["Duel", ["10=Ranked Duel", "1=Duel", "53=Honor Duel"]],
+      ["Extra", ["27=Ranked Hoops", "63=Ranked Heatseeker", "4=Casual Quads", "15=Snow Day", "23=Dropshot"]],
       ["Private", ["private=Private matches"]],
-      ["Other", ["8=Exhibition", "34=Official Tournament", "999=Unknown playlist (999)"]],
+      ["Offline", ["8=Exhibition", "9=Training"]],
     ]);
   });
 
-  test("the selected filter stays listed when nothing in it is present", () => {
-    expect(flat(filterOptions([], { playlist: 13 }))).toEqual([
-      [null, ["everything=Everything (excl. private)"]],
-      ["Other", ["13=Ranked Standard"]],
+  test("one classic playlist: no Classic section, its single would repeat Classic", () => {
+    expect(flat(filterOptions([11], "classic"))).toEqual([CLASSIC]);
+  });
+
+  test("one side only: no ranked/casual entries, the singles stay", () => {
+    expect(flat(filterOptions([11, 13], "classic"))).toEqual([CLASSIC, ["Classic", ["11=Ranked Doubles", "13=Ranked Standard"]]]);
+  });
+
+  test("a side with one playlist keeps both its entry and the single", () => {
+    expect(flat(filterOptions([2, 11], "classic"))).toEqual([CLASSIC, ["Classic", ["classic-ranked=Classic ranked", "classic-casual=Classic casual", "11=Ranked Doubles", "2=Doubles"]]]);
+  });
+
+  test("one duel or extra playlist: the top entry, but no section", () => {
+    expect(flat(filterOptions([10, 17], "classic"))).toEqual([[null, ["classic=Classic (2v2, 3v3)", "duel=Duel (1v1)", "extra=Extra modes"]]]);
+  });
+
+  test("a selected single shows in its section, even where the section would be dropped", () => {
+    expect(flat(filterOptions([10], { playlist: 10 }))).toEqual([[null, ["classic=Classic (2v2, 3v3)", "duel=Duel (1v1)"]], ["Duel", ["10=Ranked Duel"]]]);
+    expect(flat(filterOptions([], { playlist: 13 }))).toEqual([CLASSIC, ["Classic", ["13=Ranked Standard"]]]);
+    expect(flat(filterOptions([17, 18], { playlist: 27 }))).toEqual([
+      [null, ["classic=Classic (2v2, 3v3)", "extra=Extra modes"]],
+      ["Extra", ["27=Ranked Hoops", "17=Hoops", "18=Rumble"]],
     ]);
-    expect(flat(filterOptions([2], "ranked"))).toContainEqual(["Other", ["ranked=All ranked"]]);
+  });
+
+  test("a selected but unplayed entry shows in its own place", () => {
+    expect(flat(filterOptions([], "classic-ranked"))).toEqual([CLASSIC, ["Classic", ["classic-ranked=Classic ranked"]]]);
+    expect(flat(filterOptions([2], "duel"))).toEqual([[null, ["classic=Classic (2v2, 3v3)", "duel=Duel (1v1)"]]]);
+    expect(flat(filterOptions([], "extra"))).toEqual([[null, ["classic=Classic (2v2, 3v3)", "extra=Extra modes"]]]);
+    expect(flat(filterOptions([], "private"))).toEqual([CLASSIC, ["Private", ["private=Private matches"]]]);
+  });
+
+  test("private ids are one entry; a selected private id joins it", () => {
+    expect(flat(filterOptions([6, 26], "classic"))).toEqual([CLASSIC, ["Private", ["private=Private matches"]]]);
+    expect(flat(filterOptions([6, 26], { playlist: 26 }))).toEqual([CLASSIC, ["Private", ["private=Private matches", "26=External Match"]]]);
+  });
+
+  test("offline playlists by name, last, with no group entry", () => {
+    expect(flat(filterOptions([6, 8], "classic"))).toEqual([CLASSIC, ["Private", ["private=Private matches"]], ["Offline", ["8=Exhibition"]]]);
+  });
+
+  test("an old value from a link is appended to the top group until it's retired", () => {
+    expect(flat(filterOptions([2], "everything"))).toEqual([[null, ["classic=Classic (2v2, 3v3)", "everything=Everything (excl. private)"]]]);
+    expect(flat(filterOptions([], "ranked"))).toEqual([[null, ["classic=Classic (2v2, 3v3)", "ranked=All ranked"]]]);
   });
 });
 
@@ -35,6 +75,8 @@ describe("filterLabel", () => {
     expect(filterLabel("everything")).toBe("Everything (excl. private)");
     expect(filterLabel("ranked")).toBe("All ranked");
     expect(filterLabel("private")).toBe("Private matches");
+    expect(filterLabel("extra")).toBe("Extra modes");
+    expect(filterLabel("casual")).toBe("All casual");
     expect(filterLabel({ playlist: 11 })).toBe("Ranked Doubles");
     expect(filterLabel({ playlist: 99 })).toBe("Unknown playlist (99)");
   });

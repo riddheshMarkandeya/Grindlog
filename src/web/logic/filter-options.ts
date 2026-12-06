@@ -1,7 +1,7 @@
 // The playlist dropdown, the same on Recap and Trends: only what was played, no counts. The
 // filter lives in the query string as its API value.
-import { playlistInfo, type PlaylistGroup } from "../../shared/playlists";
-import { filterValue, GROUPS, type PlaylistFilter, type ScopeFilter } from "../../shared/playlist-filter";
+import { playlistInfo, type PlaylistScope } from "../../shared/playlists";
+import { filterValue, type PlaylistFilter } from "../../shared/playlist-filter";
 import { filterParam, teammateParam } from "../../shared/schemas/params";
 import { pairKey, type TeammateFilter } from "../../shared/teammate-filter";
 
@@ -116,51 +116,64 @@ export function teammateLabel(value: TeammateFilter, friends: readonly { id: str
   return names.length === 0 ? "Anyone" : names.join(" + ");
 }
 
-// Each group's playlists are listed singly under its "All" entry. Private is one entry (its ids are
-// friends' lobbies and external matches); Other holds the ids no group filter covers.
-type Has = (group: PlaylistGroup | null) => boolean;
-const inGroup = (f: keyof typeof GROUPS): Has => (g) => g !== null && GROUPS[f].includes(g);
-const covered: Has = (g) => g !== null && Object.values(GROUPS).some((groups) => groups.includes(g));
-const SECTIONS: readonly { label: string; all: FilterOption | null; has: Has; singly: boolean }[] = [
-  { label: "Ranked", all: { value: "ranked", label: "All ranked" }, has: inGroup("ranked"), singly: true },
-  { label: "Casual", all: { value: "casual", label: "All casual" }, has: inGroup("casual"), singly: true },
-  { label: "Extra modes", all: { value: "extra", label: "All extra modes" }, has: inGroup("extra"), singly: true },
-  { label: "Private", all: { value: "private", label: "Private matches" }, has: inGroup("private"), singly: false },
-  { label: "Other", all: null, has: (g) => !covered(g), singly: true },
-];
-
-const EVERYTHING: FilterOption = { value: "everything", label: "Everything (excl. private)" };
-
-// Not in the dropdown yet; named so a typed-in one reads as itself there and on the share card.
-const SCOPE_LABELS: Readonly<Record<string, string>> = {
+const LABELS = {
   classic: "Classic (2v2, 3v3)",
+  duel: "Duel (1v1)",
+  extra: "Extra modes",
   "classic-ranked": "Classic ranked",
   "classic-casual": "Classic casual",
-  duel: "Duel (1v1)",
-} satisfies Record<ScopeFilter, string>;
+  private: "Private matches",
+  // Old values, still reachable through links until they're retired.
+  everything: "Everything (excl. private)",
+  ranked: "All ranked",
+  casual: "All casual",
+} satisfies Record<Exclude<PlaylistFilter, object>, string>;
 
 /** A filter's name where no dropdown is beside it to explain it. */
 export function filterLabel(filter: PlaylistFilter): string {
-  if (typeof filter === "object") return playlistInfo(filter.playlist).name;
-  if (filter === "everything") return EVERYTHING.label;
-  return SECTIONS.find((s) => s.all?.value === filter)?.all?.label ?? SCOPE_LABELS[filter] ?? filter;
+  return typeof filter === "object" ? playlistInfo(filter.playlist).name : LABELS[filter];
 }
 
+interface Candidate {
+  option: FilterOption;
+  /** Whether it shows on its own merits; the selected value shows regardless. */
+  shows: boolean;
+}
+
+const entry = (f: Exclude<PlaylistFilter, object>, shows: boolean): Candidate => ({ option: { value: f, label: LABELS[f] }, shows });
+const rankedFirst = (a: number, b: number) => Number(playlistInfo(b).ranked) - Number(playlistInfo(a).ranked) || a - b;
+
+/**
+ * The dropdown: Classic always, then Duel (1v1) and Extra modes when played, then sections of singles.
+ * An entry is left out when it would pick the same matches as the one above it (one playlist in a section,
+ * one side of Classic), unless it's the selected value, which always shows in its own place. Private is one
+ * entry; offline playlists show singly, with no entry.
+ */
 export function filterOptions(present: readonly number[], selected: PlaylistFilter): FilterGroup[] {
-  const ids = [...present].sort((a, b) => a - b);
-  const groups: FilterGroup[] = [{ label: null, options: [EVERYTHING] }];
-  for (const s of SECTIONS) {
-    const mine = ids.filter((id) => s.has(playlistInfo(id).group));
-    if (!mine.length) continue;
-    const singles = s.singly ? mine.map((id) => ({ value: String(id), label: playlistInfo(id).name })) : [];
-    groups.push({ label: s.label, options: [...(s.all ? [s.all] : []), ...singles] });
-  }
   const value = filterValue(selected);
-  if (!groups.some((g) => g.options.some((o) => o.value === value))) {
-    const label = filterLabel(selected);
-    const other = groups.find((g) => g.label === "Other");
-    if (other) other.options.push({ value, label });
-    else groups.push({ label: "Other", options: [{ value, label }] });
-  }
+  const played = (scope: PlaylistScope) => present.filter((id) => playlistInfo(id).scope === scope);
+  // A selected single joins its section's list, so it sits in its usual order.
+  const listed = (scope: PlaylistScope) => {
+    const ids = new Set(played(scope));
+    if (typeof selected === "object" && playlistInfo(selected.playlist).scope === scope) ids.add(selected.playlist);
+    return [...ids].sort(rankedFirst);
+  };
+  const singles = (scope: PlaylistScope, shows: boolean): Candidate[] =>
+    listed(scope).map((id) => ({ option: { value: String(id), label: playlistInfo(id).name }, shows }));
+  const classic = played("classic");
+  const bothSides = classic.some((id) => playlistInfo(id).ranked) && classic.some((id) => !playlistInfo(id).ranked);
+  const sections: { label: string | null; candidates: Candidate[] }[] = [
+    { label: null, candidates: [entry("classic", true), entry("duel", played("duel").length > 0), entry("extra", played("extra").length > 0)] },
+    { label: "Classic", candidates: [entry("classic-ranked", bothSides), entry("classic-casual", bothSides), ...singles("classic", classic.length > 1)] },
+    { label: "Duel", candidates: singles("duel", played("duel").length > 1) },
+    { label: "Extra", candidates: singles("extra", played("extra").length > 1) },
+    { label: "Private", candidates: [entry("private", played("private").length > 0), ...singles("private", false)] },
+    { label: "Offline", candidates: singles("offline", true) },
+  ];
+  const groups = sections
+    .map(({ label, candidates }) => ({ label, options: candidates.filter((c) => c.shows || c.option.value === value).map((c) => c.option) }))
+    .filter((g) => g.options.length > 0);
+  // An old value (everything, ranked, casual) has no place of its own until it's retired.
+  if (!groups.some((g) => g.options.some((o) => o.value === value))) groups[0]?.options.push({ value, label: filterLabel(selected) });
   return groups;
 }

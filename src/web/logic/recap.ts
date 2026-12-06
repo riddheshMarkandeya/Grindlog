@@ -157,6 +157,23 @@ export function playlistRows(byPlaylist: SessionDetail["byPlaylist"]): PlaylistR
   }));
 }
 
+type Shown = readonly { playlistId: number | null }[];
+
+/** Under Extra modes, the modes the session mixes (ranked and casual of one mode are one); null for one mode or another pick. */
+export function mixedModesNote(filter: PlaylistFilter, byPlaylist: Shown): string | null {
+  if (filter !== "extra") return null;
+  const modes = [...new Set(byPlaylist.map(({ playlistId }) => playlistInfo(playlistId).name.replace(/^Ranked /, "")))];
+  return modes.length < 2 ? null : `Mixed modes: ${modes.join(", ")}`;
+}
+
+const CASUAL_QUADS = 4;
+
+/** Under Extra modes, why Contribution covers less than the session: only Casual Quads has a team breakdown. */
+export function contributionNote(filter: PlaylistFilter, byPlaylist: Shown): string | null {
+  if (filter !== "extra" || byPlaylist.every(({ playlistId }) => playlistId === CASUAL_QUADS)) return null;
+  return "Quads only (other modes have no team breakdown)";
+}
+
 export interface ExtraCard {
   id: "hardest" | "fastest" | "woodwork" | "boost" | "supersonic" | "empty" | "aerial";
   label: string;

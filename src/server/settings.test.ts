@@ -47,11 +47,13 @@ describe("settings store", () => {
     put("rollingWindow", "500");
     put("colour", '"red"');
     put("speed", '"mph"');
+    put("recapFilter", '"ranked"');
     const s = settings();
     s.get();
     expect(s.get()).toEqual({ ...DEFAULT_SETTINGS, speed: "mph" });
     expect(logger.lines.filter((l) => l.event === "bad_stored").map((l) => [l.level, l.fields.key, l.fields.reason])).toEqual([
       ["warn", "colour", "unknown_key"],
+      ["warn", "recapFilter", "rejected"],
       ["warn", "rollingWindow", "rejected"],
       ["warn", "theme", "bad_json"],
     ]);

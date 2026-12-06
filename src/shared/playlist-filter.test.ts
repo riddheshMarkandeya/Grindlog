@@ -28,7 +28,7 @@ describe("inFilter", () => {
     [RANKED, ["everything", "ranked", "classic", "classic-ranked"]],
     [CASUAL, ["everything", "casual", "classic", "classic-casual"]],
     [EXTRA, ["everything", "extra"]],
-    [LTM, ["everything", "extra"]],
+    [LTM, ["everything"]],
     [PRIVATE, ["private"]],
     [EXTERNAL, ["private"]],
     [TOURNAMENT, ["everything"]],
@@ -37,14 +37,19 @@ describe("inFilter", () => {
     [null, ["everything"]],
     [DUEL, ["everything", "casual", "duel"]],
     [RANKED_DUEL, ["everything", "ranked", "duel"]],
-    // The old values keep their meaning until their readers move: Honor Duel is still extra,
-    // Ranked Hoops still ranked and Casual Quads still casual, though none is Classic.
-    [HONOR_DUEL, ["everything", "extra", "duel"]],
-    [RANKED_HOOPS, ["everything", "ranked"]],
-    [CASUAL_QUADS, ["everything", "casual"]],
-    [ROCKET_LABS, ["everything", "extra"]],
+    // "extra" is the Extra scope: Honor Duel is Duel, Rocket Labs 16 is hidden. The old values keep their
+    // meaning until their readers move: Ranked Hoops is still ranked and Casual Quads still casual.
+    [HONOR_DUEL, ["everything", "duel"]],
+    [RANKED_HOOPS, ["everything", "ranked", "extra"]],
+    [CASUAL_QUADS, ["everything", "casual", "extra"]],
+    [ROCKET_LABS, ["everything"]],
   ] as const)("playlist %s is in %j", (id, expected) => {
     expect(matching(id)).toEqual(expected);
+  });
+
+  test("extra is the Extra scope: ranked and casual extra modes and Casual Quads, no LTMs", () => {
+    for (const id of [27, 28, 29, 30, 63, 4, 15, 17, 18, 23]) expect(inFilter(id, "extra")).toBe(true);
+    for (const id of [LTM, ROCKET_LABS, HONOR_DUEL, RANKED, PRIVATE, OFFLINE]) expect(inFilter(id, "extra")).toBe(false);
   });
 
   test("casual is the 1–4 player playlists only", () => {
@@ -135,17 +140,9 @@ describe("linkPick", () => {
     expect(linkPick([PRIVATE, EXTERNAL])).toEqual({ filter: "private", matches: 2 });
   });
 
-  test("extra modes the extra group holds link to it", () => {
+  test("extra links to the Extra scope, ranked extra modes and Casual Quads included", () => {
     expect(linkPick([EXTRA, SNOW_DAY])).toEqual({ filter: "extra", matches: 2 });
-  });
-
-  test("an extra mode outside the extra group links to the newest such playlist", () => {
-    expect(linkPick([RANKED_HOOPS, EXTRA])).toEqual({ filter: "17", matches: 1 });
-    expect(linkPick([EXTRA, RANKED_HOOPS])).toEqual({ filter: "27", matches: 1 });
-    expect(linkPick([CASUAL_QUADS, RANKED_DUEL, CASUAL_QUADS])).toEqual({ filter: "4", matches: 2 });
-  });
-
-  test("the extra group still wins when it opens more of the session than the newest playlist alone", () => {
-    expect(linkPick([EXTRA, EXTRA, RANKED_HOOPS])).toEqual({ filter: "extra", matches: 2 });
+    expect(linkPick([RANKED_HOOPS, EXTRA])).toEqual({ filter: "extra", matches: 2 });
+    expect(linkPick([CASUAL_QUADS, RANKED_DUEL, CASUAL_QUADS])).toEqual({ filter: "extra", matches: 2 });
   });
 });

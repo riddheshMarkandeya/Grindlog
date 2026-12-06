@@ -5,6 +5,7 @@ import { BASELINE_MIN_N } from "../../shared/constants";
 import type { PlaylistFilter } from "../../shared/playlist-filter";
 import {
   comparedBaseline,
+  contributionNote,
   keepDetailWhileWithChanges,
   extrasCards,
   flagLines,
@@ -13,6 +14,7 @@ import {
   isDense,
   letter,
   matchLabel,
+  mixedModesNote,
   newerSessionText,
   clutchStory,
   lateWinnerMark,
@@ -451,9 +453,32 @@ describe("newerSessionText", () => {
 
   test("names the pick as the dropdown will", () => {
     const under = (filter: PlaylistFilter) => newerSessionText(newer(TODAY, 2, filter), TODAY).split(" is under ")[1];
-    expect(under("extra")).toBe("All extra modes");
+    expect(under("extra")).toBe("Extra modes");
     expect(under({ playlist: 27 })).toBe("Ranked Hoops");
     expect(under("private")).toBe("Private matches");
     expect(under("classic")).toBe("Classic (2v2, 3v3)");
+  });
+});
+
+describe("Extra modes notes", () => {
+  const shown = (...ids: (number | null)[]) => ids.map((playlistId) => ({ playlistId }));
+
+  test("mixed modes: under extra with two or more modes, named in the shown order", () => {
+    expect(mixedModesNote("extra", shown(17, 18))).toBe("Mixed modes: Hoops, Rumble");
+    expect(mixedModesNote("extra", shown(4, 27, 17, 63))).toBe("Mixed modes: Casual Quads, Hoops, Heatseeker");
+  });
+
+  test("no mixed-modes note for one mode, ranked and casual of it included, or outside extra", () => {
+    expect(mixedModesNote("extra", shown(27, 17))).toBeNull();
+    expect(mixedModesNote("extra", shown(18))).toBeNull();
+    expect(mixedModesNote("extra", shown())).toBeNull();
+    expect(mixedModesNote("classic", shown(11, 13))).toBeNull();
+    expect(mixedModesNote({ playlist: 17 }, shown(17))).toBeNull();
+  });
+
+  test("contribution: under extra when a shown mode other than Casual Quads has no team breakdown", () => {
+    expect(contributionNote("extra", shown(4, 17))).toBe("Quads only (other modes have no team breakdown)");
+    expect(contributionNote("extra", shown(4))).toBeNull();
+    expect(contributionNote("classic", shown(11, 13))).toBeNull();
   });
 });

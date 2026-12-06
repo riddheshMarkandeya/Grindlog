@@ -38,8 +38,8 @@ test("the card opens on the session with its name, record and tiles, fits, and p
   const dialog = shareDialog(page);
   await expect(dialog.getByRole("img", { name: "1 win, 0 losses" })).toBeVisible();
   await expect(dialog.locator("[data-part=name]")).toHaveText("Epic|me|0");
-  // The default filter gets no label.
-  await expect(dialog.locator("[data-part=filter]")).toHaveCount(0);
+  // Every playlist pick is a slice, the default included, so the card names it.
+  await expect(dialog.locator("[data-part=filter]")).toHaveText("Classic (2v2, 3v3)");
   // The seed's player hit the woodwork and scored no aerial goal: crossbar hits fill the 8th tile.
   await expect(dialog.locator("[data-tile]")).toHaveCount(8);
   await expect(dialog.locator("[data-tile=woodwork]")).toContainText("Crossbar hits");

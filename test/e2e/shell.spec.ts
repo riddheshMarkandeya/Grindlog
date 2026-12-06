@@ -42,7 +42,7 @@ test("one confirmed id: no account picker in the header", async ({ page }) => {
 
 test("before the match: redirect, live status, chip, navigation, deep link, not found", async ({ page }) => {
   await page.goto("/");
-  await expect(page).toHaveURL(/\/recap\/e2e-seed-won(\?filter=everything)?$/);
+  await expect(page).toHaveURL(/\/recap\/e2e-seed-won(\?filter=classic)?$/);
   await expect(status(page, "connected")).toBeVisible();
   await expect(chip(page)).toHaveText("This session: 1–0");
 
