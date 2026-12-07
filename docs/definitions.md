@@ -293,7 +293,7 @@ A match is flagged when you left, the tracker lost its ending, you joined in pro
 
 ### `playlist_map` · v4 · read
 
-A playlist id maps to a name, a scope (classic, duel, extra, hidden, tournament, private or offline) and a ranked flag when a page reads it. Tournament reads as hidden until a real match is captured: a tournament match is flagged when it is recorded, with its arena and team sizes, and kept whole until then. An unmapped id is hidden and is logged once per run with the team sizes.
+A playlist id maps to a name, a scope (classic, duel, extra, hidden, tournament, private or offline) and a ranked flag when a page reads it. Tournament reads as hidden until a real match is captured: when one is recorded, the tournament check notes its arena and team sizes and keeps it whole past retention, without showing it as flagged, until the rule is fitted to it. An unmapped id is hidden and is logged once per run with the team sizes.
 
 - **Checks**: `tournament_playlist`
 - **Evidence**: From community lists checked against live play; the game reuses ids (4 was Chaos, now Casual Quads). Extra is judged per id: a playlist that stays in the game. No stored match has a tournament id (0 of 471 on 2026-12-07), and the Stats API documents no tournament fields.

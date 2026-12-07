@@ -109,6 +109,12 @@ describe("runChecks", () => {
     for (const id of [2, 6, 9999, null]) expect(at(id)).toEqual([]);
   });
 
+  test("tournament_playlist also gives the team sizes at the end when a player left", () => {
+    const s = { ...clean(), playlistId: 34, arena: "Stadium_P" };
+    s.roster = [...s.roster, { ...entry("d", 1, 0), presentAtEnd: false }];
+    expect(runChecks(s).find((f) => f.id === "tournament_playlist")?.detail).toBe("Official Tournament (34): arena Stadium_P, teams 2v2 seen, 2v1 at the end");
+  });
+
   test("a no contest (MatchEnded winner -1) passes with no winner", () => {
     const s = { ...clean(), winner: null, mvp: null, facts: { ...clean().facts, endedWinnerTeamNum: -1, mvpCount: 0 } };
     expect(runChecks(s)).toEqual([]);

@@ -229,7 +229,11 @@ const CHECKS: readonly Check[] = [
     id: "tournament_playlist",
     run: (s) => {
       const info = playlistInfo(s.playlistId);
-      return info.scope === "tournament" ? `${info.name} (${String(s.playlistId)}): arena ${String(s.arena)}, teams ${teamSizes(s.roster).join("v")}` : null;
+      if (info.scope !== "tournament") return null;
+      // The roster keeps leavers, so a substitute would overstate the format: give the end's sizes too.
+      const seen = teamSizes(s.roster).join("v");
+      const atEnd = teamSizes(s.roster.filter((r) => r.presentAtEnd)).join("v");
+      return `${info.name} (${String(s.playlistId)}): arena ${String(s.arena)}, teams ${seen === atEnd ? seen : `${seen} seen, ${atEnd} at the end`}`;
     },
   },
 ];
