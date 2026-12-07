@@ -437,10 +437,11 @@ export const RULES: readonly Rule[] = [
   {
     id: "match_flags",
     area: "match",
-    rule: "A match is flagged when you left, the tracker lost its ending, you joined in progress, the winner was taken from the score, the MVP was inferred, or a check failed; a forfeit counts normally and isn't flagged.",
+    rule: "A match is flagged when you left, the tracker lost its ending, you joined in progress, the winner was taken from the score, the MVP was inferred, or a check failed other than the tournament check, which only keeps the match whole; a forfeit counts normally and isn't flagged.",
     checks: [],
-    evidence: "The user's choice (2026-10-27): flag what was guessed or cut short. Real data then: 4 of 76 matches (1 left, 3 inferred MVPs); 21 forfeits unflagged.",
-    version: 1,
+    evidence:
+      "The user's choice (2026-10-27): flag what was guessed or cut short. Real data then: 4 of 76 matches (1 left, 3 inferred MVPs); 21 forfeits unflagged. The user's choice (2026-12-07): a tournament match's numbers are fine and its tag already says it isn't counted yet, so the tournament check isn't shown as a failed data check.",
+    version: 2,
     applied: "read",
     refs: [MAP, PLAN_WP6AC],
   },

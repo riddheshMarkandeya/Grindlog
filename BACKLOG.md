@@ -8,8 +8,7 @@ priority Low/Med/High; effort Trivial/Standard/Substantial/TBD.
 Order agreed with the user on 2026-11-26; each step is an item below. Take them in order.
 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
-2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate), WP2 (scope model), WP3 (current and latest session), WP4 (dropdown, Settings rows,
-   Classic defaults), WP5 (Clutch and Tilt), WP6 (hidden rows in sessions), WP7 (links and labels), WP8 (Friends) and WP9 (remove `everything`) are done. Next: WP10, the tournament check.
+2. ~~Playlist scope build~~ Done: WP1–WP10 built by 2026-12-07 (`git log --grep="playlist scope WP"`). Next: Demo stats.
 3. Demo stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
@@ -135,13 +134,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   - Clutch tiles on a handful of matches (comebacks, blown leads), Contribution shares and the Trends lines over
     short periods, and remark triggers that can fire on noise.
   - New: win % by demo difference and by boost steal difference.
-- [ ] **[feature, Med, Substantial]** Playlist scope build (user, 2026-11-26; designed by the frozen map
-  `docs/plans/2026-11-27-playlist-scope-map.md`, 2026-11-28). Stats count Classic (2v2, 3v3) by default, with Duel
-  and Extra apart; LTMs, unmapped ids and tournaments are hidden. It's a read-side rule, so nothing is deleted.
-  Take the WPs in order. Each is planned in its own session from the map's Decisions and its Notes (build notes,
-  then the final build order with each WP's rule bumps):
-  - **[feature, Low, Standard]** WP10 Tournament check (`tournament_playlist`), its Watch item, and the
-    `TIMELINE_PLAYLISTS` comment.
 - [ ] **[feature, Med, Standard]** Demo stats (user, 2026-11-26). The `Demolish` statfeed names the attacker
   (`MainTarget`) and the victim (`SecondaryTarget`) by name, shortcut and team; its seq gives a clock time.
   Build: demos taken (a new rule; `src/server/remarks/copy.ts` notes the gap), given, taken and the difference
@@ -197,6 +189,12 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   `docs/plans/2026-11-24-goal-timeline.md`, `git log --grep=goal_team`.
 
 ## Watch list
+- [ ] **[feature, Low, Standard]** Trigger: the first match flagged `tournament_playlist` (playlist 22 or 34; none in
+  471 stored matches on 2026-12-07; the check's log line gives the arena and team sizes). Fit the scope rule to it:
+  plain 2v2/3v3 soccar joins Classic as a label, other modes go to Extra if arena and team sizes tell them apart.
+  Recheck `TIMELINE_PLAYLISTS` for 22 and 34 at the same time. After the check is removed, flagged rows stay whole
+  until a recorded rule bump re-decides them (`playlist_map` is a read rule), so make that bump or clear them by hand.
+  Record: `docs/plans/2026-11-27-playlist-scope-map.md`, `git log --grep="playlist scope WP10"`.
 - [ ] **[bug (latent), Low, Standard]** Trigger: a header chip that disagrees with its tab's Settings page, or a
   report of a stale chip after saving the Recap default in another tab. The chip's query key uses the tab's cached
   `recapFilter` while the server reads the saved one, and settings are never refetched (`staleTime: Infinity`, no

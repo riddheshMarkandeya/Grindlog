@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { openStorage, type Storage } from "../storage";
 import { ALT, goal, ME, memoryLogger, player, record, THEM } from "../testing";
 import { createIds } from "../ids";
+import { CHECK_IDS } from "../recorder/checks";
 import { createRecordWriter } from "../records/save";
 import { createQueryReader } from "./read";
 
@@ -172,6 +173,23 @@ describe("match fields for cards", () => {
       ["H", null, null, ["check_failed"]],
       ["I", 1, 1, ["left", "winner_decided", "mvp_inferred"]],
       ["J", 1, 1, ["joined"]],
+    ]);
+  });
+
+  test("the tournament check alone doesn't flag the match: it only keeps it whole, its numbers aren't in doubt", () => {
+    // The SQL names the check by a literal; a renamed check would otherwise bring the flag back unnoticed.
+    expect(CHECK_IDS).toContain("tournament_playlist");
+    const { writer, reader, addId } = setup();
+    addId(ME, "confirmed");
+    writer.save(record("T", 1000, {}, { checkFlags: ["tournament_playlist"] }));
+    writer.save(record("U", 2000, {}, { checkFlags: ["tournament_playlist", "x"] }));
+    writer.save(record("V", 3000));
+    storage.tracker.run("UPDATE matches SET check_flags = 'not json' WHERE guid = 'V'");
+    expect(reader.readMyMatches().map((m) => [m.guid, m.flags])).toEqual([
+      ["T", []],
+      ["U", ["check_failed"]],
+      // A malformed value still reads as flagged rather than failing the whole list.
+      ["V", ["check_failed"]],
     ]);
   });
 });

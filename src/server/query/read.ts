@@ -374,10 +374,13 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
   function readMyMatches(range: ReadRange = {}): MyMatch[] {
     const w = scoped(range);
     return timed("readMyMatches", () => {
+      // The tournament check only keeps the match whole for fitting the scope rule; its numbers aren't in doubt.
+      // json_valid first: json_each throws on a malformed value, which would fail the whole list.
       const rows = tracker.all<MatchRow>(
         `SELECT m.guid, m.started_at, m.ended_at, m.playlist_id, m.arena, m.end_kind, m.closed_via, m.overtime, m.score_team0,
-           m.score_team1, m.winner_team_num, m.mvp_key, m.camera_primary_id, m.joined_in_progress,
-           m.winner_source, m.mvp_source, m.check_flags != '[]' AS check_failed, p.player_key, p.primary_id, p.team_num, p.teams_seen, p.score, p.goals, p.shots, p.assists, p.saves,
+           m.score_team1, m.winner_team_num, m.mvp_key, m.camera_primary_id, m.joined_in_progress, m.winner_source, m.mvp_source,
+           (json_valid(m.check_flags) = 0 OR EXISTS (SELECT 1 FROM json_each(m.check_flags) WHERE value != 'tournament_playlist')) AS check_failed,
+           p.player_key, p.primary_id, p.team_num, p.teams_seen, p.score, p.goals, p.shots, p.assists, p.saves,
            p.demos, p.touches, p.hardest_shot_kmh, p.woodwork_hits, p.aerial_touches, p.car_ms, p.boost_avg, p.supersonic_ms,
            p.empty_boost_ms
          FROM matches m
