@@ -153,7 +153,19 @@ test("a friend: scorebug, both zones, the mode switch, the pager and a match lin
 
   const against = page.getByRole("region", { name: "On the other team" });
   await against.getByRole("row").nth(2).getByRole("link").click();
-  await expect(page).toHaveURL(/\/recap\/e2e-h2h-00\/match\/e2e-h2h-11\?filter=6$/);
+  await expect(page).toHaveURL(/\/recap\/e2e-h2h-00\/match\/e2e-h2h-11\?filter=private$/);
+});
+
+test("Matches with Sammy opens the latest Classic session with them, saying how many more they played there in other modes", async ({ page }) => {
+  await page.goto(SAM);
+  await page.getByRole("region", { name: "On your team" }).getByRole("link", { name: "Matches with Sammy →" }).click();
+  // No filter= in the link, so the Settings default (Classic) picks the session: the 18th's, where two of the five
+  // matches with Sammy were private.
+  await expect(page).toHaveURL(/\/recap\/e2e-tog-0\?filter=classic&with=Steam%7Ce2e-sam%7C0$/);
+  await expect(page.getByText("Showing Classic (2v2, 3v3): 2 more with Sammy this session in other modes")).toBeVisible();
+  // Under Private the other way round: the three Classic matches are the ones elsewhere.
+  await page.goto("/recap/e2e-tog-0?filter=private&with=Steam%7Ce2e-sam%7C0");
+  await expect(page.getByText("Showing Private matches: 3 more with Sammy this session in other modes")).toBeVisible();
 });
 
 test("a friend at 1440px: a wide scorebug with both win % in the middle, and six centred tiles per zone", async ({ page }) => {
@@ -211,10 +223,14 @@ test("a pair: the Together card, both zones, the four-way carry and the links to
   await expect(page.getByRole("region", { name: "Both on the other team" })).toContainText("You haven't played against Kim and Lee on the same team yet.");
 
   await zone.getByRole("link", { name: "Matches with Kim and Lee →" }).click();
-  // The latest session: the pair's last match.
-  await expect(page).toHaveURL(/\/recap\/e2e-pair-2\?filter=everything&with=Epic%7Ce2e-kim%7C0%2CEpic%7Ce2e-lee%7C0$/);
+  // No filter= in the link, and the pair only played Casual Quads (Extra): the Classic default has no session with
+  // them, so /recap offers the newest one under Extra and says how many matches with them are elsewhere.
+  await expect(page).toHaveURL(/\/recap\?with=Epic%7Ce2e-kim%7C0%2CEpic%7Ce2e-lee%7C0$/);
+  await expect(page.getByText("Showing Classic (2v2, 3v3): 3 more with Kim + Lee in other modes")).toBeVisible();
+  await page.getByRole("link", { name: /^A newer session \(.+, 1 match\) is under Extra modes$/ }).click();
+  await expect(page).toHaveURL(/\/recap\/e2e-pair-2\?filter=extra&with=Epic%7Ce2e-kim%7C0%2CEpic%7Ce2e-lee%7C0$/);
   await expect(dropdown(page, "With")).toHaveText("Kim + Lee");
-  await page.goBack();
+  await page.goto(PAIR);
   await zone.getByRole("link", { name: "Trends with Kim and Lee →" }).click();
   await expect(page).toHaveURL(/\/trends\?with=Epic%7Ce2e-kim%7C0%2CEpic%7Ce2e-lee%7C0$/);
   await expect(dropdown(page, "With")).toHaveText("Kim + Lee");

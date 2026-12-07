@@ -193,6 +193,7 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
   rules (stored per goal and per match), then the goal-timeline prototype; plan review folded in.
 - `docs/plans/2026-11-24-tilt.md`: analytics map step B, the Trends Tilt section: server counts over each whole
   session, the verdict states and cutoffs, plan review folded in.
+- `docs/reviews/2026-12-06-playlist-scope-wp8.md`: playlist scope WP8 (Friends) review summary (2 rounds, 1 disputed: the Recap index fetching friends for a name).
 - `docs/reviews/2026-12-06-playlist-scope-wp6.md`: playlist scope WP6 (hidden rows in sessions) review summary (2 rounds, 2 disputed: the tag's click dead zone, Rocket Labs' label).
 - `docs/reviews/2026-11-24-goal-clock.md`: goal clock review summary (2 rounds; a second check, `clock_overtime_flagged`, added).
 - `docs/reviews/2026-11-24-goal-timeline-wp1.md`: goal timeline WP1 review summary (2 rounds; the regulation-start fill now needs a start-tick first reading).

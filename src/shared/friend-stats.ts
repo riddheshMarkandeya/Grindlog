@@ -1,12 +1,14 @@
 // A friend's page, or a group of friends' (a pair), worked out from every match you played (one row
 // each, with each friend's row if they were in it). A match counts as "with" only when every friend
 // was on your team, "against" only when every one was on the other; a split lobby counts on neither.
-// Records, tiles and playlist rows count every match but offline play. The with/without comparison
+// Records, tiles and playlist rows count Friends' set (Classic, Duel, Extra and private); hidden matches
+// with them show only as a count, and offline play not at all. The with/without comparison
 // reads one "mode" at a time so like meets like: standard soccar at a team size, or an even private
 // 2v2/3v3. Extras and LTMs score differently, so they have no mode.
 import { maxOrNull, streaks, sum } from "./aggregate";
 import { carryOf, type Carry } from "./contribution";
 import { isPrivate, modeOf, MODE_ORDER, mvpIndex, rowsOn, steadyOnly, tally, type Line, type LobbyFriend, type LobbyMatch, type Mode, type Stats } from "./lobby";
+import { inFriendsSet, isHidden } from "./playlist-filter";
 import { playlistInfo } from "./playlists";
 import type { Result } from "./result";
 
@@ -61,12 +63,18 @@ export interface FriendView {
     overtime: WL;
     matches: AgainstLine[];
   };
+  /** Hidden matches with every friend on one side, which count nowhere above. */
+  uncounted: number;
 }
 
 /** Pages read playlist rows with at least this many decided matches for best and worst. */
 const BEST_MIN = 5;
 
-const counted = (m: LobbyMatch) => playlistInfo(m.playlistId).group !== "offline";
+/** Every friend on one side together: all with you, or all against you. */
+const onOneSide = (m: LobbyMatch, ids: readonly string[]) => rowsOn(m, ids, "with") ?? rowsOn(m, ids, "against");
+
+/** Hidden matches (LTMs, unmapped, tournaments) with every friend on one side: shown only as this count. */
+const uncounted = (matches: readonly LobbyMatch[], ids: readonly string[]) => matches.filter((m) => isHidden(m.playlistId) && onOneSide(m, ids)).length;
 
 /** Online playlists by name; private ones by team size, as Private NvN or Private · uneven. */
 export function playlistLabel(m: LobbyMatch): string {
@@ -102,7 +110,7 @@ const stats = ({ score, goals, assists, saves, shots }: Line): Stats => ({ score
 
 /** `ids` is non-empty and distinct; every per-person array is [you, ...ids order]. */
 export function friendView(matches: readonly LobbyMatch[], ids: readonly string[], sessionOf: (guid: string) => string | null): FriendView {
-  const all = [...matches].filter(counted).sort((a, b) => a.startedAt - b.startedAt);
+  const all = [...matches].filter((m) => inFriendsSet(m.playlistId)).sort((a, b) => a.startedAt - b.startedAt);
   const on = (side: LobbyFriend["side"]) => all.flatMap((m) => {
     const fs = rowsOn(m, ids, side);
     return fs ? [{ m, fs }] : [];
@@ -183,19 +191,20 @@ export function friendView(matches: readonly LobbyMatch[], ids: readonly string[
         }))
         .reverse(),
     },
+    uncounted: uncounted(matches, ids),
   };
 }
 
-/** The counted matches with every friend on one side together: all with you, or all against you. */
+/** The Friends'-set matches with every friend on one side together: all with you, or all against you. */
 export function together(matches: readonly LobbyMatch[], ids: readonly string[]): LobbyMatch[] {
-  return matches.filter((m) => counted(m) && (rowsOn(m, ids, "with") ?? rowsOn(m, ids, "against")));
+  return matches.filter((m) => inFriendsSet(m.playlistId) && onOneSide(m, ids));
 }
 
 /** The landing card: both records and when you last played them all, on one side together. */
-export function friendCard(matches: readonly LobbyMatch[], ids: readonly string[]): { with: WL; against: WL; lastPlayed: number | null } {
-  const ms = matches.filter(counted);
+export function friendCard(matches: readonly LobbyMatch[], ids: readonly string[]): { with: WL; against: WL; lastPlayed: number | null; uncounted: number } {
+  const ms = matches.filter((m) => inFriendsSet(m.playlistId));
   const side = (s: LobbyFriend["side"]) => ms.filter((m) => rowsOn(m, ids, s));
   const w = side("with");
   const a = side("against");
-  return { with: record(w), against: record(a), lastPlayed: maxOrNull([...w, ...a].map((m) => m.startedAt)) };
+  return { with: record(w), against: record(a), lastPlayed: maxOrNull([...w, ...a].map((m) => m.startedAt)), uncounted: uncounted(matches, ids) };
 }

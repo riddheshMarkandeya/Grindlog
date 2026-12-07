@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { modeOf } from "./lobby";
-import { friendCard, friendView, playlistLabel } from "./friend-stats";
+import { friendCard, friendView, playlistLabel, together } from "./friend-stats";
 import type { LobbyFriend, LobbyMatch } from "./lobby";
 
 const SAM = "Epic|sam|0";
@@ -34,9 +34,42 @@ const won = (over: Partial<LobbyMatch> = {}) => match({ result: "win", goalDiff:
 const lost = (over: Partial<LobbyMatch> = {}) => match({ result: "loss", goalDiff: -1, ...over });
 
 describe("which matches count", () => {
-  test("offline play is left out of the records; extras, LTMs and unknown playlists stay in", () => {
-    const ms = [won({ playlistId: 8 }), won({ playlistId: 27 }), won({ playlistId: 38 }), won({ playlistId: null }), won()];
+  test("Friends' set counts: Classic, Duel, Extra and private stay in; offline and hidden are left out", () => {
+    const ms = [won({ playlistId: 8 }), won({ playlistId: 27 }), won({ playlistId: 10 }), won({ playlistId: 6 }), won({ playlistId: 38 }), won({ playlistId: null }), won({ playlistId: 34 }), won()];
     expect(friendView(ms, [SAM], () => null).with.record).toEqual({ w: 4, l: 0, n: 4 });
+  });
+
+  test("a hidden match with the friend is out of every with/against figure and counted in uncounted", () => {
+    const hidden = (over: Partial<LobbyMatch> = {}) => won({ playlistId: 38, overtime: true, ...over });
+    const ms = [won(), lost(), hidden(), hidden({ friends: [sam("against")] }), hidden({ friends: [] }), won({ playlistId: 8 })];
+    const v = friendView(ms, [SAM], () => "s");
+    expect(v.with.record).toEqual({ w: 1, l: 1, n: 2 });
+    expect(v.with.playlists.map((r) => r.label)).toEqual(["Ranked Doubles"]);
+    expect(v.with.streak).toEqual({ result: "loss", length: 1 });
+    expect(v.with.overtime.n).toBe(0);
+    expect(v.against.record.n).toBe(0);
+    expect(v.against.matches).toEqual([]);
+    // Two hidden matches had Sam on one side; the one without Sam and the offline one don't count.
+    expect(v.uncounted).toBe(2);
+    expect(friendCard(ms, [SAM])).toEqual({ with: { w: 1, l: 1, n: 2 }, against: { w: 0, l: 0, n: 0 }, lastPlayed: ms[1]?.startedAt, uncounted: 2 });
+  });
+
+  test("a friend met only in hidden matches reads 0–0 with the hidden count", () => {
+    const ms = [won({ playlistId: 65 }), lost({ playlistId: null, friends: [sam("against")] })];
+    expect(friendCard(ms, [SAM])).toEqual({ with: { w: 0, l: 0, n: 0 }, against: { w: 0, l: 0, n: 0 }, lastPlayed: null, uncounted: 2 });
+    expect(friendView(ms, [SAM], () => null).with.record.n).toBe(0);
+  });
+
+  test("together leaves hidden and offline matches out", () => {
+    const ms = [won(), won({ playlistId: 6 }), won({ playlistId: 38 }), won({ playlistId: 8 }), won({ friends: [sam("against")] })];
+    expect(together(ms, [SAM]).map((m) => m.playlistId)).toEqual([11, 6, 11]);
+  });
+
+  test("a hidden match where the pair split sides is not uncounted", () => {
+    const ALEX = "Steam|alex|0";
+    const alex = (side: LobbyFriend["side"]): LobbyFriend => ({ ...line(100, 0, ALEX), id: ALEX, side, switched: false });
+    const ms = [won({ playlistId: 38, friends: [sam("with"), alex("with")] }), won({ playlistId: 38, friends: [sam("with"), alex("against")] })];
+    expect(friendCard(ms, [SAM, ALEX]).uncounted).toBe(1);
   });
 
   test("only standard soccar with a teammate and even private 2v2/3v3 have a mode", () => {
@@ -63,7 +96,7 @@ describe("sides", () => {
     const v = friendView(ms, [SAM], () => null);
     expect(v.with.record).toEqual({ w: 1, l: 0, n: 1 });
     expect(v.against.record).toEqual({ w: 1, l: 1, n: 2 });
-    expect(friendCard(ms, [SAM])).toEqual({ with: { w: 1, l: 0, n: 1 }, against: { w: 1, l: 1, n: 2 }, lastPlayed: ms[2]?.startedAt });
+    expect(friendCard(ms, [SAM])).toEqual({ with: { w: 1, l: 0, n: 1 }, against: { w: 1, l: 1, n: 2 }, lastPlayed: ms[2]?.startedAt, uncounted: 0 });
   });
 
   test("a match with no result counts in n but not in w or l", () => {
@@ -71,7 +104,7 @@ describe("sides", () => {
   });
 
   test("a friend with no matches has empty records and no last played", () => {
-    expect(friendCard([won({ friends: [] })], [SAM])).toEqual({ with: { w: 0, l: 0, n: 0 }, against: { w: 0, l: 0, n: 0 }, lastPlayed: null });
+    expect(friendCard([won({ friends: [] })], [SAM])).toEqual({ with: { w: 0, l: 0, n: 0 }, against: { w: 0, l: 0, n: 0 }, lastPlayed: null, uncounted: 0 });
   });
 });
 
@@ -205,7 +238,7 @@ describe("a pair", () => {
     const v = friendView(ms, [SAM, ALEX], () => null);
     expect(v.with.record).toEqual({ w: 1, l: 0, n: 1 });
     expect(v.against.record).toEqual({ w: 0, l: 1, n: 1 });
-    expect(friendCard(ms, [SAM, ALEX])).toEqual({ with: { w: 1, l: 0, n: 1 }, against: { w: 0, l: 1, n: 1 }, lastPlayed: ms[1]?.startedAt });
+    expect(friendCard(ms, [SAM, ALEX])).toEqual({ with: { w: 1, l: 0, n: 1 }, against: { w: 0, l: 1, n: 1 }, lastPlayed: ms[1]?.startedAt, uncounted: 0 });
   });
 
   test("carry: you, each friend in order, then a non-zero rest; a match where either switched is left out", () => {

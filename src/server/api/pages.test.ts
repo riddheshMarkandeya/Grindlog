@@ -129,7 +129,7 @@ describe("latest's newer session", () => {
     const logger = memoryLogger();
     const p = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) });
     expect(p.latest("ranked")).toMatchObject({ session: { key: "A" }, newer: { key: "B", day: "2026-10-10", startedAt: t(10, 10, 14), matches: 2, filter: "duel" } });
-    expect(logger.lines.find((l) => l.event === "latest")?.fields).toEqual({ filter: "ranked", found: true, newer: "duel", newerMatches: 2, hiddenOnly: null, hiddenOnlyMatches: 0 });
+    expect(logger.lines.find((l) => l.event === "latest")?.fields).toEqual({ filter: "ranked", found: true, newer: "duel", newerMatches: 2, hiddenOnly: null, hiddenOnlyMatches: 0, withElsewhere: 0 });
   });
 
   test("offered when nothing is under the filter", () => {
@@ -204,7 +204,7 @@ describe("hidden rows in sessions", () => {
     const logger = memoryLogger();
     const p = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) });
     expect(p.latest("classic")).toMatchObject({ session: { key: "A" }, newer: null, hiddenOnly: { key: "H", day: "2026-10-12", startedAt: t(10, 12, 10), matches: 2 } });
-    expect(logger.lines.find((l) => l.event === "latest")?.fields).toEqual({ filter: "classic", found: true, newer: null, newerMatches: 0, hiddenOnly: "H", hiddenOnlyMatches: 2 });
+    expect(logger.lines.find((l) => l.event === "latest")?.fields).toEqual({ filter: "classic", found: true, newer: null, newerMatches: 0, hiddenOnly: "H", hiddenOnlyMatches: 2, withElsewhere: 0 });
   });
 
   test("hiddenOnly is null when the newest such session can be picked, or is the one shown", () => {
@@ -800,6 +800,52 @@ describe("the teammate filter", () => {
     expect(pages().friendSuggestions().suggestions).toEqual([]);
   });
 
+  test("suggestions count only Friends' set; the name is still from their latest match, hidden or not", () => {
+    const { play, pages } = seedWith();
+    const KIM = "Epic|kim|0";
+    const LEE = "Epic|lee|0";
+    // Lee: 3 matches over two sessions, all in an LTM. Kim: 3 counted over two sessions, then an LTM as kim3.
+    play("A1", t(10, 10, 10), [[KIM, 0, "kim1"], [LEE, 0]]);
+    play("A2", t(10, 10, 10, 10), [[KIM, 0], [LEE, 0]], { playlistId: 65 });
+    play("A3", t(10, 10, 10, 20), [[KIM, 0], [LEE, 0]], { playlistId: 65 });
+    play("B1", t(10, 12, 10), [[KIM, 0], [LEE, 0]], { playlistId: 65 });
+    play("B2", t(10, 12, 10, 10), [[KIM, 0, "kim2"]], { playlistId: PRIVATE });
+    play("C1", t(10, 14, 10), [[KIM, 0], [LEE, 0]], { playlistId: 65 });
+    play("C2", t(10, 14, 10, 10), [[KIM, 0, "kim3"]], { playlistId: 65 });
+    expect(pages().friendSuggestions().suggestions).toEqual([]);
+    play("D1", t(10, 16, 10), [[KIM, 0, "kim4"]], { playlistId: DUEL });
+    play("D2", t(10, 16, 10, 10), [[KIM, 0, "kim5"]], { playlistId: 65 });
+    expect(pages().friendSuggestions().suggestions).toEqual([{ id: KIM, name: "kim5", matches: 3, sessions: 3 }]);
+  });
+
+  test("withElsewhere: matches with the friend in Friends' set outside the pick; all history on latest, the session on session detail", () => {
+    const { play, pages } = seedWith();
+    addFriend(SAM);
+    addFriend(ALEX);
+    play("A", t(10, 10, 10), [[SAM, 0]]);
+    play("A2", t(10, 10, 10, 10), [[SAM, 0]], { playlistId: DUEL });
+    play("A3", t(10, 10, 10, 20), [[SAM, 0], [ALEX, 0]], { playlistId: PRIVATE });
+    play("A4", t(10, 10, 10, 30), [[SAM, 0]], { playlistId: 65 }); // hidden: not in Friends' set
+    play("A5", t(10, 10, 10, 40), [[SAM, 1]], { playlistId: DUEL }); // against you: not "with"
+    play("A6", t(10, 10, 10, 50), [[SAM, 0]], { playlistId: OFFLINE });
+    play("B", t(10, 12, 10), [[SAM, 0]], { playlistId: CASUAL });
+    play("B2", t(10, 12, 10, 10), [[SAM, 0], [ALEX, 0]], { playlistId: PRIVATE });
+    const p = pages();
+    const sam = { friends: [SAM] };
+    expect(p.latest("classic", sam).withElsewhere).toBe(3); // A2, A3, B2
+    expect(p.latest("classic").withElsewhere).toBe(0);
+    expect(p.latest("classic", "solo").withElsewhere).toBe(0);
+    // Legacy everything leaves private out, so it's counted elsewhere.
+    expect(p.latest("everything", sam).withElsewhere).toBe(2);
+    expect(p.latest("classic", { friends: [SAM, ALEX] }).withElsewhere).toBe(2);
+    expect(p.sessionDetail("A", "classic", sam)?.withElsewhere).toBe(2);
+    expect(p.sessionDetail("B", "classic", sam)?.withElsewhere).toBe(1);
+    expect(p.sessionDetail("A", "classic")?.withElsewhere).toBe(0);
+    const logger = memoryLogger();
+    createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) }).sessionDetail("A", "classic", sam);
+    expect(logger.lines.find((l) => l.event === "session_with_elsewhere")?.fields).toEqual({ key: "A", filter: "classic", withElsewhere: 2 });
+  });
+
   test("friends: each with both records and when you last played them; named by nickname, seen as the last name", () => {
     const { play, pages } = seedWith();
     addFriend(SAM, "Sammy");
@@ -807,9 +853,10 @@ describe("the teammate filter", () => {
     play("A", t(10, 10, 10), [[SAM, 0, "sam1"]]);
     play("B", t(10, 10, 10, 10), [[SAM, 1, "sam2"]], { won: false });
     play("C", t(10, 10, 10, 20), [[SAM, 1]], { playlistId: 8 }); // offline play doesn't count
+    play("H", t(10, 10, 10, 30), [[SAM, 0]], { playlistId: 65 }); // hidden: only the uncounted count
     expect(pages().friends().friends).toEqual([
-      { id: ALEX, nickname: null, name: ALEX, lastSeenName: null, with: { w: 0, l: 0, n: 0 }, against: { w: 0, l: 0, n: 0 }, lastPlayed: null },
-      { id: SAM, nickname: "Sammy", name: "Sammy", lastSeenName: SAM, with: { w: 1, l: 0, n: 1 }, against: { w: 0, l: 1, n: 1 }, lastPlayed: t(10, 10, 10, 10) },
+      { id: ALEX, nickname: null, name: ALEX, lastSeenName: null, with: { w: 0, l: 0, n: 0 }, against: { w: 0, l: 0, n: 0 }, lastPlayed: null, uncounted: 0 },
+      { id: SAM, nickname: "Sammy", name: "Sammy", lastSeenName: SAM, with: { w: 1, l: 0, n: 1 }, against: { w: 0, l: 1, n: 1 }, lastPlayed: t(10, 10, 10, 10), uncounted: 1 },
     ]);
   });
 
@@ -833,6 +880,7 @@ describe("the teammate filter", () => {
     play("B", t(10, 12, 10), [[SAM, 1], [ALEX, 1]], { won: false });
     play("C", t(10, 14, 10), [[SAM, 0], [ALEX, 1]]);
     play("D", t(10, 16, 10), [[SAM, 0], [ALEX, 0]], { playlistId: 8 });
+    play("H", t(10, 17, 10), [[SAM, 0], [ALEX, 0]], { playlistId: 65 });
     expect(pages().friends().pairs).toEqual([]);
     play("E", t(10, 18, 10), [[SAM, 0], [ALEX, 0]]);
     expect(pages().friends().pairs).toEqual([{ ids: [ALEX, SAM], with: { w: 2, l: 0, n: 2 }, against: { w: 0, l: 1, n: 1 }, lastPlayed: t(10, 18, 10) }]);

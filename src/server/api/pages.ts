@@ -4,7 +4,7 @@
 // starting at 03:30 counts toward the day before, but its later matches start after that day ends.
 import { BASELINE_DAYS } from "../../shared/constants";
 import { daysBefore, dayOf, monthOf, periodRange, type PeriodRange, type PeriodSpec, type Season } from "../../shared/periods";
-import { filterValue, inFilter, inTiltPool, isCounted, isHidden, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
+import { filterValue, inFilter, inTiltPool, isCounted, inFriendsSet, isHidden, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
 import { pairKey, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
 import type { CurrentSession, FriendCard, FriendDetail, FriendPair, FriendSuggestions, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
 import { aggregate, baseline, byPlaylist, type MyMatch } from "../../shared/aggregate";
@@ -107,6 +107,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
    *  the newest session of only hidden (and offline) matches, when nothing newer can be picked. */
   function latest(filter: PlaylistFilter, teammate: TeammateFilter = "anyone"): LatestSession {
     const idx = index();
+    const withElsewhere = elsewhere(idx.results.filter((r) => r.played), filter, teammate);
     const session = summaries(idx, filter, teammate).at(-1) ?? null;
     const newer = newestPickable(idx, teammate);
     const after = (s: { startedAt: number } | null) => s !== null && (session === null || s.startedAt > session.startedAt);
@@ -120,14 +121,22 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
       newerMatches: offered?.matches ?? 0,
       hiddenOnly: hiddenOnly?.key ?? null,
       hiddenOnlyMatches: hiddenOnly?.matches ?? 0,
+      withElsewhere,
     });
     return {
       session,
       playlistsPresent: playlistsPresent(idx.results.filter((r) => r.played).map((r) => r.playlistId)),
       newer: offered,
       hiddenOnly,
+      withElsewhere,
     };
   }
+
+  /** Of these played matches, those with the teammate filter's friends that Friends counts but the pick leaves out; 0 unless it names friends. */
+  const elsewhere = (played: readonly { playlistId: number | null; friends: readonly string[] }[], filter: PlaylistFilter, teammate: TeammateFilter) =>
+    typeof teammate === "object"
+      ? played.filter((r) => withTeammate(r.friends, teammate) && inFriendsSet(r.playlistId) && !inFilter(r.playlistId, filter)).length
+      : 0;
 
   /** The playlist ids of a session's played matches under the teammate filter, in start order. */
   const playedIds = ({ byGuid }: Index, s: Session, teammate: TeammateFilter) =>
@@ -172,7 +181,9 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     const matches = rows.filter(yours(filter, teammate));
     // Not in the filter too: legacy "everything" and a pick of one hidden playlist list them among `matches`.
     const uncounted = rows.filter((r) => isHidden(r.playlistId) && withTeammate(r.friends, teammate) && !inFilter(r.playlistId, filter));
+    const withElsewhere = elsewhere(rows, filter, teammate);
     if (uncounted.length) logger.info(C, "session_uncounted", { key, filter: filterValue(filter), uncounted: uncounted.length });
+    if (withElsewhere) logger.info(C, "session_with_elsewhere", { key, filter: filterValue(filter), withElsewhere });
     // The baseline reads only the window before this session, not all history.
     const before = reader.readMyMatches({ from: daysBefore(session.startedAt, BASELINE_DAYS), to: session.startedAt }).filter(yours(filter, teammate));
     // Under the playlist filter only, so a friend offered in the dropdown never filters to nothing. Scope picks
@@ -194,6 +205,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
       summary: listed.find((s) => s.key === key) ?? null,
       matches,
       uncounted,
+      withElsewhere,
       aggregate: aggregate(matches),
       byPlaylist: byPlaylist(matches),
       playlistsPresent: playlistsPresent(rows.map((m) => m.playlistId)),
@@ -363,7 +375,9 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
       if (ms.length < SUGGEST_MATCHES) return [];
       const of = (sessionOf ??= sessionLookup());
       const sessions = new Set(ms.map((m) => of(m.guid))).size;
-      return sessions >= SUGGEST_SESSIONS ? [{ ids: pair, ...friendCard(ms, pair) }] : [];
+      // together() holds no hidden match, so a pair's uncounted is always 0 and isn't shown.
+      const card = friendCard(ms, pair);
+      return sessions >= SUGGEST_SESSIONS ? [{ ids: pair, with: card.with, against: card.against, lastPlayed: card.lastPlayed }] : [];
     }));
     pairs.sort((x, y) => (y.lastPlayed ?? 0) - (x.lastPlayed ?? 0));
     logger.info(C, "friend_pairs", { friends: ids.length, pairs: pairs.length });
@@ -375,7 +389,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     const friend = reader.readFriends().find((f) => f.id === id);
     if (!friend) return null;
     const view = friendView(reader.readLobbies([id]), [id], sessionLookup());
-    logger.info(C, "friend_detail", { id, with: view.with.record.n, against: view.against.record.n, modes: view.with.modes.map((m) => m.mode) });
+    logger.info(C, "friend_detail", { id, with: view.with.record.n, against: view.against.record.n, uncounted: view.uncounted, modes: view.with.modes.map((m) => m.mode) });
     return { friend: { ...friend, lastSeenName: reader.readLastNames([id]).get(id) ?? null }, view };
   }
 
@@ -389,7 +403,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     const view = friendView(reader.readLobbies(ids), ids, sessionLookup());
     const seen = reader.readLastNames(ids);
     const row = (f: typeof x) => ({ ...f, lastSeenName: seen.get(f.id) ?? null });
-    logger.info(C, "pair_detail", { ids, with: view.with.record.n, against: view.against.record.n, modes: view.with.modes.map((m) => m.mode) });
+    logger.info(C, "pair_detail", { ids, with: view.with.record.n, against: view.against.record.n, uncounted: view.uncounted, modes: view.with.modes.map((m) => m.mode) });
     return { friends: [row(x), row(y)], view };
   }
 
@@ -400,21 +414,24 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     return { players: ids.map((id) => ({ id, name: seen.get(id) ?? id })).sort((a, b) => a.name.localeCompare(b.name)) };
   }
 
-  /** Humans often on your team who aren't friends or never-suggest; named by their latest match. */
+  /** Humans often on your team in Friends' set who aren't friends or never-suggest; named by their latest match. */
   function friendSuggestions(): FriendSuggestions {
     const sessionOf = sessionsByGuid(index());
     const skip = new Set([...reader.readFriends().map((f) => f.id), ...reader.readNeverSuggest()]);
+    const teammates = reader.readTeammates().filter((t) => !skip.has(t.primaryId));
     // In start order, so each id's last row has the name they used most recently.
-    const byId = Map.groupBy(
-      reader.readTeammates().filter((t) => !skip.has(t.primaryId)),
-      (t) => t.primaryId,
-    );
+    const byId = Map.groupBy(teammates, (t) => t.primaryId);
+    let inSet = 0;
     const suggestions = [...byId.entries()].flatMap(([id, rows]) => {
-      const matches = new Set(rows.map((r) => r.guid)).size;
-      const sessions = new Set(rows.map((r) => sessionOf.get(r.guid))).size;
+      // Only matches Friends counts make a suggestion, so nobody is suggested from LTMs alone; the name is from any.
+      const setRows = rows.filter((r) => inFriendsSet(r.playlistId));
+      inSet += setRows.length;
+      const matches = new Set(setRows.map((r) => r.guid)).size;
+      const sessions = new Set(setRows.map((r) => sessionOf.get(r.guid))).size;
       const name = rows.at(-1)?.name ?? id;
       return matches >= SUGGEST_MATCHES && sessions >= SUGGEST_SESSIONS ? [{ id, name, matches, sessions }] : [];
     });
+    logger.info(C, "friend_suggestions", { rows: teammates.length, inSet, suggestions: suggestions.length });
     return { suggestions: suggestions.sort((a, b) => b.matches - a.matches || a.name.localeCompare(b.name)) };
   }
 

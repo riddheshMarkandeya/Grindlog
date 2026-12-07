@@ -391,7 +391,7 @@ describe("friends on your team", () => {
     addId(ME, "confirmed");
     writer.save(record("G1", 1000, { players: [player(ME, 0), player(SAM, 0, { name: "Sam" }), player(BOT, 0, { isBot: true }), player(THEM, 1)] }));
     writer.save(record("G2", 2000, { players: [player(SAM, 0)] }));
-    expect(reader.readTeammates()).toEqual([{ guid: "G1", primaryId: SAM, name: "Sam" }]);
+    expect(reader.readTeammates()).toEqual([{ guid: "G1", primaryId: SAM, name: "Sam", playlistId: 13 }]);
   });
 
   test("readLobbies: every match you played, team sizes and totals, and the listed friends by side", () => {

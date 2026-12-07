@@ -246,15 +246,17 @@ export const isDense = (matches: number): boolean => matches > 24;
 export type RecapView = "overview" | "matches" | { match: string };
 
 /**
- * A session's recap (or the latest one's, for a null key), always with its filter: the default is a
- * setting, so a URL without one would change meaning when the setting does.
+ * A session's recap (or the latest one's, for a null key), normally with its filter: the default is a setting, so
+ * a URL without one would change meaning when the setting does. A null filter leaves it out on purpose, for links
+ * (from Friends) that should open on the Settings default.
  */
-export function recapPath(key: string | null, filter: PlaylistFilter, view: RecapView = "overview", teammate: TeammateFilter = "anyone"): string {
+export function recapPath(key: string | null, filter: PlaylistFilter | null, view: RecapView = "overview", teammate: TeammateFilter = "anyone"): string {
   const session = key === null ? "/recap" : `/recap/${encodeURIComponent(key)}`;
   const path = key === null || view === "overview" ? session : view === "matches" ? `${session}/matches` : `${session}/match/${encodeURIComponent(view.match)}`;
   const t = teammateValue(teammate);
   // A PrimaryId has bars, so it's encoded.
-  return `${path}?filter=${filterValue(filter)}${t === null ? "" : `&with=${encodeURIComponent(t)}`}`;
+  const query = [filter === null ? null : `filter=${filterValue(filter)}`, t === null ? null : `with=${encodeURIComponent(t)}`].filter((q) => q !== null);
+  return query.length ? `${path}?${query.join("&")}` : path;
 }
 
 export interface NotInViewFix {
@@ -312,6 +314,11 @@ export const uncountedLine = (n: number, more = true): string => `${more ? plura
 export function hiddenOnlyText({ day, matches }: { day: string; matches: number }, todayDay: string): string {
   const what = day === todayDay ? `Today's ${plural(matches, "match", "matches")}` : `The ${plural(matches, "match", "matches")} on ${dayLabel(day)}`;
   return `${what} ${matches === 1 ? "was in a mode that doesn't" : "were all in modes that don't"} count toward stats`;
+}
+
+/** The line under the filter bar: matches with the teammate filter's friends that Friends counts but this pick doesn't. */
+export function withElsewhereText(label: string, who: string, n: number, inSession: boolean): string {
+  return `Showing ${label}: ${whole(n)} more with ${who}${inSession ? " this session" : ""} in other modes`;
 }
 
 /** The line pointing to a newer session under another pick, naming the pick as the dropdown will after the click. */

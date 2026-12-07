@@ -9,7 +9,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
 2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate), WP2 (scope model), WP3 (current and latest session), WP4 (dropdown, Settings rows,
-   Classic defaults), WP5 (Clutch and Tilt), WP6 (hidden rows in sessions) and WP7 (links and labels) are done. Next: WP8, Friends.
+   Classic defaults), WP5 (Clutch and Tilt), WP6 (hidden rows in sessions), WP7 (links and labels) and WP8 (Friends) are done. Next: WP9, remove `everything`.
 3. Demo stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
@@ -107,6 +107,10 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   downloads (SignPath wants a track record; Azure's option is US/Canada only). The Reddit post (2026-11-20) drew 0
   comments and v0.1.6 had 4 installer downloads on 2026-11-22. Trigger: around 2026-12-22, check the release
   download counts (`gh api repos/riddheshMarkandeya/Grindlog/releases`); start only if they've picked up.
+- [ ] **[bug, Med, Standard]** e2e `settings.spec.ts` "a failed Run at Windows startup read offers Retry" (:284) and
+  "Updates: a failed read offers Retry" (:513) fail every time since 2026-12-07: the Retry button detaches from the
+  DOM mid-click until the 30 s timeout. They fail at `5c6819d` (WP7) too, so they predate WP8; both passed on
+  2026-12-06. Cause unknown (a re-rendering error state, or something date-bound); `debugging-discipline`.
 - [ ] **[test-coverage, Med, Standard]** `tray.test.ts` "goes red within ~5 s of the tracker stopping" is flaky under
   the full suite: on 2026-11-19, 3 of 10 local `bun run test` runs took 7.6–8.3 s against its 6.5 s bound. It was
   already there before the 0.1.6 icon change (1 of 5 at `9a0fccf`), though that change's `bun build --compile` test
@@ -137,8 +141,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   and Extra apart; LTMs, unmapped ids and tournaments are hidden. It's a read-side rule, so nothing is deleted.
   Take the WPs in order. Each is planned in its own session from the map's Decisions and its Notes (build notes,
   then the final build order with each WP's rule bumps):
-  - **[feature, Med, Standard]** WP8 Friends (Friends' set, suggestions, links, table). Its links swap
-    `friendRowFilter` (`src/web/logic/friends.ts`) for WP7's `matchFilter` (`src/shared/playlist-filter.ts`).
   - **[refactor, Med, Standard]** WP9 Remove `everything`, the old values and `group` (about 170 test hits).
     Remove the dropdown's top-group fallback for old values (`filterOptions`) and their labels. (`linkPick`'s
     playlist-id fallback went in WP4, once `extra` took the scope meaning.)

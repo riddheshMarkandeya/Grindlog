@@ -581,7 +581,7 @@ describe("friends", () => {
 
   test("add, rename, remove and never-suggest each answer with the whole list of cards", async () => {
     seedSam();
-    const card = { lastSeenName: "Sam", with: { w: 1, l: 0, n: 1 }, against: { w: 0, l: 0, n: 0 }, lastPlayed: T0 + 30 * MIN };
+    const card = { lastSeenName: "Sam", with: { w: 1, l: 0, n: 1 }, against: { w: 0, l: 0, n: 0 }, lastPlayed: T0 + 30 * MIN, uncounted: 0 };
     let res = await post(`/api/friends?${q(SAM)}&nickname=Sammy`);
     expect(res.status).toBe(200);
     expect(friendsResponse.parse(await res.json())).toEqual({ friends: [{ id: SAM, nickname: "Sammy", name: "Sammy", ...card }], pairs: [] });

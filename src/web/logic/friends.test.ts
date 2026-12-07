@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { carryRest, decided, evenShare, diffText, friendRowFilter, modeSwitch, namedPairs, overtimeNote, pageOf, pickKind, pickMode, pickSize, recordText, shareTitle, sideCopy, winPctText } from "./friends";
+import { carryRest, decided, evenShare, diffText, hiddenLine, modeSwitch, namedPairs, overtimeNote, pageOf, pickKind, pickMode, pickSize, recordText, shareTitle, sideCopy, winPctText } from "./friends";
 
 describe("pager", () => {
   test("ten a page, clamped to the pages there are", () => {
@@ -153,10 +153,10 @@ describe("overtime and compare text", () => {
   });
 });
 
-describe("match row link", () => {
-  test("a pickable playlist links under itself; a hidden, unmapped or missing one under everything", () => {
-    expect(friendRowFilter(11)).toEqual({ playlist: 11 });
-    expect(friendRowFilter(6)).toEqual({ playlist: 6 });
-    for (const id of [65, 999, null]) expect(friendRowFilter(id)).toBe("everything");
+describe("hidden matches line", () => {
+  test("the line names the count, worded for one friend or a pair", () => {
+    // Side-neutral: the count holds hidden matches with the friend on your team or the other.
+    expect(hiddenLine(5)).toBe("5 matches in modes that don't count");
+    expect(hiddenLine(1)).toBe("1 match in a mode that doesn't count");
   });
 });

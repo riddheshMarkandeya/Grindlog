@@ -1,10 +1,9 @@
 // The Friends pages' display logic: the head-to-head pager, the team size × Online/Private switch
 // over the modes a friend has, carry bars, records as text, the words that change between one
-// friend's page and a pair's, and the filter a match row links under. The Recap's Contribution
-// panel uses the switch and the carry bars too.
-import { isHidden, type PlaylistFilter } from "../../shared/playlist-filter";
+// friend's page and a pair's, and the line for matches together in modes that don't count. The
+// Recap's Contribution panel uses the switch and the carry bars too.
 import type { FriendDetail } from "../../shared/schemas/responses";
-import { decimal, pctText, WHOLE_FROM, whole } from "./format";
+import { decimal, pctText, plural, WHOLE_FROM, whole } from "./format";
 import { pct } from "./recap";
 
 export type Mode = NonNullable<FriendDetail["view"]["with"]["defaultMode"]>;
@@ -13,9 +12,8 @@ type Kind = "online" | "private";
 
 export const PAGE_SIZE = 10;
 
-/** The filter a match row's link opens the Recap under: its playlist, or everything when that can't be picked singly. */
-export const friendRowFilter = (playlistId: number | null): PlaylistFilter =>
-  playlistId === null || isHidden(playlistId) ? "everything" : { playlist: playlistId };
+/** Stands in for the records when every match with them was in a hidden mode, on either team, so no side word. */
+export const hiddenLine = (n: number): string => `${plural(n, "match", "matches")} in ${n === 1 ? "a mode that doesn't" : "modes that don't"} count`;
 
 /** One page of rows, the page clamped to those there are (at least one, if empty). */
 export function pageOf<T>(rows: readonly T[], page: number): { rows: T[]; page: number; pages: number } {

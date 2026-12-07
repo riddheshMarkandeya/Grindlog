@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { dayOf } from "../../../shared/periods";
+import { matchFilter } from "../../../shared/playlist-filter";
 import type { FriendDetail } from "../../../shared/schemas/responses";
 import { teammateValue } from "../../../shared/teammate-filter";
 import { Contribution, type Who } from "../../components/Contribution";
@@ -17,7 +18,7 @@ import { Scorebug } from "../../components/Scorebug";
 import { Section } from "../../components/Section";
 import { Tile, Tiles } from "../../components/Tile";
 import { dateLabel, decimal, durationText, plural, whole } from "../../logic/format";
-import { decided, diffText, friendRowFilter, MODE_LABEL, overtimeNote, PAGE_SIZE, pageOf, pickMode, recordLabel, recordText, sideCopy, winPctText, type Mode, type SideCopy } from "../../logic/friends";
+import { decided, diffText, hiddenLine, MODE_LABEL, overtimeNote, PAGE_SIZE, pageOf, pickMode, recordLabel, recordText, sideCopy, winPctText, type Mode, type SideCopy } from "../../logic/friends";
 import { letter, pct, recapPath } from "../../logic/recap";
 import styles from "./Friends.module.css";
 
@@ -53,7 +54,9 @@ export function Bug({ friends, view }: { friends: readonly Who[]; view: View }) 
         }
       />
       <p className={styles.lastLine}>
-        Last together {view.with.last === null ? "–" : day(view.with.last)} · last against {view.against.last === null ? "–" : day(view.against.last)}
+        {w.n + a.n === 0 && view.uncounted > 0
+          ? hiddenLine(view.uncounted)
+          : <>Last together {view.with.last === null ? "–" : day(view.with.last)} · last against {view.against.last === null ? "–" : day(view.against.last)}</>}
       </p>
       <p className={styles.private}>
         {friends.length > 1 && "Counts only matches where both were on your team, or both on the other. "}
@@ -76,7 +79,7 @@ export function Zones({ friends, view }: { friends: readonly Who[]; view: View }
           <>
             <WithZone side={view.with} friends={friends} copy={copy} />
             <div className={styles.links}>
-              <Link to={recapPath(null, "everything", "overview", teammate)}>Matches with {copy.who} →</Link>
+              <Link to={recapPath(null, null, "overview", teammate)}>Matches with {copy.who} →</Link>
               <Link to={`/trends?with=${encodeURIComponent(teammateValue(teammate) ?? "")}`}>Trends with {copy.who} →</Link>
             </div>
           </>
@@ -214,7 +217,14 @@ function AgainstZone({ side, friends, copy }: { side: AgainstSide; friends: read
 }
 
 const COLS = [["score", "Sc", "Score"], ["goals", "G", "Goals"], ["assists", "A", "Assists"], ["saves", "Sv", "Saves"], ["shots", "Sh", "Shots"]] as const;
+
 type Match = AgainstSide["matches"][number];
+
+/** A row's date links to the match under its own pick; unlinked with no session or no pick (a hidden match never reaches the table). */
+function dateLink(m: Match) {
+  const filter = matchFilter(m.playlistId);
+  return m.sessionKey === null || filter === null ? null : <Link to={recapPath(m.sessionKey, filter, { match: m.guid })}>{day(m.startedAt)}</Link>;
+}
 
 function Matches({ matches, friends }: { matches: AgainstSide["matches"]; friends: readonly Who[] }) {
   const [asked, setAsked] = useState(0);
@@ -246,9 +256,7 @@ function Matches({ matches, friends }: { matches: AgainstSide["matches"]; friend
             {rows.map((m) => (
               <tr key={m.guid}>
                 <td>
-                  {m.sessionKey === null ? day(m.startedAt) : (
-                    <Link to={recapPath(m.sessionKey, friendRowFilter(m.playlistId), { match: m.guid })}>{day(m.startedAt)}</Link>
-                  )}{" "}
+                  {dateLink(m) ?? day(m.startedAt)}{" "}
                   <span className="muted">{m.label}</span>
                 </td>
                 <td className={m.result === "win" ? styles.w : m.result === "loss" ? styles.l : "muted"}>{letter(m.result)}</td>

@@ -72,3 +72,16 @@ test("with a friend seen only in hidden matches, /recap resets to Anyone and sti
   await expect(page).toHaveURL(/\/recap\/e2e-h-classic-a\?filter=classic$/);
   await expect(page.getByRole("link", { name: HIDDEN_ONLY })).toBeVisible();
 });
+
+test("a friend seen only in hidden matches: the Friends card and their page say so in place of the records", async ({ page }) => {
+  const line = "1 match in a mode that doesn't count";
+  await page.goto("/friends");
+  const card = page.getByRole("link", { name: /^Sammy/ });
+  await expect(card).toContainText(line);
+  await expect(card).not.toContainText("not yet");
+  await expect(card).not.toContainText("Last played");
+  await card.click();
+  await expect(page).toHaveURL(new RegExp(`/friends/${SAM}$`));
+  await expect(page.getByText(line)).toBeVisible();
+  await expect(page.getByText(/^Last together/)).toHaveCount(0);
+});

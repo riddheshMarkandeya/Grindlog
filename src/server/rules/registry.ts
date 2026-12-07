@@ -831,10 +831,10 @@ export const RULES: readonly Rule[] = [
   {
     id: "playlist_filters",
     area: "queries",
-    rule: "Classic is the classic scope, Classic ranked and Classic casual split it by the ranked flag, Duel is the duel scope and Extra modes is the extra scope (LTMs out); Recap and Trends default to Classic. Everything leaves out private (6, 26) and offline playlists; ranked is the ranked group without Official Tournament; casual is ids 1–4. The counted set is Classic, Duel and Extra scopes; Friends' set is the counted set plus private; Tilt's pool is every playlist but private and offline. A single playlist can be picked unless it's hidden or a tournament.",
+    rule: "Classic is the classic scope, Classic ranked and Classic casual split it by the ranked flag, Duel is the duel scope and Extra modes is the extra scope (LTMs out); Recap and Trends default to Classic. Everything leaves out private (6, 26) and offline playlists; ranked is the ranked group without Official Tournament; casual is ids 1–4. The counted set is Classic, Duel and Extra scopes; Friends' set is the counted set plus private; Tilt's pool is every playlist but private and offline. A single playlist can be picked unless it's hidden or a tournament. Friends (records, cards, pair and friend suggestions, the match table) counts Friends' set; hidden matches with a friend show only as a count of matches in modes that don't count.",
     checks: [],
-    evidence: "Friends' lobbies and bot games would skew overall stats and the baseline, and extra modes or 1v1 pooled with team modes would skew per-game stats (map; user's choices); Official Tournament has its own rank.",
-    version: 3,
+    evidence: "Friends' lobbies and bot games would skew overall stats and the baseline, and extra modes or 1v1 pooled with team modes would skew per-game stats (map; user's choices); Official Tournament has its own rank. LTMs score differently, so a friend's records leave them out like the rest of the app, but still say they played (map, Layman review).",
+    version: 4,
     applied: "read",
     refs: [MAP, PLAN_WP5AA, PLAYLIST_SCOPE_MAP],
   },

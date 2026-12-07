@@ -15,7 +15,7 @@ import { Loading } from "../../components/Loading";
 import { Section } from "../../components/Section";
 import { WlBar } from "../../components/WlBar";
 import { dateLabel, plural } from "../../logic/format";
-import { recordLabel, recordText } from "../../logic/friends";
+import { hiddenLine, recordLabel, recordText } from "../../logic/friends";
 import { useAddFriend, useFriendPairs, useFriends, useNeverSuggest, useNeverSuggested, useSuggestAgain, useSuggestions } from "../../queries";
 import { redirect } from "../../redirect";
 import styles from "./Friends.module.css";
@@ -222,12 +222,15 @@ function Records({ w, a }: { w: FriendCard["with"]; a: FriendCard["with"] }) {
 
 function Card({ f }: { f: FriendCard }) {
   const seen = f.nickname !== null && f.lastSeenName !== null ? `${f.lastSeenName} · ` : "";
+  // "Last played" dates counted matches only, so beside the hidden line it would always read "–".
+  const hiddenOnly = f.with.n + f.against.n === 0 && f.uncounted > 0;
   return (
     <Link to={friendPath(f.id)} className={styles.card}>
       <span className={cx(styles.name, styles.trunc)} title={f.name}>{f.name}</span>
       <span className={cx("muted", styles.small, styles.trunc)} title={seen + platformOf(f.id).name}>{seen}{platformOf(f.id).name}</span>
-      <Records w={f.with} a={f.against} />
-      <span className={cx("muted", styles.small)}>{lastPlayed(f.lastPlayed)}</span>
+      {hiddenOnly
+        ? <span className={cx("muted", styles.small, styles.hiddenOnly)}>{hiddenLine(f.uncounted)}</span>
+        : <><Records w={f.with} a={f.against} /><span className={cx("muted", styles.small)}>{lastPlayed(f.lastPlayed)}</span></>}
     </Link>
   );
 }

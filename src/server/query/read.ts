@@ -78,6 +78,7 @@ export interface Teammate {
   guid: string;
   primaryId: string;
   name: string;
+  playlistId: number | null;
 }
 
 type ResultRow = Pick<MatchRow, "guid" | "started_at" | "ended_at" | "playlist_id" | "end_kind" | "closed_via" | "winner_team_num" | "camera_primary_id" | "player_key" | "primary_id" | "team_num" | "teams_seen">;
@@ -438,7 +439,7 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
       return resultRows(w).flatMap(({ m, me }) =>
         (othersOf.get(m.guid) ?? [])
           .filter((o) => wasOn(o.teams_seen, me?.team_num ?? null))
-          .map((o) => ({ guid: m.guid, primaryId: o.primary_id, name: o.name })),
+          .map((o) => ({ guid: m.guid, primaryId: o.primary_id, name: o.name, playlistId: m.playlist_id })),
       );
     }, w);
   }

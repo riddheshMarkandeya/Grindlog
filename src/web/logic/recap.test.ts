@@ -28,6 +28,7 @@ import {
   perGameCards,
   playlistRows,
   recapPath,
+  withElsewhereText,
   resultWord,
   scoreboardTeams,
   scoreFor,
@@ -180,6 +181,18 @@ test("the teammate filter rides along encoded, left out for anyone", () => {
   expect(recapPath("ABC", "everything", "overview", sam)).toBe("/recap/ABC?filter=everything&with=Epic%7Csam%7C0");
   expect(recapPath("ABC", "ranked", { match: "G" }, "solo")).toBe("/recap/ABC/match/G?filter=ranked&with=solo");
   expect(recapPath(null, "ranked", "overview", "anyone")).toBe("/recap?filter=ranked");
+});
+
+test("a null filter leaves filter= out, so Recap opens on the Settings default", () => {
+  expect(recapPath(null, null, "overview", { friends: ["Epic|sam|0"] })).toBe("/recap?with=Epic%7Csam%7C0");
+  expect(recapPath(null, null)).toBe("/recap");
+  expect(recapPath("ABC", null, "matches")).toBe("/recap/ABC/matches");
+});
+
+test("the friend line: matches with them in other modes, in this session or over all history", () => {
+  expect(withElsewhereText("Classic (2v2, 3v3)", "Sammy", 2, true)).toBe("Showing Classic (2v2, 3v3): 2 more with Sammy this session in other modes");
+  expect(withElsewhereText("Classic (2v2, 3v3)", "Sammy", 12, false)).toBe("Showing Classic (2v2, 3v3): 12 more with Sammy in other modes");
+  expect(withElsewhereText("Duel", "Sammy and Alex", 1, true)).toBe("Showing Duel: 1 more with Sammy and Alex this session in other modes");
 });
 
 test("the matches page and a match's page, under the same filter", () => {

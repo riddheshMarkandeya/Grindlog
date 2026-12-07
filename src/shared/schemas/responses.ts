@@ -189,6 +189,8 @@ export const latestResponse = z.object({
    * teammate filter, since with no counted match a scope pick offers no friend there. `matches` counts its hidden ones.
    */
   hiddenOnly: z.object({ key: z.string(), day: z.string(), startedAt: z.number(), matches: z.number() }).nullable(),
+  /** Played matches with the teammate filter's friends in Friends' set but outside the pick, over all history; 0 unless it names friends. */
+  withElsewhere: z.number(),
 });
 
 export const sessionDetailResponse = z.object({
@@ -203,6 +205,8 @@ export const sessionDetailResponse = z.object({
   matches: z.array(myMatchSchema),
   /** Yours in hidden playlists under the teammate filter, oldest first: listed, marked, and counted toward nothing. */
   uncounted: z.array(myMatchSchema),
+  /** This session's played matches with the teammate filter's friends in Friends' set but outside the pick; 0 unless it names friends. */
+  withElsewhere: z.number(),
   aggregate: aggregateSchema,
   byPlaylist: z.array(z.object({ playlistId: z.number().nullable(), aggregate: aggregateSchema })),
   /** Every playlist you played in the session, whatever the filter, for the dropdown. */
@@ -363,8 +367,11 @@ const playlistRow = wl.extend({ label: z.string() });
 const perMatch = z.object({ matches: z.number(), winPct: z.number().nullable(), score: z.number(), goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number() });
 const statLine = z.object({ score: z.number(), goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number() });
 
-/** A friend on the Friends page: both records, when you last played them, and the name they last used (null if never seen). */
-export const friendCardSchema = friendSchema.extend({ lastSeenName: z.string().nullable(), with: wl, against: wl, lastPlayed: z.number().nullable() });
+/**
+ * A friend on the Friends page: both records, when you last played them, and the name they last used (null if never
+ * seen). `uncounted`: hidden matches with the friend on one side, which count toward nothing on Friends.
+ */
+export const friendCardSchema = friendSchema.extend({ lastSeenName: z.string().nullable(), with: wl, against: wl, lastPlayed: z.number().nullable(), uncounted: z.number() });
 export type FriendCard = z.infer<typeof friendCardSchema>;
 
 /** Two friends both on your team, or both on the other, often enough to list; ids in key order. */
@@ -421,6 +428,7 @@ const friendViewSchema = z.object({
       }),
     ),
   }),
+  uncounted: z.number(),
 }) satisfies z.ZodType<FriendView>;
 
 export const friendDetailResponse = z.object({ friend: friendRow, view: friendViewSchema });

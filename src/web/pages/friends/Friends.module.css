@@ -32,6 +32,8 @@
 .second { font-size: 16px; font-weight: 700; }
 .second i { font-style: normal; font-weight: 400; color: var(--muted); }
 .recs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); margin: var(--s3) 0; }
+/* In place of the records when every match with them was in a mode that does not count. */
+.hiddenOnly { display: block; margin: var(--s3) 0; }
 .rk { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: var(--ink2); }
 .rv { font-size: 26px; line-height: 1.1; }
 .never { margin-top: var(--s6); }
