@@ -1,5 +1,5 @@
 // The e2e stack, run under Bun by the Playwright fixture (seeding needs bun:sqlite): a temp data dir
-// seeded per the mode in argv (`rich`, the default, `empty`, `few`, `share`, `tables`, `guess`, `friends` or `accounts`), the repo's web build copied to the
+// seeded per the mode in argv (`rich`, the default, `empty`, `few`, `share`, `tables`, `guess`, `friends`, `accounts`, `extra`, `trio`, `hidden` or `hidden-all`), the repo's web build copied to the
 // installed path, a gated replay of the completed fixture, and the real tracker. Protocol: prints
 // `ready {"url","dataDir"}` on stdout; the stdin line `go` releases the replay; the stdin line
 // `restart <version>` stops the tracker and starts it again on the same port and data as that
@@ -140,6 +140,12 @@ const HAT_TRICK: Parameters<typeof record>[2] = {
  * e2e-trio-0 and 1 (last month on the 20th) and e2e-trio-2 (the 22nd), a pair by the Friends page's
  * threshold; MAX on your team only in e2e-trio-max, after them in the 20th's session. 18 more
  * matches with no friend (the 25th) take Trends past its 20.
+ * `hidden`: hidden-playlist rows. Last month on the 10th, a Classic session (e2e-h-classic-a) of Ranked
+ * Standard (won), Haunted Heatseeker (e2e-h-ltm), Doubles (lost), Official Tournament (e2e-h-tourn), unmapped
+ * id 81 (e2e-h-unmapped) and Ranked Standard (won); on the 12th a Duel session (e2e-h-duel); today, ended an
+ * hour before the run (the day before when the run is under ~2 h past 4am), a session of only Haunted
+ * Heatseeker and id 81 (e2e-h-only-a, -b) with FRIEND on your team in the first, so only hidden matches have them.
+ * `hidden-all`: only that hidden-only session, so no playlist can be picked anywhere.
  * `share`: the share card's worst case. The current session is 48 matches of mixed results, one
  * left early, under a 32-character name; your saves stand out against three days ago, and you
  * hit no woodwork but had aerial touches, so the 8th tile is the two-line "Aerial touches".
@@ -215,6 +221,26 @@ function seed(dir: string, mode: Seed): void {
       writer.save(match("e2e-x-private", day(1, 16), 10 * HOUR, true, { playlistId: 6 }));
       // Past the Trends page's 20 matches, on an earlier day, all Ranked Standard.
       for (let i = 0; i < 14; i++) writer.save(match(`e2e-x-pad-${String(i).padStart(2, "0")}`, day(1, 5), 10 * HOUR + i * 6 * MIN, i % 2 === 0));
+      return;
+    }
+    if (mode === "hidden" || mode === "hidden-all") {
+      const ago = (m: number) => ({ day: dayOf(now - m * MIN), start: now - m * MIN - dayStart(dayOf(now - m * MIN)) });
+      const [a, b] = [ago(80), ago(70)];
+      const sam = [player(ME, 0), player(FRIEND, 0, { name: "SamInGame" }), player(THEM, 1)];
+      writer.save(match("e2e-h-only-a", a.day, a.start, true, { playlistId: 65 }, { players: sam }));
+      writer.save(match("e2e-h-only-b", b.day, b.start, false, { playlistId: 81 }));
+      storage.tracker.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, ?, ?)", FRIEND, FRIEND_NICK, now);
+      if (mode === "hidden-all") return;
+      const classic: [string, number | null, boolean][] = [
+        ["e2e-h-classic-a", 13, true],
+        ["e2e-h-ltm", 65, true],
+        ["e2e-h-classic-b", 2, false],
+        ["e2e-h-tourn", 34, false],
+        ["e2e-h-unmapped", 81, true],
+        ["e2e-h-classic-c", 13, true],
+      ];
+      for (const [i, [guid, playlistId, won]] of classic.entries()) writer.save(match(guid, day(1, 10), 10 * HOUR + i * 6 * MIN, won, { playlistId }));
+      writer.save(match("e2e-h-duel", day(1, 12), 10 * HOUR, true, { playlistId: 10 }));
       return;
     }
     if (mode === "trio") {
@@ -332,6 +358,8 @@ const SEED_DATA: Partial<Record<string, Seed>> = {
   "friends-page": "friends",
   trio: "trio",
   extra: "extra",
+  hidden: "hidden",
+  "hidden-all": "hidden-all",
   accounts: "accounts",
   setup: "empty",
 };

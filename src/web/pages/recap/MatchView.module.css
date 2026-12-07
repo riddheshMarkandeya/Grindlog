@@ -51,3 +51,7 @@
   .split { grid-template-columns: minmax(0, 1fr); }
   .rail { position: relative; top: 0; max-height: 320px; }
 }
+
+/* A match in a hidden playlist: dimmed in the rail, its result untinted; marked in its header. */
+.row.uncounted { color: var(--ink2); }
+.tag { font-size: 12px; color: var(--muted); cursor: help; }

@@ -90,6 +90,9 @@ export const ignoredPlaylist = (id: number | null): string | undefined => (id ==
 
 export type PlaylistInfo = Playlist | { name: string; group: null; scope: "hidden"; ranked: null };
 
+/** Whether the id is in the list; an unmapped one is named "Unknown playlist (id)". */
+export const isMapped = (id: number | null): boolean => id !== null && id in PLAYLISTS;
+
 /** The playlist for an id; an unmapped one is named by its id and hidden, with no group or ranked flag. */
 export function playlistInfo(id: number | null): PlaylistInfo {
   const known = id === null ? undefined : PLAYLISTS[id];

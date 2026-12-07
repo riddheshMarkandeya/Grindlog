@@ -12,6 +12,7 @@ import { useNow } from "../../components/useNow";
 import { filterLabel } from "../../logic/filter-options";
 import { clockOrDay, SPEED_LABEL } from "../../logic/format";
 import { parseWindow } from "../../logic/settings";
+import { WHAT_COUNTS } from "../../logic/recap";
 import type { UpdateResponse } from "../../../shared/schemas/responses";
 import { lastApplyLink, lastApplyText } from "../../../shared/update-text";
 import { useAutostart, useCheckForUpdates, useInstallUpdate, useSetAutoApply, useSetAutostart, useSettings, useSettingsQuery, useUpdate } from "../../queries";
@@ -184,6 +185,8 @@ function Form({ s }: { s: Settings }) {
         <Row label="Trends playlist" help="The Trends filter when you open it." labelId={id("trendsFilterL")}>
           {(save) => <FilterSelect labelId={id("trendsFilterL")} value={s.trendsFilter} onPick={(trendsFilter) => { save({ trendsFilter }); }} />}
         </Row>
+        {/* What either playlist pick can count, under both rows. */}
+        <div className={styles.counts}><p className={styles.help}>{WHAT_COUNTS}</p></div>
         <Row label="Trends rolling window" help="Matches per point when Trends is “By match”. 5–100." htmlFor={id("window")} labelId={id("windowL")}>
           {(save) => <WindowInput id={id("window")} stored={s.rollingWindow} from={s} onSave={(rollingWindow, onFailed) => { save({ rollingWindow }, onFailed); }} />}
         </Row>

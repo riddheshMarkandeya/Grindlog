@@ -6,6 +6,12 @@ import type { PlaylistFilter } from "../../shared/playlist-filter";
 import {
   comparedBaseline,
   contributionNote,
+  everyMatchTitle,
+  hiddenOnlyText,
+  sessionRows,
+  uncountedLine,
+  uncountedTag,
+  WHAT_COUNTS,
   keepDetailWhileWithChanges,
   extrasCards,
   flagLines,
@@ -230,6 +236,7 @@ test("matchLabel: number, time, result, score, playlist, then MVP and flags when
     `Match 2, ${t}, win, 3–1, Ranked Doubles, came back from 0–2, late winner with 17 seconds left, MVP, flagged: MVP inferred`,
   );
   expect(matchLabel(m, 2, "24h", null, "late winner with 17 seconds left")).toContain("Ranked Doubles, late winner with 17 seconds left, MVP");
+  expect(matchLabel({ ...m, playlistId: 65 }, null, "24h")).toBe(`Match not counted in stats, ${t}, win, 3–1, Haunted Heatseeker (3v3), MVP, flagged: MVP inferred`);
 });
 
 const c = (over: Partial<MatchClutch> = {}): MatchClutch => ({ oneGoal: false, ot: false, ff: false, swings: true, final: null, comebackFrom: null, blownFrom: null, order: null, lateWinner: null, ...over });
@@ -439,6 +446,47 @@ describe("keepDetailWhileWithChanges", () => {
     expect(keepDetailWhileWithChanges(["session", "K1", "ranked", "anyone"], ["session", "K2", "ranked", "Epic|sam|0"])).toBe(false);
     expect(keepDetailWhileWithChanges(["session", "K1", "ranked", "anyone"], ["session", "K1", "casual", "anyone"])).toBe(false);
     expect(keepDetailWhileWithChanges(undefined, ["session", "K1", "ranked", "anyone"])).toBe(false);
+  });
+});
+
+describe("hidden rows", () => {
+  const row = (guid: string, startedAt: number) => ({ guid, startedAt }) as unknown as MyMatchWire;
+
+  test("sessionRows: counted and uncounted merged by start, counted ones numbered", () => {
+    const rows = sessionRows({ matches: [row("A", 1), row("B", 3), row("C", 4)], uncounted: [row("H", 2), row("I", 5)] });
+    expect(rows.map(({ m, n }) => [m.guid, n])).toEqual([["A", 1], ["H", null], ["B", 2], ["C", 3], ["I", null]]);
+    expect(sessionRows({ matches: [], uncounted: [row("H", 2)] }).map(({ n }) => n)).toEqual([null]);
+  });
+
+  test("uncountedTag: tournament, limited-time mode, or just the note for an unmapped id", () => {
+    expect(uncountedTag(34)).toBe("Tournament (not counted yet) · not counted in stats");
+    expect(uncountedTag(65)).toBe("Limited-time mode · not counted in stats");
+    expect(uncountedTag(81)).toBe("not counted in stats");
+    expect(uncountedTag(null)).toBe("not counted in stats");
+  });
+
+  test("everyMatchTitle: counted matches and record, then the uncounted count", () => {
+    expect(everyMatchTitle(5, { wins: 3, losses: 2 }, 1)).toBe("Every match · 5 matches · 3–2 · 1 not counted");
+    expect(everyMatchTitle(5, { wins: 3, losses: 2 }, 0)).toBe("Every match · 5 matches · 3–2");
+    expect(everyMatchTitle(2, { wins: null, losses: null }, 0)).toBe("Every match · 2 matches");
+    expect(everyMatchTitle(0, { wins: null, losses: null }, 2)).toBe("Every match · 2 not counted");
+  });
+
+  test("uncountedLine: one match or many", () => {
+    expect(uncountedLine(1)).toBe("1 more match not counted in stats");
+    expect(uncountedLine(3)).toBe("3 more matches not counted in stats");
+    expect(uncountedLine(2, false)).toBe("2 matches not counted in stats");
+  });
+
+  test("hiddenOnlyText: today or the day, one match or many", () => {
+    const TODAY = "2026-12-06";
+    expect(hiddenOnlyText({ day: TODAY, matches: 4 }, TODAY)).toBe("Today's 4 matches were all in modes that don't count toward stats");
+    expect(hiddenOnlyText({ day: TODAY, matches: 1 }, TODAY)).toBe("Today's 1 match was in a mode that doesn't count toward stats");
+    expect(hiddenOnlyText({ day: "2026-12-04", matches: 2 }, TODAY)).toBe(`The 2 matches on ${dayLabel("2026-12-04")} were all in modes that don't count toward stats`);
+  });
+
+  test("WHAT_COUNTS names the counted modes and what stays out", () => {
+    expect(WHAT_COUNTS).toBe("Stats count Classic, Duel (1v1) and Extra modes. Limited-time modes, tournaments and unknown playlists stay in a session's match list, marked, and count toward nothing.");
   });
 });
 

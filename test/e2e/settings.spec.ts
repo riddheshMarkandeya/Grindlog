@@ -77,6 +77,11 @@ test("each setting saves, says so, and survives a reload", async ({ page }) => {
   await expect(page.getByRole("switch", { name: "Add new seasons automatically" })).not.toBeChecked();
 });
 
+test("under the two playlist rows, a line says what stats count", async ({ page }) => {
+  await page.goto("/settings");
+  await expect(page.getByText(/^Stats count Classic, Duel \(1v1\) and Extra modes\. Limited-time modes, tournaments and unknown playlists stay in a session's match list, marked, and count toward nothing\.$/)).toBeVisible();
+});
+
 test("a segmented choice's pill slides to the picked option", async ({ page }) => {
   await page.goto("/settings");
   const group = page.getByRole("radiogroup", { name: "Clock" });

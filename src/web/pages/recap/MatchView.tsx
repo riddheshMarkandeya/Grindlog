@@ -1,6 +1,6 @@
-// One match of the session: the session's match list on the side, then the match's header, its flag
-// note, the scoreboard (every player, from the match's own query), where everyone's touches were, its
-// goal map and your extras.
+// One match of the session: the session's match list on the side (hidden-playlist matches dimmed
+// between the counted ones), then the match's header, its flag note, the scoreboard (every player,
+// from the match's own query), where everyone's touches were, its goal map and your extras.
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Link } from "react-router";
 import { aggregate } from "../../../shared/aggregate";
@@ -18,7 +18,7 @@ import { TouchThirds } from "../../components/TouchThirds";
 import { useIndicator } from "../../components/useIndicator";
 import { filterValue } from "../../../shared/playlist-filter";
 import { clock, whole } from "../../logic/format";
-import { flagLines, flagShort, isMyMvp, letter, matchLabel, recapPath, resultWord, scoreboardTeams, scoreFor, type ScoreTeam } from "../../logic/recap";
+import { flagLines, flagShort, isMyMvp, letter, matchLabel, recapPath, resultWord, scoreboardTeams, scoreFor, sessionRows, uncountedTag, WHAT_COUNTS, type ScoreTeam } from "../../logic/recap";
 import { matchThirdRows, standardPitch } from "../../logic/thirds";
 import { useMatchDetail, useSettings } from "../../queries";
 import { ExtrasSection } from "./Overview";
@@ -27,13 +27,13 @@ import styles from "./MatchView.module.css";
 interface Filters { detail: SessionDetail; filter: PlaylistFilter; teammate: TeammateFilter; guid: string }
 
 export function MatchView({ detail, filter, teammate, guid }: Filters) {
-  const i = detail.matches.findIndex((m) => m.guid === guid);
-  const m = detail.matches[i];
+  // A counted match, else one of the session's hidden-playlist matches, which has no number.
+  const row = sessionRows(detail).find(({ m }) => m.guid === guid);
   return (
     <div className={styles.split}>
       <Rail detail={detail} filter={filter} teammate={teammate} guid={guid} />
       <div className={styles.detail}>
-        {m ? <Match detail={detail} m={m} n={i + 1} /> : <NotInView detail={detail} filter={filter} teammate={teammate} guid={guid} />}
+        {row ? <Match detail={detail} m={row.m} n={row.n} /> : <NotInView detail={detail} filter={filter} teammate={teammate} guid={guid} />}
       </div>
     </div>
   );
@@ -57,7 +57,7 @@ function Rail({ detail, filter, teammate, guid }: Filters) {
         <IconLabel k="back">All matches</IconLabel><span className={styles.meta}>full numbers table</span>
       </Link>
       <ol>
-        {detail.matches.map((m, i) => {
+        {sessionRows(detail).map(({ m, n }) => {
           const mvp = isMyMvp(m);
           const flag = flagShort(m.flags);
           const score = scoreFor(m);
@@ -65,16 +65,16 @@ function Rail({ detail, filter, teammate, guid }: Filters) {
           return (
             <li key={m.guid}>
               <Link
-                className={cx(styles.row, m.result === "win" && styles.win, m.result === "loss" && styles.loss)}
+                className={cx(styles.row, n === null && styles.uncounted, n !== null && m.result === "win" && styles.win, n !== null && m.result === "loss" && styles.loss)}
                 to={recapPath(detail.key, filter, { match: m.guid }, teammate)}
                 aria-current={m.guid === guid ? "page" : undefined}
-                aria-label={matchLabel(m, i + 1, hours)}
+                aria-label={matchLabel(m, n, hours)}
               >
                 <i aria-hidden="true">{letter(m.result)}</i>
                 <span aria-hidden="true">
                   {playlist} <span className="num">{score}</span>
                   {mvp && <Icon k="mvp" className={styles.ico} />}
-                  <span className={styles.meta}>#{i + 1} · {clock(m.startedAt, hours)}</span>
+                  <span className={styles.meta}>{n === null ? "Not counted" : `#${String(n)}`} · {clock(m.startedAt, hours)}</span>
                 </span>
                 <span className={styles.flag} title={flag ?? undefined} aria-hidden="true">{flag && <Icon k="flag" className={styles.flagIco} />}</span>
               </Link>
@@ -86,7 +86,8 @@ function Rail({ detail, filter, teammate, guid }: Filters) {
   );
 }
 
-function Match({ detail, m, n }: { detail: SessionDetail; m: MyMatchWire; n: number }) {
+/** A null `n` is a hidden-playlist match: marked, and its goal map drops out since `detail.goals` holds counted matches only. */
+function Match({ detail, m, n }: { detail: SessionDetail; m: MyMatchWire; n: number | null }) {
   const mvp = isMyMvp(m);
   const lines = flagLines(m.flags, m.result);
   const { clock: hours } = useSettings();
@@ -96,14 +97,16 @@ function Match({ detail, m, n }: { detail: SessionDetail; m: MyMatchWire; n: num
       <div className="panel">
         <div className={styles.kpis}>
           <h2 className={cx(styles.title, "display")}>
-            <span className="visually-hidden">Match {n}: </span>
+            <span className="visually-hidden">{n === null ? "Match not counted in stats" : `Match ${String(n)}`}: </span>
             <i className={cx(m.result === "win" && styles.winText, m.result === "loss" && styles.lossText)} aria-hidden="true">{letter(m.result)}</i>
             <span className="visually-hidden">{resultWord(m.result)} </span>
             <b className="num">{scoreFor(m) ?? "–"}</b>
           </h2>
           <div>
             <b>{playlistInfo(m.playlistId).name}</b>
-            <div className={styles.meta}>{clock(m.startedAt, hours)} · match {n}</div>
+            {n === null && <div className={styles.tag} title={WHAT_COUNTS}>{uncountedTag(m.playlistId)}</div>}
+            {/* A hidden match's tag line above already says it isn't counted. */}
+            <div className={styles.meta}>{clock(m.startedAt, hours)}{n !== null && ` · match ${String(n)}`}</div>
           </div>
           {mvp && (
             <span className={styles.chip}>

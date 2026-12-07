@@ -76,3 +76,8 @@
   visibility: hidden; opacity: 0; transition: opacity var(--dur-1) var(--ease-standard);
 }
 .tip.open { visibility: visible; opacity: 1; }
+
+/* The line under the match cards to the table of hidden-playlist matches. */
+.uncounted { margin: var(--s2) 0 0; }
+.uncounted a { color: inherit; }
+.uncounted a:hover { color: var(--ink); }

@@ -21,3 +21,8 @@
 .flag { margin-left: 6px; color: var(--flag); }
 .flagIco { width: 14px; height: 14px; vertical-align: -2px; }
 .note { margin: var(--s2) 0 0; font-size: 12px; color: var(--ink2); }
+
+/* A match in a hidden playlist: listed, dimmed, its result untinted, and marked. */
+.uncounted { color: var(--ink2); }
+/* Above the row's stretched link, so its tooltip shows on hover. */
+.tag { position: relative; z-index: 1; margin-left: 6px; font-size: 12px; color: var(--muted); cursor: help; }

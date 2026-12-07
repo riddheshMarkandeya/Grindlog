@@ -1,6 +1,7 @@
 // The recap's Overview: scorebug, the remarks and the change against the 30-day average, the
-// tiles, the match cards, per-game stats (the stats that stood out marked "!"), then the goal map
-// beside by playlist, Contribution and the touches, then extras and highlights.
+// tiles, the match cards (with a line to the table for any hidden-playlist matches), per-game
+// stats (the stats that stood out marked "!"), then the goal map beside by playlist, Contribution
+// and the touches, then extras and highlights.
 import { useEffect, useId, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { Link } from "react-router";
 import { filterValue, type PlaylistFilter } from "../../../shared/playlist-filter";
@@ -37,6 +38,7 @@ import {
   mixedModesNote,
   contributionNote,
   tilesFor,
+  uncountedLine,
   vsAvgText,
   winPctVs,
 } from "../../logic/recap";
@@ -52,6 +54,7 @@ export function Overview({ detail, summary, filter, teammate }: { detail: Sessio
       <RecapScorebug detail={detail} summary={summary} />
       <Headline detail={detail} filter={filter} teammate={teammate} />
       <MatchCards matches={detail.matches} goals={detail.goals} matchPath={matchPath} />
+      <UncountedLink detail={detail} filter={filter} teammate={teammate} />
       <PerGame detail={detail} />
       <GoalsAndShares detail={detail} filter={filter} teammate={teammate} matchPath={matchPath} />
       <ExtrasSection agg={detail.aggregate} matches={detail.matches} heading="Extras" />
@@ -173,6 +176,17 @@ function MatchCards({ matches, goals, matchPath }: { matches: MyMatchWire[]; goa
   );
 }
 
+/** The muted line to the matches table, where the session's hidden-playlist matches are listed; nothing when there are none. */
+export function UncountedLink({ detail, filter, teammate }: { detail: SessionDetail; filter: PlaylistFilter; teammate: TeammateFilter }) {
+  const more = detail.matches.length > 0;
+  const n = detail.uncounted.length;
+  if (!n) return null;
+  return (
+    <p className={cx("muted", styles.small, styles.uncounted)}>
+      <Link to={recapPath(detail.key, filter, "matches", teammate)}>{uncountedLine(n, more)}</Link>
+    </p>
+  );
+}
 
 /**
  * A stood-out stat's "!": a toggletip. A mouse over the glyph or the note shows it; a click or tap

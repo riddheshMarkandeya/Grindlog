@@ -87,3 +87,6 @@
 .input { background: var(--surf2); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 8px; font: inherit; }
 .input[aria-invalid="true"] { border-color: var(--down); }
 .updateActions { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+/* The line under the two playlist rows: what stats count, with the rows' padding. */
+.counts { padding: 10px var(--s4) 14px; border-bottom: 1px solid var(--grid); }
+.counts p { margin: 0; }

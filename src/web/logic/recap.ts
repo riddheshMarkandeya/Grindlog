@@ -1,7 +1,7 @@
 // What the recap's Overview shows from a session's aggregate and its 30-day baseline. A value
 // with nothing behind it is left out rather than shown as a zero.
 import type { PlaylistFilter } from "../../shared/playlist-filter";
-import { playlistInfo } from "../../shared/playlists";
+import { isMapped, playlistInfo } from "../../shared/playlists";
 import { aggregate } from "../../shared/aggregate";
 import { BASELINE_DAYS, BASELINE_MIN_N } from "../../shared/constants";
 import type { MatchClutch } from "../../shared/clutch";
@@ -257,6 +257,39 @@ export function recapPath(key: string | null, filter: PlaylistFilter, view: Reca
   return `${path}?filter=${filterValue(filter)}${t === null ? "" : `&with=${encodeURIComponent(t)}`}`;
 }
 
+/** What counts toward stats: Settings' help line under the playlist rows, and the hidden tag's tooltip. */
+export const WHAT_COUNTS =
+  "Stats count Classic, Duel (1v1) and Extra modes. Limited-time modes, tournaments and unknown playlists stay in a session's match list, marked, and count toward nothing.";
+
+/** A session's counted and uncounted matches in start order; counted ones are numbered 1…k, uncounted ones get null. */
+export function sessionRows({ matches, uncounted }: Pick<SessionDetail, "matches" | "uncounted">): { m: MyMatchWire; n: number | null }[] {
+  const rows: { m: MyMatchWire; n: number | null }[] = [...matches.map((m, i) => ({ m, n: i + 1 })), ...uncounted.map((m) => ({ m, n: null }))];
+  return rows.sort((a, b) => a.m.startedAt - b.m.startedAt);
+}
+
+/** The mark on a hidden match. An unmapped id gets only the note: its name already says "Unknown playlist". */
+export function uncountedTag(playlistId: number | null): string {
+  const note = "not counted in stats";
+  if (!isMapped(playlistId)) return note;
+  return `${playlistInfo(playlistId).scope === "tournament" ? "Tournament (not counted yet)" : "Limited-time mode"} · ${note}`;
+}
+
+/** The matches table's title: "Every match · 5 matches · 3–2 · 1 not counted", or "Every match · 2 not counted" with none counted. */
+export function everyMatchTitle(counted: number, a: Pick<AggregateWire, "wins" | "losses">, uncounted: number): string {
+  const wl = a.wins === null || a.losses === null ? [] : [`${String(a.wins)}–${String(a.losses)}`];
+  const parts = counted ? [plural(counted, "match", "matches"), ...wl] : [];
+  return ["Every match", ...parts, ...(uncounted ? [`${whole(uncounted)} not counted`] : [])].join(" · ");
+}
+
+/** The muted line pointing to the table: "more" under the overview's cards, not under the empty state with none counted. */
+export const uncountedLine = (n: number, more = true): string => `${more ? plural(n, "more match", "more matches") : plural(n, "match", "matches")} not counted in stats`;
+
+/** The line pointing to the newest session, when all its matches were hidden. */
+export function hiddenOnlyText({ day, matches }: { day: string; matches: number }, todayDay: string): string {
+  const what = day === todayDay ? `Today's ${plural(matches, "match", "matches")}` : `The ${plural(matches, "match", "matches")} on ${dayLabel(day)}`;
+  return `${what} ${matches === 1 ? "was in a mode that doesn't" : "were all in modes that don't"} count toward stats`;
+}
+
 /** The line pointing to a newer session under another pick, naming the pick as the dropdown will after the click. */
 export function newerSessionText(newer: { day: string; matches: number; filter: PlaylistFilter }, todayDay: string): string {
   const when = newer.day === todayDay ? "today" : dayLabel(newer.day);
@@ -308,10 +341,10 @@ export const isMyMvp = (m: MyMatchWire): boolean => m.me !== null && m.mvpKey ==
 /**
  * How a match link is announced: "Match 2, 21:04, win, 3–1, Ranked Doubles, came back from 0–2,
  * late winner with 17 seconds left, MVP, flagged: …". `story` and `late` are a recap card's Clutch story and
- * late-winner mark in words; other links pass none.
+ * late-winner mark in words; other links pass none. A null `n` is a match in a hidden playlist.
  */
-export function matchLabel(m: MyMatchWire, n: number, hours: Units["clock"], story: string | null = null, late: string | null = null): string {
-  return [`Match ${String(n)}`, clock(m.startedAt, hours), resultWord(m.result), scoreFor(m), playlistInfo(m.playlistId).name, story, late, isMyMvp(m) && "MVP", flagShort(m.flags)]
+export function matchLabel(m: MyMatchWire, n: number | null, hours: Units["clock"], story: string | null = null, late: string | null = null): string {
+  return [n === null ? "Match not counted in stats" : `Match ${String(n)}`, clock(m.startedAt, hours), resultWord(m.result), scoreFor(m), playlistInfo(m.playlistId).name, story, late, isMyMvp(m) && "MVP", flagShort(m.flags)]
     .filter(Boolean)
     .join(", ");
 }

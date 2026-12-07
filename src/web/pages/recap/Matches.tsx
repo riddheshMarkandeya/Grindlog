@@ -1,5 +1,6 @@
-// Matches & numbers: every match of the session under the filter. Each row opens its match page;
-// the table's box is capped and keeps its header in view.
+// Matches & numbers: every match of the session under the filter, with its hidden-playlist matches
+// dimmed and marked between them. Each row opens its match page; the table's box is capped and keeps
+// its header in view.
 import { Link } from "react-router";
 import type { PlaylistFilter } from "../../../shared/playlist-filter";
 import type { TeammateFilter } from "../../../shared/teammate-filter";
@@ -8,8 +9,8 @@ import type { SessionDetail } from "../../../shared/schemas/responses";
 import { cx } from "../../components/cx";
 import { Icon } from "../../components/Icon";
 import { Section } from "../../components/Section";
-import { clock, plural, whole } from "../../logic/format";
-import { flagShort, isMyMvp, letter, matchLabel, recapPath, scoreFor } from "../../logic/recap";
+import { clock, whole } from "../../logic/format";
+import { everyMatchTitle, flagShort, isMyMvp, letter, matchLabel, recapPath, scoreFor, sessionRows, uncountedTag, WHAT_COUNTS } from "../../logic/recap";
 import { useSettings } from "../../queries";
 import styles from "./Matches.module.css";
 
@@ -26,11 +27,9 @@ const COLS: readonly (readonly ["score" | "goals" | "assists" | "saves" | "shots
 const shown = (v: number | null | undefined) => (v == null ? "–" : whole(v));
 
 export function Matches({ detail, filter, teammate }: { detail: SessionDetail; filter: PlaylistFilter; teammate: TeammateFilter }) {
-  const { matches, aggregate: a } = detail;
   const { clock: hours } = useSettings();
-  const wl = a.wins === null || a.losses === null ? "" : ` · ${String(a.wins)}–${String(a.losses)}`;
   return (
-    <Section title={`Every match · ${plural(matches.length, "match", "matches")}${wl}`} className={styles.first}>
+    <Section title={everyMatchTitle(detail.matches.length, detail.aggregate, detail.uncounted.length)} className={styles.first}>
       <div className="panel">
         <div className={styles.box}>
           <table className={cx("table", "num", styles.matches)}>
@@ -44,16 +43,18 @@ export function Matches({ detail, filter, teammate }: { detail: SessionDetail; f
               </tr>
             </thead>
             <tbody>
-              {matches.map((m, i) => {
-                const n = i + 1;
+              {sessionRows(detail).map(({ m, n }) => {
                 const score = scoreFor(m);
                 const mvp = isMyMvp(m);
                 const flag = flagShort(m.flags);
                 return (
-                  <tr key={m.guid} className={cx(m.result === "win" && styles.win, m.result === "loss" && styles.loss)}>
-                    <td><Link className={styles.open} to={recapPath(detail.key, filter, { match: m.guid }, teammate)} aria-label={matchLabel(m, n, hours)}>{n}</Link></td>
+                  <tr key={m.guid} className={n === null ? styles.uncounted : cx(m.result === "win" && styles.win, m.result === "loss" && styles.loss)}>
+                    <td><Link className={styles.open} to={recapPath(detail.key, filter, { match: m.guid }, teammate)} aria-label={matchLabel(m, n, hours)}>{n ?? "–"}</Link></td>
                     <td>{clock(m.startedAt, hours)}</td>
-                    <td>{playlistInfo(m.playlistId).name}</td>
+                    <td>
+                      {playlistInfo(m.playlistId).name}
+                      {n === null && <span className={styles.tag} title={WHAT_COUNTS}>{uncountedTag(m.playlistId)}</span>}
+                    </td>
                     <td className={styles.result}>
                       <i>{letter(m.result)}</i> {score}
                       {mvp && <Icon k="mvp" className={styles.mvp} />}

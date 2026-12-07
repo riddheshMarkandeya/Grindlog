@@ -184,6 +184,11 @@ export const latestResponse = z.object({
   session: sessionSummarySchema.nullable(),
   playlistsPresent: z.array(z.number()),
   newer: z.object({ key: z.string(), day: z.string(), startedAt: z.number(), matches: z.number(), filter: z.string() }).nullable(),
+  /**
+   * The newest session with a hidden match or a pick, when it has no pick and is newer than `session`; whatever the
+   * teammate filter, since with no counted match a scope pick offers no friend there. `matches` counts its hidden ones.
+   */
+  hiddenOnly: z.object({ key: z.string(), day: z.string(), startedAt: z.number(), matches: z.number() }).nullable(),
 });
 
 export const sessionDetailResponse = z.object({
@@ -196,6 +201,8 @@ export const sessionDetailResponse = z.object({
   summary: sessionSummarySchema.nullable(),
   /** Yours under the filter, oldest first. */
   matches: z.array(myMatchSchema),
+  /** Yours in hidden playlists under the teammate filter, oldest first: listed, marked, and counted toward nothing. */
+  uncounted: z.array(myMatchSchema),
   aggregate: aggregateSchema,
   byPlaylist: z.array(z.object({ playlistId: z.number().nullable(), aggregate: aggregateSchema })),
   /** Every playlist you played in the session, whatever the filter, for the dropdown. */

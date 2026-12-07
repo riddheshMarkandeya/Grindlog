@@ -4,7 +4,7 @@
 // starting at 03:30 counts toward the day before, but its later matches start after that day ends.
 import { BASELINE_DAYS } from "../../shared/constants";
 import { daysBefore, dayOf, monthOf, periodRange, type PeriodRange, type PeriodSpec, type Season } from "../../shared/periods";
-import { filterValue, inFilter, inTiltPool, isCounted, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
+import { filterValue, inFilter, inTiltPool, isCounted, isHidden, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
 import { pairKey, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
 import type { CurrentSession, FriendCard, FriendDetail, FriendPair, FriendSuggestions, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
 import { aggregate, baseline, byPlaylist, type MyMatch } from "../../shared/aggregate";
@@ -103,29 +103,59 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
 
   /** The newest session with a match you played under the filters, however old (null when there's
    *  none), and the playlists of every match you played that can be picked (hidden ones left out).
-   *  `newer` is the newest session some link pick covers, when it starts after that one. */
+   *  `newer` is the newest session some link pick covers, when it starts after that one; `hiddenOnly`
+   *  the newest session of only hidden (and offline) matches, when nothing newer can be picked. */
   function latest(filter: PlaylistFilter, teammate: TeammateFilter = "anyone"): LatestSession {
     const idx = index();
     const session = summaries(idx, filter, teammate).at(-1) ?? null;
     const newer = newestPickable(idx, teammate);
-    const offered = newer !== null && (session === null || newer.startedAt > session.startedAt) ? newer : null;
-    logger.info(C, "latest", { filter: filterValue(filter), found: session !== null, newer: offered?.filter ?? null, newerMatches: offered?.matches ?? 0 });
+    const after = (s: { startedAt: number } | null) => s !== null && (session === null || s.startedAt > session.startedAt);
+    const offered = after(newer) ? newer : null;
+    const hidden = newestHiddenOnly(idx);
+    const hiddenOnly = after(hidden) ? hidden : null;
+    logger.info(C, "latest", {
+      filter: filterValue(filter),
+      found: session !== null,
+      newer: offered?.filter ?? null,
+      newerMatches: offered?.matches ?? 0,
+      hiddenOnly: hiddenOnly?.key ?? null,
+      hiddenOnlyMatches: hiddenOnly?.matches ?? 0,
+    });
     return {
       session,
       playlistsPresent: playlistsPresent(idx.results.filter((r) => r.played).map((r) => r.playlistId)),
       newer: offered,
+      hiddenOnly,
     };
   }
 
+  /** The playlist ids of a session's played matches under the teammate filter, in start order. */
+  const playedIds = ({ byGuid }: Index, s: Session, teammate: TeammateFilter) =>
+    s.guids.flatMap((g) => {
+      const r = byGuid.get(g);
+      return r?.played && withTeammate(r.friends, teammate) ? [r.playlistId] : [];
+    });
+
   /** The newest session whose played matches (under the teammate filter) give a link pick. */
-  function newestPickable({ all, byGuid }: Index, teammate: TeammateFilter): LatestSession["newer"] {
-    for (const s of all.toReversed()) {
-      const ids = s.guids.flatMap((g) => {
-        const r = byGuid.get(g);
-        return r?.played && withTeammate(r.friends, teammate) ? [r.playlistId] : [];
-      });
-      const pick = linkPick(ids);
+  function newestPickable(idx: Index, teammate: TeammateFilter): LatestSession["newer"] {
+    for (const s of idx.all.toReversed()) {
+      const pick = linkPick(playedIds(idx, s, teammate));
       if (pick) return { key: s.key, day: dayOf(s.startedAt), startedAt: s.startedAt, ...pick };
+    }
+    return null;
+  }
+
+  /**
+   * The newest session with a pick or a hidden match (offline-only ones skipped, as newestPickable skips them),
+   * when it has no pick. Over every teammate: with no counted match, a scope pick offers no friend there, so
+   * `with=` would reset.
+   */
+  function newestHiddenOnly(idx: Index): LatestSession["hiddenOnly"] {
+    for (const s of idx.all.toReversed()) {
+      const ids = playedIds(idx, s, "anyone");
+      if (linkPick(ids)) return null;
+      const matches = ids.filter(isHidden).length;
+      if (matches) return { key: s.key, day: dayOf(s.startedAt), startedAt: s.startedAt, matches };
     }
     return null;
   }
@@ -140,9 +170,14 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     const month = monthOf(day);
     const rows = reader.readMyMatches({ guids: session.guids }).filter(played);
     const matches = rows.filter(yours(filter, teammate));
+    // Not in the filter too: legacy "everything" and a pick of one hidden playlist list them among `matches`.
+    const uncounted = rows.filter((r) => isHidden(r.playlistId) && withTeammate(r.friends, teammate) && !inFilter(r.playlistId, filter));
+    if (uncounted.length) logger.info(C, "session_uncounted", { key, filter: filterValue(filter), uncounted: uncounted.length });
     // The baseline reads only the window before this session, not all history.
     const before = reader.readMyMatches({ from: daysBefore(session.startedAt, BASELINE_DAYS), to: session.startedAt }).filter(yours(filter, teammate));
-    // Under the playlist filter only, so a friend offered in the dropdown never filters to nothing.
+    // Under the playlist filter only, so a friend offered in the dropdown never filters to nothing. Scope picks
+    // leave hidden matches out, so nobody is offered for matches that count toward nothing; filters that list
+    // them (legacy everything, one hidden playlist) offer their friends.
     const present = new Set(rows.filter(yours(filter)).flatMap((m) => m.friends));
     // The teammate filter's friends are broken out in Contribution; anyone and solo break out nobody.
     const ids = typeof teammate === "object" ? teammate.friends : [];
@@ -158,6 +193,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
       current: idx.current?.key === key,
       summary: listed.find((s) => s.key === key) ?? null,
       matches,
+      uncounted,
       aggregate: aggregate(matches),
       byPlaylist: byPlaylist(matches),
       playlistsPresent: playlistsPresent(rows.map((m) => m.playlistId)),

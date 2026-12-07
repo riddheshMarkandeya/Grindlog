@@ -11,7 +11,7 @@ import { Loading } from "../../components/Loading";
 import { PlaylistFilter } from "../../components/PlaylistFilter";
 import { TeammateFilter } from "../../components/TeammateFilter";
 import { parseFilter, parseTeammate, recapReset, togetherInMatches } from "../../logic/filter-options";
-import { newerSessionText, recapPath, type RecapView } from "../../logic/recap";
+import { hiddenOnlyText, newerSessionText, recapPath, type RecapView } from "../../logic/recap";
 import { dayOf } from "../../../shared/periods";
 import type { LatestSession } from "../../../shared/schemas/responses";
 import { useNow } from "../../components/useNow";
@@ -23,7 +23,7 @@ import { cx } from "../../components/cx";
 import { useIndicator } from "../../components/useIndicator";
 import { Matches } from "./Matches";
 import { MatchView } from "./MatchView";
-import { Overview } from "./Overview";
+import { Overview, UncountedLink } from "./Overview";
 import { SessionPicker } from "./SessionPicker";
 import { ShareButton } from "./ShareCard";
 import styles from "./RecapPage.module.css";
@@ -87,6 +87,29 @@ function NewerSession({ newer, teammate }: { newer: NonNullable<LatestSession["n
   );
 }
 
+/**
+ * One quiet line linking to the newest session when all its matches were in hidden playlists: to its
+ * match list, with no teammate, since no friend is offered from hidden matches.
+ */
+function HiddenOnlySession({ hidden, filter }: { hidden: NonNullable<LatestSession["hiddenOnly"]>; filter: Filter }) {
+  const today = dayOf(useNow());
+  return (
+    <p className={styles.newer}>
+      <Link to={recapPath(hidden.key, filter, "matches")}>{hiddenOnlyText(hidden, today)}</Link>
+    </p>
+  );
+}
+
+/** The lines to sessions the filter's latest leaves out: a newer one under another pick, a newer hidden-only one. */
+function LaterSessions({ latest, filter, teammate }: { latest: LatestSession; filter: Filter; teammate: Teammate }) {
+  return (
+    <>
+      {latest.newer && <NewerSession newer={latest.newer} teammate={teammate} />}
+      {latest.hiddenOnly && <HiddenOnlySession hidden={latest.hiddenOnly} filter={filter} />}
+    </>
+  );
+}
+
 const NOT_ENOUGH = "Not enough data yet. Play a match with the tracker running and its recap appears here.";
 
 export function RecapIndex() {
@@ -105,9 +128,10 @@ export function RecapIndex() {
   if (reset) return <Redirect to={recapPath(null, filter)} />;
   if (latest.isError) return <Notice title="Couldn't load the recap. Is the tracker running?" />;
   if (!latest.data) return <RecapLoading />;
-  // Nothing under this filter: an empty history, or a filter that misses everything played.
-  const { playlistsPresent, newer } = latest.data;
-  if (!playlistsPresent.length) return <Notice title={NOT_ENOUGH} />;
+  // Nothing under this filter: an empty history, a history of only hidden playlists, or a filter
+  // that misses everything played.
+  const { playlistsPresent, newer, hiddenOnly } = latest.data;
+  if (!playlistsPresent.length && !hiddenOnly) return <Notice title={NOT_ENOUGH} />;
   return (
     <>
       <Title />
@@ -115,7 +139,7 @@ export function RecapIndex() {
       <div className={styles.bar}>
         <PlaylistFilter value={filter} present={playlistsPresent} onChange={(f) => { void navigate(recapPath(null, f)); }} />
       </div>
-      {newer ? <NewerSession newer={newer} teammate={teammate} /> : <EmptyState title="No matches under this filter yet." />}
+      {newer || hiddenOnly ? <LaterSessions latest={latest.data} filter={filter} teammate={teammate} /> : <EmptyState title="No matches under this filter yet." />}
     </>
   );
 }
@@ -218,10 +242,13 @@ export function RecapSession({ view }: { view: SessionView }) {
         </div>
       </div>
       <RecapTabs session={session} filter={filter} teammate={teammate} view={view} />
-      {latest.data?.session?.key === d.key && latest.data.newer && <NewerSession newer={latest.data.newer} teammate={teammate} />}
-      {!d.summary ? (
-        <EmptyState title="No matches under these filters in this session." />
-      ) : view === "overview" ? (
+      {latest.data?.session?.key === d.key && <LaterSessions latest={latest.data} filter={filter} teammate={teammate} />}
+      {/* A session of only hidden-playlist matches still lists them on its match pages. */}
+      {!d.summary && (view === "overview" || !d.uncounted.length) ? (
+        <EmptyState title={d.uncounted.length ? "No counted matches under these filters in this session." : "No matches under these filters in this session."}>
+          {d.uncounted.length > 0 && <UncountedLink detail={d} filter={filter} teammate={teammate} />}
+        </EmptyState>
+      ) : view === "overview" && d.summary ? (
         <Overview detail={d} summary={d.summary} filter={filter} teammate={teammate} />
       ) : view === "matches" ? (
         <Matches detail={d} filter={filter} teammate={teammate} />

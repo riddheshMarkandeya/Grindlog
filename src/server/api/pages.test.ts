@@ -129,7 +129,7 @@ describe("latest's newer session", () => {
     const logger = memoryLogger();
     const p = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) });
     expect(p.latest("ranked")).toMatchObject({ session: { key: "A" }, newer: { key: "B", day: "2026-10-10", startedAt: t(10, 10, 14), matches: 2, filter: "duel" } });
-    expect(logger.lines.find((l) => l.event === "latest")?.fields).toEqual({ filter: "ranked", found: true, newer: "duel", newerMatches: 2 });
+    expect(logger.lines.find((l) => l.event === "latest")?.fields).toEqual({ filter: "ranked", found: true, newer: "duel", newerMatches: 2, hiddenOnly: null, hiddenOnlyMatches: 0 });
   });
 
   test("offered when nothing is under the filter", () => {
@@ -144,6 +144,93 @@ describe("latest's newer session", () => {
     play("B", t(10, 10, 14), { playlistId: OFFLINE });
     expect(pages().latest("ranked")).toMatchObject({ session: null, newer: { key: "A", filter: "private" } });
     expect(pages().latest("private").newer).toBeNull();
+  });
+});
+
+describe("hidden rows in sessions", () => {
+  const LTM = 65; // Haunted Heatseeker (3v3)
+  const TOURNAMENT = 34;
+  const UNMAPPED = 81;
+
+  test("uncounted: the session's hidden matches, oldest first, beside the counted ones", () => {
+    const { play, pages } = seed();
+    play("A", t(10, 10, 10));
+    play("H1", t(10, 10, 10, 10), { playlistId: LTM });
+    play("B", t(10, 10, 10, 20), { playlistId: CASUAL });
+    play("H2", t(10, 10, 10, 30), { playlistId: TOURNAMENT });
+    play("H3", t(10, 10, 10, 40), { playlistId: UNMAPPED });
+    const d = pages().sessionDetail("A", "classic");
+    expect(d?.matches.map((m) => m.guid)).toEqual(["A", "B"]);
+    expect(d?.uncounted.map((m) => m.guid)).toEqual(["H1", "H2", "H3"]);
+    expect(d?.aggregate).toMatchObject({ matches: 2 });
+    expect(pages().sessionDetail("A", "duel")?.uncounted.map((m) => m.guid)).toEqual(["H1", "H2", "H3"]);
+  });
+
+  test("uncounted is empty under everything, which still lists hidden matches itself", () => {
+    const { play, pages } = seed();
+    play("A", t(10, 10, 10));
+    play("H", t(10, 10, 10, 10), { playlistId: LTM });
+    const d = pages().sessionDetail("A", "everything");
+    expect(d?.matches.map((m) => m.guid)).toEqual(["A", "H"]);
+    expect(d?.uncounted).toEqual([]);
+  });
+
+  test("a hidden-only session has no summary but lists its uncounted matches", () => {
+    const { play } = seed();
+    play("H", t(10, 10, 10), { playlistId: LTM });
+    play("I", t(10, 10, 10, 10), { playlistId: UNMAPPED });
+    const logger = memoryLogger();
+    const p = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) });
+    const d = p.sessionDetail("H", "classic");
+    expect(d?.summary).toBeNull();
+    expect(d?.matches).toEqual([]);
+    expect(d?.uncounted.map((m) => m.guid)).toEqual(["H", "I"]);
+    expect(logger.lines.find((l) => l.event === "session_uncounted")?.fields).toEqual({ key: "H", filter: "classic", uncounted: 2 });
+  });
+
+  test("no session_uncounted line when nothing is hidden", () => {
+    const { play } = seed();
+    play("A", t(10, 10, 10));
+    const logger = memoryLogger();
+    createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) }).sessionDetail("A", "classic");
+    expect(logger.lines.some((l) => l.event === "session_uncounted")).toBe(false);
+  });
+
+  test("latest's hiddenOnly: a newer session of only hidden matches", () => {
+    const { play } = seed();
+    play("A", t(10, 10, 10));
+    play("H", t(10, 12, 10), { playlistId: LTM });
+    play("I", t(10, 12, 10, 10), { playlistId: TOURNAMENT });
+    const logger = memoryLogger();
+    const p = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) });
+    expect(p.latest("classic")).toMatchObject({ session: { key: "A" }, newer: null, hiddenOnly: { key: "H", day: "2026-10-12", startedAt: t(10, 12, 10), matches: 2 } });
+    expect(logger.lines.find((l) => l.event === "latest")?.fields).toEqual({ filter: "classic", found: true, newer: null, newerMatches: 0, hiddenOnly: "H", hiddenOnlyMatches: 2 });
+  });
+
+  test("hiddenOnly is null when the newest such session can be picked, or is the one shown", () => {
+    const { play, pages } = seed();
+    play("A", t(10, 10, 10));
+    play("H", t(10, 12, 10), { playlistId: LTM });
+    play("D", t(10, 14, 10), { playlistId: DUEL });
+    expect(pages().latest("classic")).toMatchObject({ newer: { key: "D" }, hiddenOnly: null });
+    play("M", t(10, 16, 10), { playlistId: LTM });
+    play("C", t(10, 16, 10, 10));
+    expect(pages().latest("classic")).toMatchObject({ session: { key: "M" }, hiddenOnly: null });
+  });
+
+  test("hiddenOnly skips offline-only sessions, and takes hidden plus offline", () => {
+    const { play, pages } = seed();
+    play("A", t(10, 10, 10));
+    play("H", t(10, 12, 10), { playlistId: LTM });
+    play("O", t(10, 12, 10, 10), { playlistId: OFFLINE });
+    play("X", t(10, 14, 10), { playlistId: OFFLINE });
+    expect(pages().latest("classic").hiddenOnly).toMatchObject({ key: "H", matches: 1 });
+  });
+
+  test("hiddenOnly with no session under the filter", () => {
+    const { play, pages } = seed();
+    play("H", t(10, 12, 10), { playlistId: UNMAPPED });
+    expect(pages().latest("classic")).toMatchObject({ session: null, newer: null, playlistsPresent: [], hiddenOnly: { key: "H", matches: 1 } });
   });
 });
 
@@ -603,6 +690,21 @@ describe("the teammate filter", () => {
     play("D", t(10, 14, 10), [], { playlistId: 1 });
     expect(pages().latest("ranked", sam)).toMatchObject({ session: { key: "A" }, newer: { key: "B", matches: 1, filter: "duel" } });
     expect(pages().latest("ranked").newer).toMatchObject({ key: "D", matches: 1 });
+  });
+
+  test("hidden matches: uncounted follows the teammate filter; hiddenOnly ignores it; friendsPresent leaves them out under a scope pick", () => {
+    const { play, pages } = seedWith();
+    addFriend(SAM);
+    addFriend(ALEX);
+    play("A", t(10, 10, 10), [[SAM, 0]]);
+    play("H1", t(10, 10, 10, 10), [[SAM, 0]], { playlistId: 65 });
+    play("H2", t(10, 10, 10, 20), [[ALEX, 0, "Alex"]], { playlistId: 65 });
+    play("L", t(10, 12, 10), [[ALEX, 0, "Alex"]], { playlistId: 65 });
+    expect(pages().sessionDetail("A", "classic", sam)?.uncounted.map((m) => m.guid)).toEqual(["H1"]);
+    expect(pages().sessionDetail("A", "classic")?.friendsPresent).toEqual([{ id: SAM, name: SAM }]);
+    // Legacy everything lists hidden matches among its own, so their friends are offered there.
+    expect(pages().sessionDetail("A", "everything")?.friendsPresent).toEqual([{ id: ALEX, name: "Alex" }, { id: SAM, name: SAM }]);
+    expect(pages().latest("classic", sam)).toMatchObject({ session: { key: "A" }, hiddenOnly: { key: "L", matches: 1 } });
   });
 
   test("soloqueue: a friend on the other team doesn't count against it", () => {

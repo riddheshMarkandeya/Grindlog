@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { PLAYLISTS, TIMELINE_PLAYLISTS, playlistInfo, type PlaylistScope } from "./playlists";
+import { PLAYLISTS, TIMELINE_PLAYLISTS, isMapped, playlistInfo, type PlaylistScope } from "./playlists";
 
 describe("playlistInfo", () => {
   test("known ids", () => {
@@ -57,6 +57,12 @@ describe("scope per id", () => {
   test("Rocket Labs 16 is hidden though its group is extra", () => {
     expect(playlistInfo(16)).toMatchObject({ group: "extra", scope: "hidden" });
   });
+});
+
+test("isMapped: a known id, not an unmapped one or none", () => {
+  expect(isMapped(65)).toBe(true);
+  expect(isMapped(81)).toBe(false);
+  expect(isMapped(null)).toBe(false);
 });
 
 describe("TIMELINE_PLAYLISTS", () => {
