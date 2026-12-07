@@ -707,6 +707,14 @@ describe("the teammate filter", () => {
     expect(pages().latest("classic", sam)).toMatchObject({ session: { key: "A" }, hiddenOnly: { key: "L", matches: 1 } });
   });
 
+  test("match detail lists the friends on your team, not those against you", () => {
+    const { play, pages } = seedWith();
+    addFriend(SAM);
+    addFriend(ALEX);
+    play("A", t(10, 10, 10), [[SAM, 0], [ALEX, 1, "Alex"]]);
+    expect(pages().matchDetail("A")?.friends).toEqual([SAM]);
+  });
+
   test("soloqueue: a friend on the other team doesn't count against it", () => {
     const { play, pages } = seedWith();
     addFriend(SAM);

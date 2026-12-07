@@ -18,7 +18,7 @@ const START = new Date(2026, 9, 27, 20, 10).getTime();
 const input = (over: { aggregate?: Partial<AggregateWire>; baseline?: AggregateWire; current?: boolean } & Partial<Omit<ShareCardInput, "detail">> = {}): ShareCardInput => ({
   detail: { day: "2026-10-27", startedAt: START, endedAt: START + 155 * 60_000, current: over.current ?? false, aggregate: agg(over.aggregate ?? {}), baseline: over.baseline ?? noBaseline },
   summary: over.summary ?? { wins: 3, losses: 1, results: ["win", "win", "loss", "win"] },
-  filter: over.filter ?? "everything",
+  filter: over.filter ?? "classic",
   name: over.name === undefined ? "Ridd" : over.name,
   mood: over.mood === undefined ? "Tonight you were the ball's favorite." : over.mood,
   units: over.units ?? { clock: "24h", speed: "kmh" },
@@ -128,17 +128,19 @@ describe("shareCard header and record", () => {
     expect([live.when, live.live]).toEqual([`${dayLabel("2026-10-27")} · ${clock(START, "24h")} · 2 h 35 min so far`, true]);
   });
 
-  test("the filter's label, the name and the mood pass through; missing ones stay null", () => {
+  test("the filter's label, the name and the mood pass through; a missing name or mood stays null", () => {
     const c = shareCard(input({ filter: { playlist: 11 } }));
     expect([c.label, c.name, c.mood]).toEqual(["Ranked Doubles", "Ridd", "Tonight you were the ball's favorite."]);
     expect(shareCard(input({ filter: "ranked" })).label).toBe("All ranked");
     const bare = shareCard(input({ name: null, mood: null }));
-    expect([bare.label, bare.name, bare.mood]).toEqual([null, null, null]);
+    expect([bare.label, bare.name, bare.mood]).toEqual(["Classic (2v2, 3v3)", null, null]);
+    // The legacy value is named too, until it's retired.
+    expect(shareCard(input({ filter: "everything" })).label).toBe("Everything (excl. private)");
   });
 
-  test("the label adds the teammate filter after the playlist, or stands alone", () => {
+  test("the label adds the teammate filter after the playlist", () => {
     expect(shareCard(input({ filter: { playlist: 11 }, teammate: { name: "Sam" } })).label).toBe("Ranked Doubles · with Sam");
-    expect(shareCard(input({ teammate: { name: "Sam" } })).label).toBe("with Sam");
+    expect(shareCard(input({ teammate: { name: "Sam" } })).label).toBe("Classic (2v2, 3v3) · with Sam");
     expect(shareCard(input({ filter: "ranked", teammate: "solo" })).label).toBe("All ranked · Soloqueue");
   });
 
@@ -149,9 +151,10 @@ describe("shareCard header and record", () => {
 });
 
 describe("shareFilename", () => {
-  test("local start time and the filter as a slug", () => {
+  test("local start time and the filter's value as a slug", () => {
     const at = { startedAt: new Date(2026, 9, 7, 9, 5).getTime() };
-    expect(shareFilename(at, "everything")).toBe("rl-session-2026-10-07-0905-all.png");
+    expect(shareFilename(at, "everything")).toBe("rl-session-2026-10-07-0905-everything.png");
+    expect(shareFilename(at, "classic-ranked")).toBe("rl-session-2026-10-07-0905-classic-ranked.png");
     expect(shareFilename(at, "ranked")).toBe("rl-session-2026-10-07-0905-ranked.png");
     expect(shareFilename({ startedAt: START }, { playlist: 11 })).toBe("rl-session-2026-10-27-2010-ranked-doubles.png");
     expect(shareFilename(at, { playlist: 99 })).toBe("rl-session-2026-10-07-0905-unknown-playlist-99.png");
@@ -160,8 +163,8 @@ describe("shareFilename", () => {
   test("the teammate filter adds -with-<name> or -solo; a name with no ASCII letters is -with-friend", () => {
     const at = { startedAt: new Date(2026, 9, 7, 9, 5).getTime() };
     expect(shareFilename(at, "ranked", { name: "Sam the Man!" })).toBe("rl-session-2026-10-07-0905-ranked-with-sam-the-man.png");
-    expect(shareFilename(at, "everything", "solo")).toBe("rl-session-2026-10-07-0905-all-solo.png");
-    expect(shareFilename(at, "everything", { name: "ゆき" })).toBe("rl-session-2026-10-07-0905-all-with-friend.png");
+    expect(shareFilename(at, "classic", "solo")).toBe("rl-session-2026-10-07-0905-classic-solo.png");
+    expect(shareFilename(at, "duel", { name: "ゆき" })).toBe("rl-session-2026-10-07-0905-duel-with-friend.png");
   });
 });
 

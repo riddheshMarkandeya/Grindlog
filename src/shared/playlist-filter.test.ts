@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { inFilter, inFriendsSet, inTiltPool, isCounted, isHidden, linkPick, playlistsPresent, type PlaylistFilter } from "./playlist-filter";
+import { inFilter, inFriendsSet, inTiltPool, isCounted, isHidden, linkPick, matchFilter, playlistsPresent, type PlaylistFilter } from "./playlist-filter";
 
 // One id per group, plus the second private id and an unmapped one.
 const RANKED = 13;
@@ -144,5 +144,29 @@ describe("linkPick", () => {
     expect(linkPick([EXTRA, SNOW_DAY])).toEqual({ filter: "extra", matches: 2 });
     expect(linkPick([RANKED_HOOPS, EXTRA])).toEqual({ filter: "extra", matches: 2 });
     expect(linkPick([CASUAL_QUADS, RANKED_DUEL, CASUAL_QUADS])).toEqual({ filter: "extra", matches: 2 });
+  });
+});
+
+describe("matchFilter", () => {
+  test("a classic, duel or extra playlist opens under its own id", () => {
+    expect(matchFilter(RANKED)).toEqual({ playlist: RANKED });
+    expect(matchFilter(DUEL)).toEqual({ playlist: DUEL });
+    expect(matchFilter(EXTRA)).toEqual({ playlist: EXTRA });
+  });
+
+  test("private playlists open under the private filter", () => {
+    expect(matchFilter(PRIVATE)).toBe("private");
+    expect(matchFilter(EXTERNAL)).toBe("private");
+  });
+
+  test("offline opens under its id, as it can be picked singly", () => {
+    expect(matchFilter(OFFLINE)).toEqual({ playlist: OFFLINE });
+  });
+
+  test("hidden, tournament, unmapped and missing ids have no pick", () => {
+    expect(matchFilter(LTM)).toBeNull();
+    expect(matchFilter(TOURNAMENT)).toBeNull();
+    expect(matchFilter(UNKNOWN)).toBeNull();
+    expect(matchFilter(null)).toBeNull();
   });
 });

@@ -22,6 +22,7 @@ import {
   matchLabel,
   mixedModesNote,
   newerSessionText,
+  notInViewFix,
   clutchStory,
   lateWinnerMark,
   perGameCards,
@@ -528,5 +529,41 @@ describe("Extra modes notes", () => {
     expect(contributionNote("extra", shown(4, 17))).toBe("Quads only (other modes have no team breakdown)");
     expect(contributionNote("extra", shown(4))).toBeNull();
     expect(contributionNote("classic", shown(11, 13))).toBeNull();
+  });
+});
+
+describe("notInViewFix", () => {
+  const SAM = "Epic|sam|0";
+  const sam = { friends: [SAM] } as const;
+  const DOUBLES = 11; // Ranked Doubles, a classic playlist
+  const LTM = 38;
+  const match = (playlistId: number | null, friends: string[] = [], played = true) => ({ playlistId, friends, played });
+
+  test("a spectated match gets no link: the session's list never holds it", () => {
+    expect(notInViewFix(match(DOUBLES, [], false), "duel", sam)).toBeNull();
+  });
+
+  test("a hidden match the teammate filter leaves out: drop the teammate filter, keep the playlist pick", () => {
+    expect(notInViewFix(match(LTM), "classic", sam)).toEqual({ kind: "teammate", filter: "classic", teammate: "anyone", label: "Show it with no teammate filter" });
+  });
+
+  test("the playlist pick holds it, the teammate filter doesn't: drop the teammate filter", () => {
+    expect(notInViewFix(match(DOUBLES), "classic", sam)).toEqual({ kind: "teammate", filter: "classic", teammate: "anyone", label: "Show it with no teammate filter" });
+  });
+
+  test("the teammate filter holds it, the playlist pick doesn't: open its own playlist, same teammate", () => {
+    expect(notInViewFix(match(DOUBLES, [SAM]), "duel", sam)).toEqual({ kind: "filter", filter: { playlist: DOUBLES }, teammate: sam, label: "Show it under Ranked Doubles" });
+    // Legacy values go through the same check.
+    expect(notInViewFix(match(6), "everything", "anyone")).toEqual({ kind: "filter", filter: "private", teammate: "anyone", label: "Show it under Private matches" });
+  });
+
+  test("neither holds it: its own playlist with anyone", () => {
+    expect(notInViewFix(match(DOUBLES), "duel", sam)).toEqual({ kind: "both", filter: { playlist: DOUBLES }, teammate: "anyone", label: "Show it with no filters" });
+  });
+
+  test("no link when both hold it, or a hidden match the teammate filter holds", () => {
+    expect(notInViewFix(match(DOUBLES, [SAM]), "classic", sam)).toBeNull();
+    expect(notInViewFix(match(LTM, [SAM]), "classic", sam)).toBeNull();
+    expect(notInViewFix(match(LTM), "classic", "anyone")).toBeNull();
   });
 });

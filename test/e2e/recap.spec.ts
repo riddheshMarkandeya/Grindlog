@@ -489,10 +489,11 @@ test("a match outside the view: under another filter, in another session, or gon
   // Only match 3 is on Ranked Doubles.
   await page.goto("/recap/e2e-long-00/match/e2e-long-05?filter=11");
   await expect(page.getByRole("heading", { name: "This match isn't in this view." })).toBeVisible();
-  await page.getByRole("link", { name: "Show it under every playlist" }).click();
-  // MatchView still links with "everything" until its links move to the scopes.
-  await expect(page).toHaveURL(/\/recap\/e2e-long-00\/match\/e2e-long-05\?filter=everything$/);
-  await expect(page.getByRole("heading", { name: /^Match 6:/ })).toBeVisible();
+  // Only the playlist pick leaves it out, so the link opens its own playlist (the seed default, Ranked Standard),
+  // where it is match 5: the Ranked Doubles match before it drops out.
+  await page.getByRole("link", { name: "Show it under Ranked Standard" }).click();
+  await expect(page).toHaveURL(/\/recap\/e2e-long-00\/match\/e2e-long-05\?filter=13$/);
+  await expect(page.getByRole("heading", { name: /^Match 5:/ })).toBeVisible();
 
   await page.goto("/recap/e2e-long-00/match/e2e-first-c");
   await page.getByRole("link", { name: "Open it in its own session" }).click();

@@ -260,6 +260,8 @@ export const matchDetailResponse = z.object({
   /** Yours; null when spectated or undecided. */
   result: result.nullable(),
   sessionKey: z.string().nullable(),
+  /** Your friends on your team at any point, as on the session rows; empty when spectated. */
+  friends: z.array(z.string()),
 });
 
 const rangeSchema = z.object({ from: z.number().nullable(), to: z.number(), running: z.boolean() });

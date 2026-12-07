@@ -22,8 +22,8 @@ export interface CardFit {
   /** null without a name line. */
   nameCut: boolean | null;
   nameInside: boolean | null;
-  /** null without a filter label. */
-  filterInside: boolean | null;
+  /** The card always names the filter. */
+  filterInside: boolean;
 }
 
 // A string expression: the root tsconfig has no DOM lib for a page-side function.
@@ -33,7 +33,6 @@ const MEASURE = `(() => {
   const pad = parseFloat(getComputedStyle(card).paddingBottom);
   const part = (p) => card.querySelector("[data-part=" + p + "]");
   const name = part("name");
-  const filter = part("filter");
   const inside = (r) => r.left >= box.left + pad - 0.5 && r.right <= box.right - pad + 0.5 && r.top >= box.top + pad - 0.5;
   return {
     overflow: card.scrollHeight - card.clientHeight,
@@ -41,7 +40,7 @@ const MEASURE = `(() => {
     lineHeight: part("line").getBoundingClientRect().height,
     nameCut: name ? name.scrollWidth > name.clientWidth : null,
     nameInside: name ? name.getBoundingClientRect().right <= box.right - pad + 0.5 : null,
-    filterInside: filter ? inside(filter.getBoundingClientRect()) : null,
+    filterInside: inside(part("filter").getBoundingClientRect()),
   };
 })()`;
 

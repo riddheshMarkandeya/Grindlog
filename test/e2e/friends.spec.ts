@@ -66,10 +66,25 @@ test("a playlist without the friend resets With, and focus stays on the playlist
   await expect(playlist).toBeFocused();
 });
 
-test("the share card's label names the friend by nickname", async ({ page }) => {
-  await page.goto(`/recap/e2e-fr-00?filter=everything&with=${SAM}`);
+test("a match the With filter leaves out links to the filter that leaves it out", async ({ page }) => {
+  // e2e-fr-21 is Ranked Doubles without Sammy: Classic holds it, With doesn't.
+  await page.goto(`/recap/e2e-fr-00/match/e2e-fr-21?filter=classic&with=${SAM}`);
+  await expect(page.getByRole("heading", { name: "This match isn't in this view." })).toBeVisible();
+  await page.getByRole("link", { name: "Show it with no teammate filter" }).click();
+  await expect(page).toHaveURL(/\/recap\/e2e-fr-00\/match\/e2e-fr-21\?filter=classic$/);
+  await expect(page.getByRole("heading", { name: /^Match 22:/ })).toBeVisible();
+
+  // Under Ranked Standard both leave it out: its own playlist with anyone.
+  await page.goto(`/recap/e2e-fr-00/match/e2e-fr-21?filter=13&with=${SAM}`);
+  await page.getByRole("link", { name: "Show it with no filters" }).click();
+  await expect(page).toHaveURL(/\/recap\/e2e-fr-00\/match\/e2e-fr-21\?filter=11$/);
+  await expect(page.getByRole("heading", { name: /^Match 1:/ })).toBeVisible();
+});
+
+test("the share card's label names the playlist pick, then the friend by nickname", async ({ page }) => {
+  await page.goto(`/recap/e2e-fr-00?filter=classic&with=${SAM}`);
   await openCard(page);
-  await expect(shareDialog(page).locator("[data-part=filter]")).toHaveText("with Sammy");
+  await expect(shareDialog(page).locator("[data-part=filter]")).toHaveText("Classic (2v2, 3v3) · with Sammy");
 });
 
 test("under With the duo line takes the quip, and ↻ gives another duo line", async ({ page }) => {

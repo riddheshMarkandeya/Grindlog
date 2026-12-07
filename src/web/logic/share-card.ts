@@ -38,8 +38,8 @@ export interface ShareCardView {
   name: string | null;
   when: string;
   live: boolean;
-  /** The chosen filters, " · " between: every playlist pick is named (without it a friend can't tell which slice it is); null only for "everything" with anyone. */
-  label: string | null;
+  /** The chosen filters, " · " between: the playlist pick is always named (without it a friend can't tell which slice it is), then the teammate filter unless it's anyone. */
+  label: string;
   wins: number;
   losses: number;
   /** Whole percent; null with no decided match. */
@@ -107,7 +107,7 @@ export function shareCard({ detail, summary, filter, name, mood, units, teammate
     name,
     when: `${dayLabel(detail.day)} · ${clock(detail.startedAt, units.clock)} · ${durationText(detail.endedAt - detail.startedAt)}${detail.current ? " so far" : ""}`,
     live: detail.current,
-    label: [filter === "everything" ? null : filterLabel(filter), teammateLabel(teammate)].filter((l) => l !== null).join(" · ") || null,
+    label: [filterLabel(filter), teammateLabel(teammate)].filter((l) => l !== null).join(" · "),
     wins: summary.wins,
     losses: summary.losses,
     winPct: a.winPct === null ? null : pct(a.winPct),
@@ -128,7 +128,7 @@ const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replac
 export function shareFilename({ startedAt }: { startedAt: number }, filter: PlaylistFilter, teammate: ShareTeammate = "anyone"): string {
   const d = new Date(startedAt);
   const when = `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
-  const slug = typeof filter === "object" ? slugOf(playlistInfo(filter.playlist).name) : filter === "everything" ? "all" : filter;
+  const slug = typeof filter === "object" ? slugOf(playlistInfo(filter.playlist).name) : filter;
   // A name with no ASCII letters or digits slugs to nothing.
   const withSlug = teammate === "anyone" ? "" : teammate === "solo" ? "-solo" : `-with-${slugOf(teammate.name) || "friend"}`;
   return `rl-session-${when}-${slug}${withSlug}.png`;

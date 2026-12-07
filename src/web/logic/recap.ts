@@ -7,8 +7,8 @@ import { BASELINE_DAYS, BASELINE_MIN_N } from "../../shared/constants";
 import type { MatchClutch } from "../../shared/clutch";
 import type { FlagReason } from "../../shared/flags";
 import type { AggregateWire, MatchDetail, MyMatchWire, SessionDetail } from "../../shared/schemas/responses";
-import { filterValue } from "../../shared/playlist-filter";
-import { teammateValue, type TeammateFilter } from "../../shared/teammate-filter";
+import { filterValue, inFilter, matchFilter } from "../../shared/playlist-filter";
+import { teammateValue, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
 import { clock, dayLabel, decimal, mmss, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
 import { filterLabel } from "./filter-options";
 import type { IconKey } from "./icons";
@@ -255,6 +255,30 @@ export function recapPath(key: string | null, filter: PlaylistFilter, view: Reca
   const t = teammateValue(teammate);
   // A PrimaryId has bars, so it's encoded.
   return `${path}?filter=${filterValue(filter)}${t === null ? "" : `&with=${encodeURIComponent(t)}`}`;
+}
+
+export interface NotInViewFix {
+  /** Which filter the link changes: the teammate filter, the playlist pick, or both. */
+  kind: "teammate" | "filter" | "both";
+  filter: PlaylistFilter;
+  teammate: TeammateFilter;
+  label: string;
+}
+
+/**
+ * The link for a match in this session that the filters leave out: change only the filter that leaves it out.
+ * Null when no change would list it: spectated (the session's list never holds those), or both filters already
+ * hold it, or it's hidden (no pick holds it alone) and only the playlist pick fails. A link there would loop back.
+ */
+export function notInViewFix(match: { playlistId: number | null; friends: readonly string[]; played: boolean }, filter: PlaylistFilter, teammate: TeammateFilter): NotInViewFix | null {
+  if (!match.played) return null;
+  const own = matchFilter(match.playlistId);
+  // A hidden match has no pick of its own to move to, so the playlist pick is left as it is.
+  const holdsFilter = own === null || inFilter(match.playlistId, filter);
+  const holdsWith = withTeammate(match.friends, teammate);
+  if (holdsWith) return holdsFilter ? null : { kind: "filter", filter: own, teammate, label: `Show it under ${filterLabel(own)}` };
+  if (holdsFilter) return { kind: "teammate", filter, teammate: "anyone", label: "Show it with no teammate filter" };
+  return { kind: "both", filter: own, teammate: "anyone", label: "Show it with no filters" };
 }
 
 /** What counts toward stats: Settings' help line under the playlist rows, and the hidden tag's tooltip. */

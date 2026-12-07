@@ -164,14 +164,14 @@ function Card({ view, cardRef }: { view: ShareCardView; cardRef: RefObject<HTMLD
   }, []);
   const line = formLine(view.results, LINE_W, lineH);
   return (
-    <div ref={cardRef} className={styles.card} role="img" aria-label={`${plural(view.wins, "win")}, ${plural(view.losses, "loss", "losses")}${view.label === null ? "" : ` · ${view.label}`}`}>
+    <div ref={cardRef} className={styles.card} role="img" aria-label={`${plural(view.wins, "win")}, ${plural(view.losses, "loss", "losses")} · ${view.label}`}>
       <div className={styles.top}>
         <div className={styles.meta}>
           {view.name !== null && <b data-part="name">{view.name}</b>}
           {view.when}
           {view.live && <> <span className={styles.live}>● live</span></>}
         </div>
-        {view.label !== null && <span className={styles.filter} data-part="filter">{view.label}</span>}
+        <span className={styles.filter} data-part="filter">{view.label}</span>
       </div>
       <div className={cx(styles.hero, view.smallRecord && styles.small)}>
         <div className={cx(styles.rec, "num", "display")}>

@@ -18,7 +18,7 @@ import { TouchThirds } from "../../components/TouchThirds";
 import { useIndicator } from "../../components/useIndicator";
 import { filterValue } from "../../../shared/playlist-filter";
 import { clock, whole } from "../../logic/format";
-import { flagLines, flagShort, isMyMvp, letter, matchLabel, recapPath, resultWord, scoreboardTeams, scoreFor, sessionRows, uncountedTag, WHAT_COUNTS, type ScoreTeam } from "../../logic/recap";
+import { flagLines, flagShort, isMyMvp, letter, matchLabel, notInViewFix, recapPath, resultWord, scoreboardTeams, scoreFor, sessionRows, uncountedTag, WHAT_COUNTS, type ScoreTeam } from "../../logic/recap";
 import { matchThirdRows, standardPitch } from "../../logic/thirds";
 import { useMatchDetail, useSettings } from "../../queries";
 import { ExtrasSection } from "./Overview";
@@ -225,12 +225,16 @@ function NotInView({ detail, filter, teammate, guid }: Filters) {
   const status = full.error instanceof ApiError ? full.error.status : full.error ? "network" : null;
   const elsewhere = full.data?.sessionKey ?? null;
   const f = filterValue(filter);
+  const fix = full.data && elsewhere === detail.key
+    ? notInViewFix({ playlistId: full.data.match.playlistId, friends: full.data.friends, played: full.data.players.some((p) => p.isMe) }, filter, teammate)
+    : null;
+  const fixKind = fix?.kind ?? null;
 
   // Tells a stale link (another session, or gone) from a filter that leaves the match out, and both
   // from a lookup that failed.
   useEffect(() => {
-    if (!full.isPending) console.warn("[grindlog] recap/match_not_in_view", { session: detail.key, guid, filter: f, sessionKey: elsewhere, status });
-  }, [detail.key, guid, f, elsewhere, status, full.isPending]);
+    if (!full.isPending) console.warn("[grindlog] recap/match_not_in_view", { session: detail.key, guid, filter: f, sessionKey: elsewhere, status, fix: fixKind });
+  }, [detail.key, guid, f, elsewhere, status, fixKind, full.isPending]);
 
   if (full.isPending) return <div className={styles.loading} role="status"><span className="visually-hidden">Looking for this match…</span></div>;
   const heading = status === 404 ? "This match isn't here any more." : status !== null ? "Couldn't look up this match." : "This match isn't in this view.";
@@ -239,9 +243,7 @@ function NotInView({ detail, filter, teammate, guid }: Filters) {
       <h2 className={styles.h3}>{heading}</h2>
       <ul className={styles.links}>
         {elsewhere !== null && elsewhere !== detail.key && <li><Link to={recapPath(elsewhere, filter, { match: guid }, teammate)}>Open it in its own session</Link></li>}
-        {elsewhere === detail.key && (filter !== "everything" || teammate !== "anyone") && (
-          <li><Link to={recapPath(detail.key, "everything", { match: guid })}>{teammate === "anyone" ? "Show it under every playlist" : "Show it with no filters"}</Link></li>
-        )}
+        {fix && <li><Link to={recapPath(detail.key, fix.filter, { match: guid }, fix.teammate)}>{fix.label}</Link></li>}
         <li><Link to={recapPath(detail.key, filter, "matches", teammate)}>All matches in this session</Link></li>
       </ul>
     </div>

@@ -61,6 +61,7 @@ function detail(match: MatchPart = {}, rest: Partial<Omit<MatchDetail, "match">>
     moments: [moment(0, "shot", "Me", reg(241), 0), moment(1, "save", "Opp", reg(200))],
     result: "win",
     sessionKey: null,
+    friends: [],
     ...rest,
   };
 }

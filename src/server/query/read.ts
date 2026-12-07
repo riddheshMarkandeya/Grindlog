@@ -604,7 +604,7 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
   }
 
   /** One match with every player, you marked by the same rule as readMyMatches; null when there's no such match. */
-  function readMatch(guid: string): Omit<MatchDetail, "goals" | "moments" | "sessionKey"> | null {
+  function readMatch(guid: string): Omit<MatchDetail, "goals" | "moments" | "sessionKey" | "friends"> | null {
     const [m] = timed("readMatch", () =>
       tracker.all<FullMatchRow>(
         `SELECT guid, started_at, ended_at, playlist_id, arena, end_kind, closed_via, joined_in_progress, overtime, score_team0,

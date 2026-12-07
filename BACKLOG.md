@@ -9,7 +9,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
 2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate), WP2 (scope model), WP3 (current and latest session), WP4 (dropdown, Settings rows,
-   Classic defaults), WP5 (Clutch and Tilt) and WP6 (hidden rows in sessions) are done. Next: WP7, links and labels.
+   Classic defaults), WP5 (Clutch and Tilt), WP6 (hidden rows in sessions) and WP7 (links and labels) are done. Next: WP8, Friends.
 3. Demo stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
@@ -137,9 +137,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   and Extra apart; LTMs, unmapped ids and tournaments are hidden. It's a read-side rule, so nothing is deleted.
   Take the WPs in order. Each is planned in its own session from the map's Decisions and its Notes (build notes,
   then the final build order with each WP's rule bumps):
-  - **[feature, Med, Standard]** WP7 Links and labels (the match-link helper, `MatchView`, share card label and slug).
-    Since WP4's Classic default the share card already names every slice; only its `everything` branch is left.
-  - **[feature, Med, Standard]** WP8 Friends (Friends' set, suggestions, links, table).
+  - **[feature, Med, Standard]** WP8 Friends (Friends' set, suggestions, links, table). Its links swap
+    `friendRowFilter` (`src/web/logic/friends.ts`) for WP7's `matchFilter` (`src/shared/playlist-filter.ts`).
   - **[refactor, Med, Standard]** WP9 Remove `everything`, the old values and `group` (about 170 test hits).
     Remove the dropdown's top-group fallback for old values (`filterOptions`) and their labels. (`linkPick`'s
     playlist-id fallback went in WP4, once `extra` took the scope meaning.)

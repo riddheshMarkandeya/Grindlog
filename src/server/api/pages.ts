@@ -216,7 +216,10 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
   function matchDetail(guid: string): MatchDetail | null {
     const m = reader.readMatch(guid);
     if (!m) return null;
-    return { ...m, goals: reader.readGoals([guid]), moments: reader.readMoments(guid), sessionKey: keyOf(index(), guid) };
+    // Who was on your team by the rule the session rows are filtered by, so the match page agrees with them.
+    const idx = index();
+    const friends = idx.byGuid.get(guid)?.friends ?? [];
+    return { ...m, goals: reader.readGoals([guid]), moments: reader.readMoments(guid), sessionKey: keyOf(idx, guid), friends };
   }
 
   /**

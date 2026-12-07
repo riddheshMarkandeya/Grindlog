@@ -55,6 +55,16 @@ export function inFilter(playlistId: number | null, f: PlaylistFilter): boolean 
   }
 }
 
+/**
+ * The pick a link to one match opens under: its own playlist, or "private" for a friends' lobby (private
+ * playlists are only picked as a group). Null for a hidden or tournament playlist, which can't be picked singly,
+ * and for a missing id.
+ */
+export function matchFilter(playlistId: number | null): PlaylistFilter | null {
+  if (playlistId === null || isHidden(playlistId)) return null;
+  return scopeOf(playlistId) === "private" ? "private" : { playlist: playlistId };
+}
+
 /** The distinct playlists among some matches, for a dropdown; hidden ones can't be picked, so they're left out. */
 export function playlistsPresent(ids: readonly (number | null)[]): number[] {
   return [...new Set(ids.filter((id): id is number => id !== null && !isHidden(id)))].sort((a, b) => a - b);
