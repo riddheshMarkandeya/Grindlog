@@ -102,6 +102,13 @@ describe("runChecks", () => {
     expect(runChecks(s)).toEqual([]);
   });
 
+  test("tournament_playlist flags a tournament match with its playlist, arena and team sizes", () => {
+    const at = (playlistId: number | null) => runChecks({ ...clean(), playlistId, arena: "Stadium_P" }).filter((f) => f.id === "tournament_playlist");
+    expect(at(34)).toEqual([{ id: "tournament_playlist", detail: "Official Tournament (34): arena Stadium_P, teams 2v1" }]);
+    expect(at(22)).toEqual([{ id: "tournament_playlist", detail: "Custom Tournament (22): arena Stadium_P, teams 2v1" }]);
+    for (const id of [2, 6, 9999, null]) expect(at(id)).toEqual([]);
+  });
+
   test("a no contest (MatchEnded winner -1) passes with no winner", () => {
     const s = { ...clean(), winner: null, mvp: null, facts: { ...clean().facts, endedWinnerTeamNum: -1, mvpCount: 0 } };
     expect(runChecks(s)).toEqual([]);

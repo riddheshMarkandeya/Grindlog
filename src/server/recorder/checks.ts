@@ -1,8 +1,9 @@
 // Sanity checks over a MatchSummary, as a table. A failure is logged and flags the summary; the
 // summary still goes to the hook. Each stat added to the summary gets a row here.
+import { playlistInfo } from "../../shared/playlists";
 import { PLAYER_EXTRAS } from "./extras";
 import { MOMENT_KINDS, REF_KINDS, type RefKind } from "./play";
-import { NO_CONTEST, TEAMS, type MatchSummary, type PlayerStats, type TeamNum } from "./summary";
+import { NO_CONTEST, TEAMS, teamSizes, type MatchSummary, type PlayerStats, type TeamNum } from "./summary";
 
 /** A stretch with this share of replay states is replay playback, not live play. */
 export const REPLAY_PLAYBACK_SHARE = 0.9;
@@ -222,6 +223,14 @@ const CHECKS: readonly Check[] = [
       s.facts.replayShare !== null && s.facts.replayShare >= REPLAY_PLAYBACK_SHARE
         ? `${String(Math.round(s.facts.replayShare * 100))}% of a stretch's states are replay`
         : null,
+  },
+  {
+    // No real tournament match has been seen, so one is kept whole until the scope rule can be fitted to it.
+    id: "tournament_playlist",
+    run: (s) => {
+      const info = playlistInfo(s.playlistId);
+      return info.scope === "tournament" ? `${info.name} (${String(s.playlistId)}): arena ${String(s.arena)}, teams ${teamSizes(s.roster).join("v")}` : null;
+    },
   },
 ];
 

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { StoredEvent } from "./store";
-import { replayShare, summarise } from "./summary";
+import { replayShare, summarise, teamSizes } from "./summary";
 
 let seq = 0;
 const ev = (name: string, data: Record<string, unknown> = {}, ts = seq * 100): StoredEvent => ({ seq: seq++, ts, name, data });
@@ -416,5 +416,13 @@ describe("replay share", () => {
     const events = [...states(40, 8), ev("MatchDestroyed"), ...states(19, 19)];
     expect(replayShare(events)).toBe(0.2);
     expect(replayShare(states(19, 19))).toBeNull();
+  });
+});
+
+describe("team sizes", () => {
+  test("counts the players on each team, 0 for an empty one, and leaves out players on no team", () => {
+    expect(teamSizes([{ teamNum: 0 }, { teamNum: 1 }, { teamNum: 0 }])).toEqual([2, 1]);
+    expect(teamSizes([{ teamNum: 1 }, { teamNum: 1 }])).toEqual([0, 2]);
+    expect(teamSizes([{ teamNum: null }, { teamNum: 0 }])).toEqual([1, 0]);
   });
 });

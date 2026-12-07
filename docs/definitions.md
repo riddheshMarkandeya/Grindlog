@@ -291,11 +291,12 @@ A match is flagged when you left, the tracker lost its ending, you joined in pro
 - **Evidence**: The user's choice (2026-10-27): flag what was guessed or cut short. Real data then: 4 of 76 matches (1 left, 3 inferred MVPs); 21 forfeits unflagged.
 - **Decided in**: `docs/plans/2026-10-15-rl-tracker-features-map.md`, `docs/plans/2026-10-27-wp6a-c-matches-and-match-page.md`
 
-### `playlist_map` · v3 · read
+### `playlist_map` · v4 · read
 
-A playlist id maps to a name, a scope (classic, duel, extra, hidden, tournament, private or offline) and a ranked flag when a page reads it. Tournament reads as hidden until a real match is captured. An unmapped id is hidden and is logged once per run with the team sizes.
+A playlist id maps to a name, a scope (classic, duel, extra, hidden, tournament, private or offline) and a ranked flag when a page reads it. Tournament reads as hidden until a real match is captured: a tournament match is flagged when it is recorded, with its arena and team sizes, and kept whole until then. An unmapped id is hidden and is logged once per run with the team sizes.
 
-- **Evidence**: From community lists checked against live play; the game reuses ids (4 was Chaos, now Casual Quads). Extra is judged per id: a playlist that stays in the game.
+- **Checks**: `tournament_playlist`
+- **Evidence**: From community lists checked against live play; the game reuses ids (4 was Chaos, now Casual Quads). Extra is judged per id: a playlist that stays in the game. No stored match has a tournament id (0 of 471 on 2026-12-07), and the Stats API documents no tournament fields.
 - **Decided in**: `docs/decisions/2026-10-20-match-records-per-player.md`, `docs/research/2026-10-15-rl-playlist-ids.md`, `docs/plans/2026-11-27-playlist-scope-map.md`
 ## Identity
 

@@ -7,6 +7,7 @@ import type { Logger } from "../log";
 import { ignoredPlaylist, isMapped } from "../../shared/playlists";
 import { PLAYER_EXTRAS } from "../recorder/extras";
 import type { Clock } from "../recorder/play";
+import { teamSizes } from "../recorder/summary";
 import type { MatchRecord } from "./record";
 
 export interface RecordWriterOptions {
@@ -76,9 +77,7 @@ export function createRecordWriter({ tracker, logger, now = Date.now }: RecordWr
   function reportUnknownPlaylist({ match, players }: MatchRecord): void {
     if (isMapped(match.playlistId) || unknownPlaylists.has(match.playlistId)) return;
     unknownPlaylists.add(match.playlistId);
-    const teamSizes: number[] = [];
-    for (const p of players) if (p.teamNum !== null) teamSizes[p.teamNum] = (teamSizes[p.teamNum] ?? 0) + 1;
-    logger.warn(C, "unknown_playlist", { guid: match.guid, playlistId: match.playlistId, arena: match.arena, teamSizes });
+    logger.warn(C, "unknown_playlist", { guid: match.guid, playlistId: match.playlistId, arena: match.arena, teamSizes: teamSizes(players) });
   }
 
   /** Writes one match, replacing any earlier record of its guid. Returns whether a guess was added. */

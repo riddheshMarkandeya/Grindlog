@@ -447,11 +447,11 @@ export const RULES: readonly Rule[] = [
   {
     id: "playlist_map",
     area: "match",
-    rule: "A playlist id maps to a name, a scope (classic, duel, extra, hidden, tournament, private or offline) and a ranked flag when a page reads it. Tournament reads as hidden until a real match is captured. An unmapped id is hidden and is logged once per run with the team sizes.",
-    checks: [],
+    rule: "A playlist id maps to a name, a scope (classic, duel, extra, hidden, tournament, private or offline) and a ranked flag when a page reads it. Tournament reads as hidden until a real match is captured: a tournament match is flagged when it is recorded, with its arena and team sizes, and kept whole until then. An unmapped id is hidden and is logged once per run with the team sizes.",
+    checks: ["tournament_playlist"],
     evidence:
-      "From community lists checked against live play; the game reuses ids (4 was Chaos, now Casual Quads). Extra is judged per id: a playlist that stays in the game.",
-    version: 3,
+      "From community lists checked against live play; the game reuses ids (4 was Chaos, now Casual Quads). Extra is judged per id: a playlist that stays in the game. No stored match has a tournament id (0 of 471 on 2026-12-07), and the Stats API documents no tournament fields.",
+    version: 4,
     applied: "read",
     refs: [ADR_RECORDS, "docs/research/2026-10-15-rl-playlist-ids.md", PLAYLIST_SCOPE_MAP],
   },

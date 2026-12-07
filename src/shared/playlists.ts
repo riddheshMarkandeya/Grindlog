@@ -76,6 +76,8 @@ export const PLAYLISTS: Readonly<Record<number, Playlist>> = {
 /**
  * Playlists the match page draws a goal timeline for: standard soccar, the tournament and Honor Duel.
  * Other modes have their own rules (Hoops, Rumble, Heatseeker...) and private matches their own lengths.
+ * A drawing rule (soccar on a standard clock), apart from the stats scopes: Quads keeps its timeline though
+ * it's Extra, and 34 draws one though it reads as hidden. Recheck 22 and 34 at the first real tournament match.
  */
 export const TIMELINE_PLAYLISTS: ReadonlySet<number> = new Set([1, 2, 3, 4, 10, 11, 12, 13, 34, 53]);
 

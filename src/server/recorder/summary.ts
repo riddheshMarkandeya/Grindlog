@@ -105,6 +105,8 @@ export interface MatchSummary {
 export type TeamNum = 0 | 1;
 export const TEAMS: readonly TeamNum[] = [0, 1];
 export const teamOf = (v: unknown): TeamNum | null => (v === 0 || v === 1 ? v : null);
+/** Players per team, indexed by TeamNum; players on no team are left out. */
+export const teamSizes = (players: readonly { teamNum: number | null }[]): number[] => TEAMS.map((t) => players.filter((p) => p.teamNum === t).length);
 /** MatchEnded's WinnerTeamNum for a match with no winner. */
 export const NO_CONTEST = -1;
 
