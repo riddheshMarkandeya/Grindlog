@@ -107,10 +107,9 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   downloads (SignPath wants a track record; Azure's option is US/Canada only). The Reddit post (2026-11-20) drew 0
   comments and v0.1.6 had 4 installer downloads on 2026-11-22. Trigger: around 2026-12-22, check the release
   download counts (`gh api repos/riddheshMarkandeya/Grindlog/releases`); start only if they've picked up.
-- [ ] **[bug, Med, Standard]** e2e `settings.spec.ts` "a failed Run at Windows startup read offers Retry" (:284) and
-  "Updates: a failed read offers Retry" (:513) fail every time since 2026-12-07: the Retry button detaches from the
-  DOM mid-click until the 30 s timeout. They fail at `5c6819d` (WP7) too, so they predate WP8; both passed on
-  2026-12-06. Cause unknown (a re-rendering error state, or something date-bound); `debugging-discipline`.
+- [ ] **[test-coverage, Low, Standard]** e2e `settings-tables.spec.ts:105` "+ Add a season starting today" failed
+  once under the full `bun run e2e` on 2026-12-07 (the new row's Edit button was not focused within 5 s, line 121).
+  It passed 10/10 alone and in the next full run (179/179). Trigger: a second failure; then read its trace.
 - [ ] **[test-coverage, Med, Standard]** `tray.test.ts` "goes red within ~5 s of the tracker stopping" is flaky under
   the full suite: on 2026-11-19, 3 of 10 local `bun run test` runs took 7.6–8.3 s against its 6.5 s bound. It was
   already there before the 0.1.6 icon change (1 of 5 at `9a0fccf`), though that change's `bun build --compile` test

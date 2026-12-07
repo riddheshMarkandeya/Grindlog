@@ -1,7 +1,7 @@
 // The Settings page against its own copy of the rich seed (the `settings` seed gets its own stack),
 // so what it saves can't reach the other specs. Each test starts from the defaults.
 import AxeBuilder from "@axe-core/playwright";
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, Page, Request } from "@playwright/test";
 import { dropdown, options, pick } from "./dropdown";
 import { expect, test } from "./fixtures";
 import { openCard, shareDialog } from "./share-card";
@@ -31,6 +31,37 @@ test.afterEach(({ consoleErrors }) => {
 const section = (page: Page, name: string) => page.getByRole("region", { name });
 const row = (page: Page, label: string) => page.locator("[class*=row]").filter({ has: page.getByText(label, { exact: true }) });
 const saved = (page: Page, label: string) => row(page, label).getByRole("status");
+
+/** Fails `path` (an /api pathname) with a 500 until the returned `recover` runs. A cold load refetches every
+ * query when its event stream opens, so `recover` waits for that refetch of `path` to be answered first;
+ * otherwise it can succeed and take the Retry button away before the click. The open is read from the
+ * page's own log line, because the Live status shows before the refetch is issued. */
+async function failRead(page: Page, path: string, ok: unknown): Promise<() => Promise<void>> {
+  let fail = true;
+  let opened = false;
+  let sinceOpen = 0;
+  let inFlight = 0;
+  page.on("console", (m) => {
+    if (m.text().includes("cache/refetch_on_open")) opened = true;
+  });
+  const ours = (r: Request) => new URL(r.url()).pathname === path;
+  page.on("request", (r) => {
+    if (!ours(r)) return;
+    inFlight++;
+    if (opened) sinceOpen++;
+  });
+  const settle = (r: Request) => {
+    if (ours(r)) inFlight--;
+  };
+  page.on("requestfinished", settle);
+  // A cancelled first fetch ends here, not in requestfinished.
+  page.on("requestfailed", settle);
+  await page.route(`**${path}`, (route) => (fail ? route.fulfill({ status: 500, json: { error: "internal" } }) : route.fulfill({ json: ok })));
+  return async () => {
+    await expect.poll(() => sinceOpen > 0 && inFlight === 0).toBe(true);
+    fail = false;
+  };
+}
 const again = (page: Page) => page.getByRole("button", { name: "Another remark" });
 
 test("each setting saves, says so, and survives a reload", async ({ page }) => {
@@ -282,12 +313,11 @@ test("a failed Run at Windows startup switch keeps the old state and offers Retr
 });
 
 test("a failed Run at Windows startup read offers Retry", async ({ page }) => {
-  let fail = true;
-  await page.route("**/api/autostart", (route) => (fail ? route.fulfill({ status: 500, json: { error: "internal" } }) : route.fulfill({ json: { state: "on" } })));
+  const recover = await failRead(page, "/api/autostart", { state: "on" });
   await page.goto("/settings");
   const startup = section(page, "Startup");
   await expect(startup).toContainText("Couldn't load the startup setting.");
-  fail = false;
+  await recover();
   await startup.getByRole("button", { name: "Retry" }).click();
   await expect(page.getByRole("switch", { name: "Run at Windows startup" })).toBeChecked();
 });
@@ -511,12 +541,11 @@ test("Updates: an Install the tracker refuses says why, and Install can be press
 });
 
 test("Updates: a failed read offers Retry", async ({ page }) => {
-  let fail = true;
-  await page.route("**/api/update", (route) => (fail ? route.fulfill({ status: 500, json: { error: "internal" } }) : route.fulfill({ json: UPDATE })));
+  const recover = await failRead(page, "/api/update", UPDATE);
   await page.goto("/settings");
   const updates = section(page, "Updates");
   await expect(updates).toContainText("Couldn't load the update status.");
-  fail = false;
+  await recover();
   await updates.getByRole("button", { name: "Retry" }).click();
   await expect(updates).toContainText("Grindlog 0.1.0 is up to date.");
 });
