@@ -131,17 +131,15 @@ describe("shareCard header and record", () => {
   test("the filter's label, the name and the mood pass through; a missing name or mood stays null", () => {
     const c = shareCard(input({ filter: { playlist: 11 } }));
     expect([c.label, c.name, c.mood]).toEqual(["Ranked Doubles", "Ridd", "Tonight you were the ball's favorite."]);
-    expect(shareCard(input({ filter: "ranked" })).label).toBe("All ranked");
+    expect(shareCard(input({ filter: "classic-ranked" })).label).toBe("Classic ranked");
     const bare = shareCard(input({ name: null, mood: null }));
     expect([bare.label, bare.name, bare.mood]).toEqual(["Classic (2v2, 3v3)", null, null]);
-    // The legacy value is named too, until it's retired.
-    expect(shareCard(input({ filter: "everything" })).label).toBe("Everything (excl. private)");
   });
 
   test("the label adds the teammate filter after the playlist", () => {
     expect(shareCard(input({ filter: { playlist: 11 }, teammate: { name: "Sam" } })).label).toBe("Ranked Doubles · with Sam");
     expect(shareCard(input({ teammate: { name: "Sam" } })).label).toBe("Classic (2v2, 3v3) · with Sam");
-    expect(shareCard(input({ filter: "ranked", teammate: "solo" })).label).toBe("All ranked · Soloqueue");
+    expect(shareCard(input({ filter: "classic-ranked", teammate: "solo" })).label).toBe("Classic ranked · Soloqueue");
   });
 
   test("Classic, the pages' default, is named on the card and in the file like any slice", () => {
@@ -153,16 +151,15 @@ describe("shareCard header and record", () => {
 describe("shareFilename", () => {
   test("local start time and the filter's value as a slug", () => {
     const at = { startedAt: new Date(2026, 9, 7, 9, 5).getTime() };
-    expect(shareFilename(at, "everything")).toBe("rl-session-2026-10-07-0905-everything.png");
     expect(shareFilename(at, "classic-ranked")).toBe("rl-session-2026-10-07-0905-classic-ranked.png");
-    expect(shareFilename(at, "ranked")).toBe("rl-session-2026-10-07-0905-ranked.png");
+    expect(shareFilename(at, "extra")).toBe("rl-session-2026-10-07-0905-extra.png");
     expect(shareFilename({ startedAt: START }, { playlist: 11 })).toBe("rl-session-2026-10-27-2010-ranked-doubles.png");
     expect(shareFilename(at, { playlist: 99 })).toBe("rl-session-2026-10-07-0905-unknown-playlist-99.png");
   });
 
   test("the teammate filter adds -with-<name> or -solo; a name with no ASCII letters is -with-friend", () => {
     const at = { startedAt: new Date(2026, 9, 7, 9, 5).getTime() };
-    expect(shareFilename(at, "ranked", { name: "Sam the Man!" })).toBe("rl-session-2026-10-07-0905-ranked-with-sam-the-man.png");
+    expect(shareFilename(at, "classic-ranked", { name: "Sam the Man!" })).toBe("rl-session-2026-10-07-0905-classic-ranked-with-sam-the-man.png");
     expect(shareFilename(at, "classic", "solo")).toBe("rl-session-2026-10-07-0905-classic-solo.png");
     expect(shareFilename(at, "duel", { name: "ゆき" })).toBe("rl-session-2026-10-07-0905-duel-with-friend.png");
   });

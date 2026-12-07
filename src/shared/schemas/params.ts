@@ -2,28 +2,23 @@
 // real `YYYY-MM-DD`, a number is a whole number, a filter is one the logic knows.
 import { z } from "zod";
 import type { PeriodSpec } from "../periods";
-import { isHidden, SCOPE_FILTERS, type PlaylistFilter } from "../playlist-filter";
+import { isHidden, type PlaylistFilter } from "../playlist-filter";
 import { pairKey, type TeammateFilter } from "../teammate-filter";
 import { ROLLING_WINDOW } from "../trends";
-import { boolParam, windowParam } from "./settings";
+import { boolParam, pageFilter, windowParam } from "./settings";
 
 export const wholeId = z.string().regex(/^\d{1,9}$/).transform(Number);
 
-export const scopeFilter = z.enum(SCOPE_FILTERS);
-/** The named filters other than the scopes (`extra` is the Extra scope); `everything`, `ranked` and `casual` stay valid in links until they're retired. */
-const groupFilter = z.enum(["everything", "ranked", "casual", "extra", "private"]);
-
 /**
- * `everything | ranked | casual | extra | private | classic | classic-ranked | classic-casual | duel |
- * <playlist id>`, everything when left out. A hidden or tournament playlist can't be picked singly.
+ * `classic | duel | extra | classic-ranked | classic-casual | private | <playlist id>`, classic when left out.
+ * A hidden or tournament playlist can't be picked singly.
  */
 export const filterParam = z
   .union([
-    groupFilter,
-    scopeFilter,
+    pageFilter,
     wholeId.refine((id) => !isHidden(id), "hidden playlist").transform((playlist) => ({ playlist })),
   ])
-  .default("everything") satisfies z.ZodType<PlaylistFilter, string | undefined>;
+  .default("classic") satisfies z.ZodType<PlaylistFilter, string | undefined>;
 
 const friendId = z.string().max(100).regex(/^[^|,]+\|[^,]*\|[^,]*$/);
 

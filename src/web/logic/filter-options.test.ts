@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { filterValue } from "../../shared/playlist-filter";
+import { filterValue, NAMED_FILTERS } from "../../shared/playlist-filter";
 import { filterLabel, filterOptions, offeredFriends, parseFilter, parseTeammate, friendChoices, pairsTogether, recapReset, teammateLabel, teammateMissing, toggleFriend, togetherInMatches } from "./filter-options";
 
 const flat = (groups: ReturnType<typeof filterOptions>) => groups.map((g) => [g.label, g.options.map((o) => `${o.value}=${o.label}`)]);
@@ -64,19 +64,20 @@ describe("filterOptions", () => {
     expect(flat(filterOptions([6, 8], "classic"))).toEqual([CLASSIC, ["Private", ["private=Private matches"]], ["Offline", ["8=Exhibition"]]]);
   });
 
-  test("an old value from a link is appended to the top group until it's retired", () => {
-    expect(flat(filterOptions([2], "everything"))).toEqual([[null, ["classic=Classic (2v2, 3v3)", "everything=Everything (excl. private)"]]]);
-    expect(flat(filterOptions([], "ranked"))).toEqual([[null, ["classic=Classic (2v2, 3v3)", "ranked=All ranked"]]]);
+  test("any value a link can pick shows exactly once, in its own place, with nothing played", () => {
+    const singles = [{ playlist: 11 }, { playlist: 10 }, { playlist: 17 }, { playlist: 26 }, { playlist: 8 }] as const;
+    for (const f of [...NAMED_FILTERS, ...singles]) {
+      const values = filterOptions([], f).flatMap((g) => g.options.map((o) => o.value));
+      expect(values.filter((v) => v === filterValue(f)), filterValue(f)).toHaveLength(1);
+    }
   });
 });
 
 describe("filterLabel", () => {
   test("a filter's name for a reader, outside the dropdown", () => {
-    expect(filterLabel("everything")).toBe("Everything (excl. private)");
-    expect(filterLabel("ranked")).toBe("All ranked");
     expect(filterLabel("private")).toBe("Private matches");
     expect(filterLabel("extra")).toBe("Extra modes");
-    expect(filterLabel("casual")).toBe("All casual");
+    expect(filterLabel("classic-casual")).toBe("Classic casual");
     expect(filterLabel({ playlist: 11 })).toBe("Ranked Doubles");
     expect(filterLabel({ playlist: 99 })).toBe("Unknown playlist (99)");
   });
@@ -234,7 +235,7 @@ describe("teammateMissing", () => {
 
 describe("filter in the URL", () => {
   test("a filter round-trips through its query value", () => {
-    for (const f of ["everything", "ranked", "casual", "extra", "private", "classic", "classic-ranked", "classic-casual", "duel", { playlist: 53 }, { playlist: 10 }] as const) {
+    for (const f of [...NAMED_FILTERS, { playlist: 53 }, { playlist: 10 }]) {
       expect(parseFilter(filterValue(f))).toEqual({ filter: f, bad: false });
     }
   });
@@ -243,14 +244,18 @@ describe("filter in the URL", () => {
     for (const id of ["65", "81", "34", "22"]) expect(parseFilter(id, "classic")).toEqual({ filter: "classic", bad: true });
   });
 
-  test("left out means everything; a bad value falls back to everything and says so", () => {
-    expect(parseFilter(null)).toEqual({ filter: "everything", bad: false });
-    expect(parseFilter("bogus")).toEqual({ filter: "everything", bad: true });
+  test("left out means classic; a bad value falls back to classic and says so", () => {
+    expect(parseFilter(null)).toEqual({ filter: "classic", bad: false });
+    expect(parseFilter("bogus")).toEqual({ filter: "classic", bad: true });
+  });
+
+  test("an old value from a link (everything, ranked, casual) is a bad value: the page default, flagged", () => {
+    for (const old of ["everything", "ranked", "casual"]) expect(parseFilter(old, "extra")).toEqual({ filter: "extra", bad: true });
   });
 
   test("a page's default filter stands in for a missing or bad value, never for a real one", () => {
-    expect(parseFilter(null, "ranked")).toEqual({ filter: "ranked", bad: false });
-    expect(parseFilter("bogus", "casual")).toEqual({ filter: "casual", bad: true });
-    expect(parseFilter("everything", "ranked")).toEqual({ filter: "everything", bad: false });
+    expect(parseFilter(null, "classic-ranked")).toEqual({ filter: "classic-ranked", bad: false });
+    expect(parseFilter("bogus", "classic-casual")).toEqual({ filter: "classic-casual", bad: true });
+    expect(parseFilter("duel", "classic-ranked")).toEqual({ filter: "duel", bad: false });
   });
 });

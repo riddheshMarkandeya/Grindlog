@@ -1,5 +1,8 @@
 // The only file that imports bun:sqlite, so the driver can be swapped behind `Db`.
-import { Database } from "bun:sqlite";
+import { Database, SQLiteError } from "bun:sqlite";
+
+/** Whether an error came from the database (a constraint, a lock, a trigger's RAISE), not from the code. */
+export const isDbError = (err: unknown): boolean => err instanceof SQLiteError;
 
 export type Param = string | number | bigint | boolean | null | Uint8Array;
 

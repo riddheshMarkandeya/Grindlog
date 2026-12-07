@@ -47,7 +47,7 @@ describe("settings store", () => {
     put("rollingWindow", "500");
     put("colour", '"red"');
     put("speed", '"mph"');
-    put("recapFilter", '"ranked"');
+    put("recapFilter", '"ltm"');
     const s = settings();
     s.get();
     expect(s.get()).toEqual({ ...DEFAULT_SETTINGS, speed: "mph" });
@@ -57,6 +57,59 @@ describe("settings store", () => {
       ["warn", "rollingWindow", "rejected"],
       ["warn", "theme", "bad_json"],
     ]);
+  });
+
+  describe("a default filter saved before v0.1.8", () => {
+    const put = (key: string, value: string) => storage.tracker.run("INSERT INTO settings (key, value) VALUES (?, ?)", key, value);
+    const stored = (key: string) => storage.tracker.get<{ value: string }>("SELECT value FROM settings WHERE key = ?", key)?.value;
+    const converted = () => logger.lines.filter((l) => l.event === "converted").map((l) => [l.level, l.fields]);
+
+    test("is converted once: served and rewritten under its new name, logged, and quiet after", () => {
+      put("recapFilter", '"ranked"');
+      put("trendsFilter", '"everything"');
+      expect(settings().get()).toMatchObject({ recapFilter: "classic-ranked", trendsFilter: "classic" });
+      expect(stored("recapFilter")).toBe('"classic-ranked"');
+      expect(stored("trendsFilter")).toBe('"classic"');
+      expect(converted()).toEqual([
+        ["info", { key: "recapFilter", from: "ranked", to: "classic-ranked" }],
+        ["info", { key: "trendsFilter", from: "everything", to: "classic" }],
+      ]);
+      expect(settings().get()).toMatchObject({ recapFilter: "classic-ranked", trendsFilter: "classic" });
+      expect(converted()).toHaveLength(2);
+      expect(logger.lines.filter((l) => l.event === "bad_stored")).toEqual([]);
+    });
+
+    test("casual becomes Classic casual; extra and private are kept as they are", () => {
+      put("recapFilter", '"casual"');
+      put("trendsFilter", '"extra"');
+      expect(settings().get()).toMatchObject({ recapFilter: "classic-casual", trendsFilter: "extra" });
+      expect(converted()).toEqual([["info", { key: "recapFilter", from: "casual", to: "classic-casual" }]]);
+      storage.tracker.run("DELETE FROM settings");
+      put("recapFilter", '"private"');
+      expect(settings().get().recapFilter).toBe("private");
+      expect(converted()).toHaveLength(1);
+    });
+
+    test("only the filter rows convert, and only by their own names", () => {
+      put("recapFilter", '"constructor"');
+      put("startPage", '"ranked"');
+      expect(settings().get()).toEqual(DEFAULT_SETTINGS);
+      expect(converted()).toEqual([]);
+      expect(logger.lines.filter((l) => l.event === "bad_stored").map((l) => l.fields.key)).toEqual(["recapFilter", "startPage"]);
+    });
+
+    test("a failed rewrite still serves the new value, logs once, and claims no conversion", () => {
+      put("recapFilter", '"ranked"');
+      storage.tracker.exec("CREATE TRIGGER no_update BEFORE UPDATE ON settings BEGIN SELECT RAISE(ABORT, 'nope'); END");
+      const s = settings();
+      expect(s.get().recapFilter).toBe("classic-ranked");
+      expect(s.get().recapFilter).toBe("classic-ranked");
+      expect(stored("recapFilter")).toBe('"ranked"');
+      expect(converted()).toEqual([]);
+      const failed = logger.lines.filter((l) => l.event === "convert_failed");
+      expect(failed.map((l) => [l.level, l.fields.key, l.fields.from, l.fields.to])).toEqual([["warn", "recapFilter", "ranked", "classic-ranked"]]);
+      expect(String(failed[0]?.fields.err)).toContain("nope");
+    });
   });
 
   test("a save is one transaction: a failing write leaves nothing half-saved", () => {

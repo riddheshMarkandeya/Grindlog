@@ -131,9 +131,9 @@ test("without the remarks the card still opens, leaves the mood out, and warns",
 });
 
 test("the label follows the filter; Escape or the backdrop closes the card, and focus returns to Share", async ({ page }) => {
-  await page.goto("/recap/e2e-seed-won?filter=ranked");
+  await page.goto("/recap/e2e-seed-won?filter=classic-ranked");
   await openCard(page);
-  await expect(shareDialog(page).locator("[data-part=filter]")).toHaveText("All ranked");
+  await expect(shareDialog(page).locator("[data-part=filter]")).toHaveText("Classic ranked");
   await page.keyboard.press("Escape");
   await expect(shareDialog(page)).toBeHidden();
   await expect(shareButton(page)).toBeFocused();

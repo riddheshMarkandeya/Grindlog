@@ -171,16 +171,16 @@ test("match cards get dense above 24 matches", () => {
 });
 
 test("a session's path carries the filter only when it isn't the default", () => {
-  expect(recapPath("ABC", "everything")).toBe("/recap/ABC?filter=everything");
+  expect(recapPath("ABC", "classic")).toBe("/recap/ABC?filter=classic");
   expect(recapPath("ABC", { playlist: 53 })).toBe("/recap/ABC?filter=53");
-  expect(recapPath(null, "ranked")).toBe("/recap?filter=ranked");
+  expect(recapPath(null, "classic-ranked")).toBe("/recap?filter=classic-ranked");
 });
 
 test("the teammate filter rides along encoded, left out for anyone", () => {
   const sam = { friends: ["Epic|sam|0"] };
-  expect(recapPath("ABC", "everything", "overview", sam)).toBe("/recap/ABC?filter=everything&with=Epic%7Csam%7C0");
-  expect(recapPath("ABC", "ranked", { match: "G" }, "solo")).toBe("/recap/ABC/match/G?filter=ranked&with=solo");
-  expect(recapPath(null, "ranked", "overview", "anyone")).toBe("/recap?filter=ranked");
+  expect(recapPath("ABC", "classic", "overview", sam)).toBe("/recap/ABC?filter=classic&with=Epic%7Csam%7C0");
+  expect(recapPath("ABC", "classic-ranked", { match: "G" }, "solo")).toBe("/recap/ABC/match/G?filter=classic-ranked&with=solo");
+  expect(recapPath(null, "classic-ranked", "overview", "anyone")).toBe("/recap?filter=classic-ranked");
 });
 
 test("a null filter leaves filter= out, so Recap opens on the Settings default", () => {
@@ -196,9 +196,9 @@ test("the friend line: matches with them in other modes, in this session or over
 });
 
 test("the matches page and a match's page, under the same filter", () => {
-  expect(recapPath("ABC", "everything", "matches")).toBe("/recap/ABC/matches?filter=everything");
-  expect(recapPath("ABC", "ranked", { match: "G/1 2" })).toBe("/recap/ABC/match/G%2F1%202?filter=ranked");
-  expect(recapPath("ABC", "everything", "overview")).toBe("/recap/ABC?filter=everything");
+  expect(recapPath("ABC", "classic", "matches")).toBe("/recap/ABC/matches?filter=classic");
+  expect(recapPath("ABC", "classic-ranked", { match: "G/1 2" })).toBe("/recap/ABC/match/G%2F1%202?filter=classic-ranked");
+  expect(recapPath("ABC", "classic", "overview")).toBe("/recap/ABC?filter=classic");
 });
 
 describe("flagLines", () => {
@@ -453,13 +453,13 @@ describe("highlights", () => {
 describe("keepDetailWhileWithChanges", () => {
   // The session detail's query key: ["session", key, filter, with].
   test("keeps the shown detail when only the With filter changed", () => {
-    expect(keepDetailWhileWithChanges(["session", "K1", "ranked", "anyone"], ["session", "K1", "ranked", "Epic|sam|0"])).toBe(true);
+    expect(keepDetailWhileWithChanges(["session", "K1", "classic-ranked", "anyone"], ["session", "K1", "classic-ranked", "Epic|sam|0"])).toBe(true);
   });
 
   test("waits for the session when the session or the playlist changed, or nothing was shown", () => {
-    expect(keepDetailWhileWithChanges(["session", "K1", "ranked", "anyone"], ["session", "K2", "ranked", "Epic|sam|0"])).toBe(false);
-    expect(keepDetailWhileWithChanges(["session", "K1", "ranked", "anyone"], ["session", "K1", "casual", "anyone"])).toBe(false);
-    expect(keepDetailWhileWithChanges(undefined, ["session", "K1", "ranked", "anyone"])).toBe(false);
+    expect(keepDetailWhileWithChanges(["session", "K1", "classic-ranked", "anyone"], ["session", "K2", "classic-ranked", "Epic|sam|0"])).toBe(false);
+    expect(keepDetailWhileWithChanges(["session", "K1", "classic-ranked", "anyone"], ["session", "K1", "classic-casual", "anyone"])).toBe(false);
+    expect(keepDetailWhileWithChanges(undefined, ["session", "K1", "classic-ranked", "anyone"])).toBe(false);
   });
 });
 
@@ -566,8 +566,7 @@ describe("notInViewFix", () => {
 
   test("the teammate filter holds it, the playlist pick doesn't: open its own playlist, same teammate", () => {
     expect(notInViewFix(match(DOUBLES, [SAM]), "duel", sam)).toEqual({ kind: "filter", filter: { playlist: DOUBLES }, teammate: sam, label: "Show it under Ranked Doubles" });
-    // Legacy values go through the same check.
-    expect(notInViewFix(match(6), "everything", "anyone")).toEqual({ kind: "filter", filter: "private", teammate: "anyone", label: "Show it under Private matches" });
+    expect(notInViewFix(match(6), "classic", "anyone")).toEqual({ kind: "filter", filter: "private", teammate: "anyone", label: "Show it under Private matches" });
   });
 
   test("neither holds it: its own playlist with anyone", () => {

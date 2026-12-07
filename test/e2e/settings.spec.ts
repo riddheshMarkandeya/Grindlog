@@ -166,10 +166,11 @@ test("the start page and each page's default filter; a filter in the URL still w
   // The button check retries until the current session has loaded, so the chip's absence after it is real.
   await expect(page.getByRole("button", { name: "Start new session" })).not.toHaveAttribute("aria-disabled", "true");
   await expect(page.getByText(/^This session: /)).toHaveCount(0);
+  // An old value from a link is a bad value now: the page's default stands in.
   await page.goto("/recap/e2e-first-a?filter=everything");
-  await expect(dropdown(page, "Playlist")).toHaveText("Everything (excl. private)");
+  await expect(dropdown(page, "Playlist")).toHaveText("Private matches");
   await page.goto("/trends?filter=ranked");
-  await expect(dropdown(page, "Playlist")).toHaveText("All ranked");
+  await expect(dropdown(page, "Playlist")).toHaveText("Extra modes");
 });
 
 test("an old filter value can't be saved as a default", async ({ request }) => {

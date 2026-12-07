@@ -2,20 +2,12 @@
 // the classic, duel and extra scopes; hidden playlists (LTMs, unmapped ids, tournaments) can't be
 // picked singly. Tilt's pool is every playlist but private (friends' lobbies) and offline (bot
 // games), so neither reaches its baseline.
-import { playlistInfo, type PlaylistGroup } from "./playlists";
+import { playlistInfo } from "./playlists";
 
-// The named filters other than the scopes; "extra" sits here only because SCOPE_FILTERS doesn't hold it.
-type GroupFilter = "ranked" | "casual" | "extra" | "private";
-export const SCOPE_FILTERS = ["classic", "classic-ranked", "classic-casual", "duel"] as const;
-export type ScopeFilter = (typeof SCOPE_FILTERS)[number];
-export type PlaylistFilter = "everything" | GroupFilter | ScopeFilter | { playlist: number };
-
-// "extra" is the Extra scope, not a group; Official Tournament has its own rank, so it isn't in "ranked".
-const GROUPS: Readonly<Record<Exclude<GroupFilter, "extra">, readonly PlaylistGroup[]>> = {
-  ranked: ["ranked"],
-  casual: ["casual"],
-  private: ["private"],
-};
+/** The filters with a name, in Settings' order; any other filter is one playlist. */
+export const NAMED_FILTERS = ["classic", "duel", "extra", "classic-ranked", "classic-casual", "private"] as const;
+export type NamedFilter = (typeof NAMED_FILTERS)[number];
+export type PlaylistFilter = NamedFilter | { playlist: number };
 
 const scopeOf = (id: number | null) => playlistInfo(id).scope;
 
@@ -31,14 +23,13 @@ export const inTiltPool = (id: number | null): boolean => !["private", "offline"
 /** Whether a playlist is hidden; a tournament reads as hidden until a real one is captured. */
 export const isHidden = (id: number | null): boolean => ["hidden", "tournament"].includes(scopeOf(id));
 
-/** The filter's query-string value: a group or scope name, or the playlist id. */
+/** The filter's query-string value: its name, or the playlist id. */
 export const filterValue = (f: PlaylistFilter): string => (typeof f === "object" ? String(f.playlist) : f);
 
-/** Whether a match's playlist is in the filter; an unmapped id counts only toward "everything". */
+/** Whether a match's playlist is in the filter; a hidden one is in none of the named filters. */
 export function inFilter(playlistId: number | null, f: PlaylistFilter): boolean {
   if (typeof f === "object") return playlistId === f.playlist;
-  if (f === "everything") return inTiltPool(playlistId);
-  const { group, scope, ranked } = playlistInfo(playlistId);
+  const { scope, ranked } = playlistInfo(playlistId);
   switch (f) {
     case "classic":
       return scope === "classic";
@@ -50,14 +41,14 @@ export function inFilter(playlistId: number | null, f: PlaylistFilter): boolean 
       return scope === "duel";
     case "extra":
       return scope === "extra";
-    default:
-      return group !== null && GROUPS[f].includes(group);
+    case "private":
+      return scope === "private";
   }
 }
 
 /**
  * The pick a link to one match opens under: its own playlist, or "private" for a friends' lobby (private
- * playlists are only picked as a group). Null for a hidden or tournament playlist, which can't be picked singly,
+ * playlists are only picked together). Null for a hidden or tournament playlist, which can't be picked singly,
  * and for a missing id.
  */
 export function matchFilter(playlistId: number | null): PlaylistFilter | null {

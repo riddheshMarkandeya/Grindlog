@@ -1,12 +1,21 @@
 // The settings rows in tracker.db: one JSON value per key, a missing key at its default. A row
 // that no longer parses falls back to its default and is logged, so it can't break the dashboard.
 import { DEFAULT_SETTINGS, settingFields, type SettingKey, type Settings, type SettingsPatch } from "../shared/schemas/settings";
-import type { Db } from "./db/sqlite";
+import type { NamedFilter } from "../shared/playlist-filter";
+import { isDbError, type Db } from "./db/sqlite";
 import { createOnce, type Logger } from "./log";
 
 const C = "settings";
 
 const isKey = (key: string): key is SettingKey => Object.hasOwn(settingFields, key);
+
+// Default filters saved before v0.1.8 under names the filters no longer have. Each is rewritten once, on
+// the first read, so no other code keeps these aliases; `extra` and `private` kept their names.
+const OLD_PAGE_FILTERS: Readonly<Record<string, NamedFilter>> = { everything: "classic", ranked: "classic-ranked", casual: "classic-casual" };
+const FILTER_KEYS: readonly SettingKey[] = ["recapFilter", "trendsFilter"];
+
+const oldFilter = (key: SettingKey, raw: unknown): NamedFilter | undefined =>
+  FILTER_KEYS.includes(key) && typeof raw === "string" && Object.hasOwn(OLD_PAGE_FILTERS, raw) ? OLD_PAGE_FILTERS[raw] : undefined;
 
 export function createSettings({ tracker, logger }: { tracker: Db; logger: Logger }) {
   // Read on every scoped query (for the account), so each bad row is logged once per run.
@@ -14,6 +23,18 @@ export function createSettings({ tracker, logger }: { tracker: Db; logger: Logge
   const bad = (key: string, reason: "unknown_key" | "bad_json" | "rejected") => {
     once(`${key}|${reason}`, () => { logger.warn(C, "bad_stored", { key, reason }); });
   };
+
+  /** Rewrites an old default filter's row; a failed write is retried on the next read, and logged once per run. */
+  function convert(key: SettingKey, from: string, to: string): void {
+    try {
+      tracker.run("UPDATE settings SET value = ? WHERE key = ?", JSON.stringify(to), key);
+    } catch (err) {
+      if (!isDbError(err)) throw err;
+      once(`${key}|convert_failed`, () => { logger.warn(C, "convert_failed", { key, from, to, err }); });
+      return;
+    }
+    logger.info(C, "converted", { key, from, to });
+  }
 
   function get(): Settings {
     const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
@@ -28,6 +49,11 @@ export function createSettings({ tracker, logger }: { tracker: Db; logger: Logge
       } catch {
         bad(key, "bad_json");
         continue;
+      }
+      const to = oldFilter(key, raw);
+      if (to !== undefined) {
+        convert(key, raw as string, to);
+        raw = to;
       }
       const parsed = settingFields[key].safeParse(raw);
       if (parsed.success) out[key] = parsed.data;

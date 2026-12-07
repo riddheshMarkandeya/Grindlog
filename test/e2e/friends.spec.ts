@@ -44,20 +44,20 @@ test("a session with no friend: With is disabled, and a link naming one goes bac
   await page.goto("/recap/e2e-nofr-a");
   await expect(withButton(page)).toBeDisabled();
 
-  await page.goto(`/recap/e2e-nofr-a?filter=everything&with=${SAM}`);
-  await expect(page).toHaveURL(/\/recap\/e2e-nofr-a\?filter=everything$/);
+  await page.goto(`/recap/e2e-nofr-a?filter=classic&with=${SAM}`);
+  await expect(page).toHaveURL(/\/recap\/e2e-nofr-a\?filter=classic$/);
   await expect(bug(page, "1 win, 1 loss")).toBeVisible();
   await expect(withButton(page)).toHaveText("Anyone");
 
   // Soloqueue stays, as paging under it lands on sessions like this one, and can go back to Anyone.
-  await page.goto("/recap/e2e-nofr-a?filter=everything&with=solo");
+  await page.goto("/recap/e2e-nofr-a?filter=classic&with=solo");
   await expect(bug(page, "1 win, 1 loss")).toBeVisible();
   await expect(page).toHaveURL(/with=solo$/);
   await expect(withButton(page)).toBeEnabled();
 });
 
 test("a playlist without the friend resets With, and focus stays on the playlist dropdown", async ({ page }) => {
-  await page.goto(`/recap/e2e-fr-00?filter=everything&with=${SAM}`);
+  await page.goto(`/recap/e2e-fr-00?filter=classic&with=${SAM}`);
   await expect(bug(page, "2 wins, 2 losses")).toBeVisible();
   const playlist = dropdown(page, "Playlist");
   await pick(page, "Playlist", "Ranked Doubles");
@@ -88,7 +88,7 @@ test("the share card's label names the playlist pick, then the friend by nicknam
 });
 
 test("under With the duo line takes the quip, and ↻ gives another duo line", async ({ page }) => {
-  await page.goto(`/recap/e2e-fr-00?filter=everything&with=${SAM}`);
+  await page.goto(`/recap/e2e-fr-00?filter=classic&with=${SAM}`);
   const again = page.getByRole("button", { name: "Another remark" });
   // The quip alone: the mood line, which holds ↻, changes on a reroll too.
   const quip = page.locator("p").filter({ has: again }).locator("xpath=following-sibling::p");
@@ -122,7 +122,7 @@ test("Trends lists only friends ever on your team (not Opal); picking one goes i
 
 test("at 320px the bars with both filters fit without a sideways scroll", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  for (const path of [`/recap/e2e-fr-00?filter=everything&with=${SAM}`, `/trends?kind=all&with=${SAM}`]) {
+  for (const path of [`/recap/e2e-fr-00?filter=classic&with=${SAM}`, `/trends?kind=all&with=${SAM}`]) {
     await page.goto(path);
     await expect(withButton(page)).toBeVisible();
     await expect(dropdown(page, "Playlist")).toBeVisible();
@@ -131,7 +131,7 @@ test("at 320px the bars with both filters fit without a sideways scroll", async 
 });
 
 test("axe: the recap and Trends under With, in every theme", async ({ page }) => {
-  for (const path of [`/recap/e2e-fr-00?filter=everything&with=${SAM}`, "/recap/e2e-nofr-a", `/trends?kind=all&with=${SAM}`]) {
+  for (const path of [`/recap/e2e-fr-00?filter=classic&with=${SAM}`, "/recap/e2e-nofr-a", `/trends?kind=all&with=${SAM}`]) {
     await page.goto(path);
     await expect(withButton(page)).toBeVisible();
     for (const theme of THEMES) {

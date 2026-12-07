@@ -33,10 +33,10 @@ test("all accounts first, then each confirmed id by its latest name and platform
 });
 
 test("a switch on an older session's URL lands on the latest session, with its filter, not the gone notice", async ({ page }) => {
-  await page.goto("/recap/e2e-long-00?filter=ranked");
+  await page.goto("/recap/e2e-long-00?filter=classic-ranked");
   await expect(session(page)).toHaveAttribute("data-session", "e2e-long-00");
   await pick(page, "Account", ALT_LABEL);
-  await expect(page).toHaveURL(/\/recap\/e2e-alt-0\?filter=ranked$/);
+  await expect(page).toHaveURL(/\/recap\/e2e-alt-0\?filter=classic-ranked$/);
   await expect(page.getByText("This session isn't here any more.")).toBeHidden();
 });
 

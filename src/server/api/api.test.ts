@@ -173,7 +173,7 @@ describe("endpoints", () => {
     expect(await get(statusSchema, "/api/status")).toEqual(status);
     const list = await get(sessionsResponse, "/api/sessions?from=2026-10-01&to=2026-10-31");
     expect(list).toMatchObject({ sessions: [{ key: "A", matches: 2, wins: 1, losses: 1 }], currentKey: "A" });
-    expect((await get(monthsResponse, "/api/sessions/months?before=2026-12-01&filter=ranked")).months).toEqual([{ month: "2026-10", sessions: 1, wins: 1, losses: 1 }]);
+    expect((await get(monthsResponse, "/api/sessions/months?before=2026-12-01&filter=classic-ranked")).months).toEqual([{ month: "2026-10", sessions: 1, wins: 1, losses: 1 }]);
     expect(await get(currentResponse, "/api/sessions/current")).toMatchObject({ running: true, session: { key: "A" } });
     const detail = await get(sessionDetailResponse, "/api/sessions/A?filter=13");
     expect(detail.matches.map((m) => m.guid)).toEqual(["A", "B"]);
@@ -247,11 +247,11 @@ describe("endpoints", () => {
 });
 
 describe("latest session", () => {
-  test("the newest session under the filter, or null; a private-only one is skipped by everything", async () => {
+  test("the newest session under the filter, or null; a private-only one is skipped by classic", async () => {
     const latest = async (filter: string) => (await get(latestResponse, `/api/sessions/latest?filter=${filter}`)).session?.key ?? null;
     expect(await latest("private")).toBeNull();
     createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 }).save(record("C", T0 + 60 * MIN, {}, { endedAt: T0 + 65 * MIN, playlistId: 6 }));
-    expect(await latest("everything")).toBe("A");
+    expect(await latest("classic")).toBe("A");
     expect(await latest("private")).toBe("C");
   });
 
@@ -279,23 +279,23 @@ describe("session break", () => {
 });
 
 describe("remarks", () => {
-  const reroll = (key: string, headers: Record<string, string> = { [REQUEST_HEADER]: "1" }) => fetch(url(`/api/sessions/${key}/remarks/reroll?filter=ranked`), { method: "POST", headers });
+  const reroll = (key: string, headers: Record<string, string> = { [REQUEST_HEADER]: "1" }) => fetch(url(`/api/sessions/${key}/remarks/reroll?filter=classic-ranked`), { method: "POST", headers });
 
   test("a revisit gets the same lines, a reroll new ones that stick", async () => {
-    const first = await get(remarksResponse, "/api/sessions/A/remarks?filter=ranked");
+    const first = await get(remarksResponse, "/api/sessions/A/remarks?filter=classic-ranked");
     expect(first.mood.band).toBe("short");
-    expect(await get(remarksResponse, "/api/sessions/A/remarks?filter=ranked")).toEqual(first);
+    expect(await get(remarksResponse, "/api/sessions/A/remarks?filter=classic-ranked")).toEqual(first);
     const res = await reroll("A");
     expect(res.status).toBe(200);
     const rolled = remarksResponse.parse(await res.json());
     expect(rolled.mood.text).not.toBe(first.mood.text);
-    expect(await get(remarksResponse, "/api/sessions/A/remarks?filter=ranked")).toEqual(rolled);
+    expect(await get(remarksResponse, "/api/sessions/A/remarks?filter=classic-ranked")).toEqual(rolled);
     expect(logger.events().filter((e) => e === "remarks/remark_picked")).toHaveLength(2);
   });
 
   test("404 for an unknown session or nothing under the filter; 403 for a reroll without the header; 400 for a bad filter", async () => {
     expect((await fetch(url("/api/sessions/nope/remarks"))).status).toBe(404);
-    expect((await fetch(url("/api/sessions/A/remarks?filter=casual"))).status).toBe(404);
+    expect((await fetch(url("/api/sessions/A/remarks?filter=classic-casual"))).status).toBe(404);
     expect((await reroll("nope")).status).toBe(404);
     expect((await reroll("A", {})).status).toBe(403);
     expect((await fetch(url("/api/sessions/A/remarks?filter=bogus"))).status).toBe(400);

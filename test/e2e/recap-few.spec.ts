@@ -11,7 +11,7 @@ test.afterEach(({ consoleErrors }) => {
 const team = (page: Page, name: string | RegExp) => page.locator("div").filter({ has: page.getByRole("heading", { level: 3, name, exact: true }) }).last();
 
 test("a match with you on no team names the game's teams, in no side colour", async ({ page }) => {
-  await page.goto("/recap/e2e-few-a/match/e2e-few-noteam?filter=everything");
+  await page.goto("/recap/e2e-few-a/match/e2e-few-noteam?filter=classic");
   await expect(page.getByRole("heading", { name: "Blue team · won" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Orange team", exact: true })).toBeVisible();
   await expect(team(page, "Blue team · won")).not.toHaveClass(/blue/);
@@ -24,7 +24,7 @@ test("a match with you on no team names the game's teams, in no side colour", as
 });
 
 test("a match with you on a team keeps the side colour, so the check above can fail", async ({ page }) => {
-  await page.goto("/recap/e2e-few-a/match/e2e-few-a?filter=everything");
+  await page.goto("/recap/e2e-few-a/match/e2e-few-a?filter=classic");
   await expect(team(page, /^Your team/)).toHaveClass(/blue/);
   await expect(team(page, /^Opponents/)).toHaveClass(/orange/);
 });

@@ -9,7 +9,7 @@ test.afterEach(({ consoleErrors }) => {
 });
 
 test("an empty history says there's not enough data yet, under any filter", async ({ page }) => {
-  for (const path of ["/recap", "/recap?filter=ranked"]) {
+  for (const path of ["/recap", "/recap?filter=classic-ranked"]) {
     await page.goto(path);
     await expect(page.getByText(/^Not enough data yet\./)).toBeVisible();
     // Hidden: the header tab already shows the page's name.

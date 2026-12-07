@@ -179,16 +179,15 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     const month = monthOf(day);
     const rows = reader.readMyMatches({ guids: session.guids }).filter(played);
     const matches = rows.filter(yours(filter, teammate));
-    // Not in the filter too: legacy "everything" and a pick of one hidden playlist list them among `matches`.
-    const uncounted = rows.filter((r) => isHidden(r.playlistId) && withTeammate(r.friends, teammate) && !inFilter(r.playlistId, filter));
+    // No filter holds a hidden match: the named ones leave them out, and filterParam rejects a hidden playlist id.
+    const uncounted = rows.filter((r) => isHidden(r.playlistId) && withTeammate(r.friends, teammate));
     const withElsewhere = elsewhere(rows, filter, teammate);
     if (uncounted.length) logger.info(C, "session_uncounted", { key, filter: filterValue(filter), uncounted: uncounted.length });
     if (withElsewhere) logger.info(C, "session_with_elsewhere", { key, filter: filterValue(filter), withElsewhere });
     // The baseline reads only the window before this session, not all history.
     const before = reader.readMyMatches({ from: daysBefore(session.startedAt, BASELINE_DAYS), to: session.startedAt }).filter(yours(filter, teammate));
-    // Under the playlist filter only, so a friend offered in the dropdown never filters to nothing. Scope picks
-    // leave hidden matches out, so nobody is offered for matches that count toward nothing; filters that list
-    // them (legacy everything, one hidden playlist) offer their friends.
+    // Under the playlist filter only, so a friend offered in the dropdown never filters to nothing. No filter
+    // holds a hidden match, so nobody is offered for matches that count toward nothing.
     const present = new Set(rows.filter(yours(filter)).flatMap((m) => m.friends));
     // The teammate filter's friends are broken out in Contribution; anyone and solo break out nobody.
     const ids = typeof teammate === "object" ? teammate.friends : [];

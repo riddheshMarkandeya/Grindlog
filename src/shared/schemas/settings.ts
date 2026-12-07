@@ -1,11 +1,12 @@
 // The dashboard's settings: one value each, read when a page renders or a query runs. Stored in
 // tracker.db's settings table, one JSON row per key; a key with no row has its default.
 import { z } from "zod";
+import { NAMED_FILTERS } from "../playlist-filter";
 import { ROLLING_WINDOW } from "../trends";
 
 export const THEMES = ["carbon", "slate", "oled"] as const;
-/** The filters Settings offers as a page's default, in the rows' order: the dropdown's entries, flattened. */
-export const pageFilter = z.enum(["classic", "duel", "extra", "classic-ranked", "classic-casual", "private"]);
+/** The filters Settings offers as a page's default: every named filter, in the rows' order. */
+export const pageFilter = z.enum(NAMED_FILTERS);
 /** The `account` setting's value for every account together. */
 export const ALL_ACCOUNTS = "all";
 const rollingWindow = z.number().int().min(5).max(100);

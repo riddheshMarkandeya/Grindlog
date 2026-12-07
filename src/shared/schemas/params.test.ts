@@ -29,7 +29,7 @@ describe("teammateParam", () => {
   });
 
   test("rides along on the page params", () => {
-    expect(filterOnly.parse({ with: "solo" })).toEqual({ filter: "everything", with: "solo" });
+    expect(filterOnly.parse({ with: "solo" })).toEqual({ filter: "classic", with: "solo" });
     expect(sessionsParams.parse({ from: "2026-01-01", to: "2026-01-02" }).with).toBe("anyone");
     expect(monthsParams.parse({ before: "2026-01-01", with: "Epic|sam|0" }).with).toEqual({ friends: ["Epic|sam|0"] });
     expect(periodParams.parse({ kind: "all", with: "solo" }).with).toBe("solo");
@@ -38,36 +38,31 @@ describe("teammateParam", () => {
 });
 
 describe("filterParam", () => {
-  test("a group, a playlist id, or everything by default", () => {
-    expect(filterParam.parse("ranked")).toBe("ranked");
-    expect(filterParam.parse("private")).toBe("private");
-    expect(filterParam.parse("everything")).toBe("everything");
-    expect(filterParam.parse("casual")).toBe("casual");
-    expect(filterParam.parse("extra")).toBe("extra");
-    expect(filterParam.parse("classic")).toBe("classic");
+  test("a named filter, a playlist id, or classic by default", () => {
+    for (const named of ["classic", "duel", "extra", "classic-ranked", "classic-casual", "private"]) expect(filterParam.parse(named)).toBe(named);
     expect(filterParam.parse("13")).toEqual({ playlist: 13 });
-    expect(filterParam.parse(undefined)).toBe("everything");
-    for (const bad of ["Ranked", "-1", "1.5", "1e3", "", "99999999999"]) expect(filterParam.safeParse(bad).success, bad).toBe(false);
+    expect(filterParam.parse(undefined)).toBe("classic");
+    for (const bad of ["everything", "ranked", "casual", "Ranked", "-1", "1.5", "1e3", "", "99999999999"]) expect(filterParam.safeParse(bad).success, bad).toBe(false);
   });
 });
 
 describe("page params", () => {
   test("sessions: from and to are days, from no later than to", () => {
-    expect(sessionsParams.parse({ from: "2026-10-01", to: "2026-10-14" })).toEqual({ filter: "everything", with: "anyone", from: "2026-10-01", to: "2026-10-14" });
+    expect(sessionsParams.parse({ from: "2026-10-01", to: "2026-10-14" })).toEqual({ filter: "classic", with: "anyone", from: "2026-10-01", to: "2026-10-14" });
     expect(sessionsParams.safeParse({ from: "2026-10-01", to: "2026-10-01" }).success).toBe(true);
     expect(sessionsParams.safeParse({ from: "2026-10-15", to: "2026-10-14" }).success).toBe(false);
     expect(sessionsParams.safeParse({ from: "2026-10-01" }).success).toBe(false);
   });
 
   test("months: a before day", () => {
-    expect(monthsParams.parse({ before: "2026-10-01", filter: "casual" })).toEqual({ before: "2026-10-01", filter: "casual", with: "anyone" });
+    expect(monthsParams.parse({ before: "2026-10-01", filter: "classic-casual" })).toEqual({ before: "2026-10-01", filter: "classic-casual", with: "anyone" });
     expect(monthsParams.safeParse({}).success).toBe(false);
   });
 
   test("period: one shape per kind, giving a PeriodSpec", () => {
-    expect(periodParams.parse({ kind: "week", day: "2026-10-21" })).toEqual({ spec: { kind: "week", day: "2026-10-21" }, filter: "everything", with: "anyone", window: 20 });
-    expect(periodParams.parse({ kind: "season", season: "2", filter: "ranked" })).toEqual({ spec: { kind: "season", id: 2 }, filter: "ranked", with: "anyone", window: 20 });
-    expect(periodParams.parse({ kind: "last30" })).toEqual({ spec: { kind: "last30" }, filter: "everything", with: "anyone", window: 20 });
+    expect(periodParams.parse({ kind: "week", day: "2026-10-21" })).toEqual({ spec: { kind: "week", day: "2026-10-21" }, filter: "classic", with: "anyone", window: 20 });
+    expect(periodParams.parse({ kind: "season", season: "2", filter: "classic-ranked" })).toEqual({ spec: { kind: "season", id: 2 }, filter: "classic-ranked", with: "anyone", window: 20 });
+    expect(periodParams.parse({ kind: "last30" })).toEqual({ spec: { kind: "last30" }, filter: "classic", with: "anyone", window: 20 });
     for (const bad of [{ kind: "week" }, { kind: "season" }, { kind: "season", season: "x" }, { kind: "season", season: "1.5" }, { kind: "decade" }, {}]) {
       expect(periodParams.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }

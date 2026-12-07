@@ -18,7 +18,7 @@ test.afterEach(({ consoleErrors }) => {
 });
 
 for (const [where, path, never] of [
-  ["Recap", "/recap/e2e-trio-0?filter=everything", "Not on your team with Kim this session"],
+  ["Recap", "/recap/e2e-trio-0?filter=classic", "Not on your team with Kim this session"],
   ["Trends", "/trends?kind=all", "Not enough matches with Kim on your team"],
 ] as const) {
   test(`${where}: two ticks make a trio, the list stays open, and friends who can't join are greyed with why`, async ({ page }) => {
@@ -108,7 +108,7 @@ test("Recap while a tick loads: the old With's matches don't grey anyone but the
   };
 
   // From Soloqueue (no friend in its matches), greying from them would wrongly grey Lee.
-  await page.goto("/recap/e2e-trio-0?filter=everything&with=solo");
+  await page.goto("/recap/e2e-trio-0?filter=classic&with=solo");
   let release = await hold(KIM);
   await withButton(page).click();
   await option(page, "Kim").click();
@@ -119,7 +119,7 @@ test("Recap while a tick loads: the old With's matches don't grey anyone but the
   await page.keyboard.press("Escape");
 
   // From Anyone, Share (which would carry Anyone's stats under "with Kim") hides until Kim's land.
-  await page.goto("/recap/e2e-trio-0?filter=everything");
+  await page.goto("/recap/e2e-trio-0?filter=classic");
   await expect(share).toBeVisible();
   release = await hold(KIM);
   await withButton(page).click();
@@ -132,7 +132,7 @@ test("Recap while a tick loads: the old With's matches don't grey anyone but the
 
 test("at 320px the open list fits the viewport", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  for (const path of ["/recap/e2e-trio-0?filter=everything", "/trends?kind=all"]) {
+  for (const path of ["/recap/e2e-trio-0?filter=classic", "/trends?kind=all"]) {
     await page.goto(path);
     await withButton(page).click();
     const box = await page.getByRole("listbox").boundingBox();

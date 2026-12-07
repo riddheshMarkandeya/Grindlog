@@ -1,7 +1,7 @@
 // The playlist dropdown, the same on Recap and Trends: only what was played, no counts. The
 // filter lives in the query string as its API value.
 import { playlistInfo, type PlaylistScope } from "../../shared/playlists";
-import { filterValue, type PlaylistFilter } from "../../shared/playlist-filter";
+import { filterValue, type NamedFilter, type PlaylistFilter } from "../../shared/playlist-filter";
 import { filterParam, teammateParam } from "../../shared/schemas/params";
 import { pairKey, type TeammateFilter } from "../../shared/teammate-filter";
 
@@ -16,7 +16,7 @@ export interface FilterGroup {
 }
 
 /** The filter a query value names; left out is the fallback (the page's default), a bad value is the fallback and `bad`. */
-export function parseFilter(value: string | null, fallback: PlaylistFilter = "everything"): { filter: PlaylistFilter; bad: boolean } {
+export function parseFilter(value: string | null, fallback: PlaylistFilter = "classic"): { filter: PlaylistFilter; bad: boolean } {
   if (value === null) return { filter: fallback, bad: false };
   const parsed = filterParam.safeParse(value);
   return parsed.success ? { filter: parsed.data, bad: false } : { filter: fallback, bad: true };
@@ -123,11 +123,7 @@ const LABELS = {
   "classic-ranked": "Classic ranked",
   "classic-casual": "Classic casual",
   private: "Private matches",
-  // Old values, still reachable through links until they're retired.
-  everything: "Everything (excl. private)",
-  ranked: "All ranked",
-  casual: "All casual",
-} satisfies Record<Exclude<PlaylistFilter, object>, string>;
+} satisfies Record<NamedFilter, string>;
 
 /** A filter's name where no dropdown is beside it to explain it. */
 export function filterLabel(filter: PlaylistFilter): string {
@@ -140,7 +136,7 @@ interface Candidate {
   shows: boolean;
 }
 
-const entry = (f: Exclude<PlaylistFilter, object>, shows: boolean): Candidate => ({ option: { value: f, label: LABELS[f] }, shows });
+const entry = (f: NamedFilter, shows: boolean): Candidate => ({ option: { value: f, label: LABELS[f] }, shows });
 const rankedFirst = (a: number, b: number) => Number(playlistInfo(b).ranked) - Number(playlistInfo(a).ranked) || a - b;
 
 /**
@@ -170,10 +166,7 @@ export function filterOptions(present: readonly number[], selected: PlaylistFilt
     { label: "Private", candidates: [entry("private", played("private").length > 0), ...singles("private", false)] },
     { label: "Offline", candidates: singles("offline", true) },
   ];
-  const groups = sections
+  return sections
     .map(({ label, candidates }) => ({ label, options: candidates.filter((c) => c.shows || c.option.value === value).map((c) => c.option) }))
     .filter((g) => g.options.length > 0);
-  // An old value (everything, ranked, casual) has no place of its own until it's retired.
-  if (!groups.some((g) => g.options.some((o) => o.value === value))) groups[0]?.options.push({ value, label: filterLabel(selected) });
-  return groups;
 }
