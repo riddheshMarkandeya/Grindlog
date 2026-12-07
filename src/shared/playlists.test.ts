@@ -3,33 +3,33 @@ import { PLAYLISTS, TIMELINE_PLAYLISTS, isMapped, playlistInfo, type PlaylistSco
 
 describe("playlistInfo", () => {
   test("known ids", () => {
-    expect(playlistInfo(13)).toEqual({ name: "Ranked Standard", group: "ranked", scope: "classic", ranked: true });
-    expect(playlistInfo(2)).toEqual({ name: "Doubles", group: "casual", scope: "classic", ranked: false });
-    expect(playlistInfo(6)).toEqual({ name: "Private Match", group: "private", scope: "private", ranked: false });
-    expect(playlistInfo(27)).toEqual({ name: "Ranked Hoops", group: "ranked", scope: "extra", ranked: true });
-    expect(playlistInfo(38)).toMatchObject({ group: "ltm", scope: "hidden", ranked: false });
+    expect(playlistInfo(13)).toEqual({ name: "Ranked Standard", scope: "classic", ranked: true });
+    expect(playlistInfo(2)).toEqual({ name: "Doubles", scope: "classic", ranked: false });
+    expect(playlistInfo(6)).toEqual({ name: "Private Match", scope: "private", ranked: false });
+    expect(playlistInfo(27)).toEqual({ name: "Ranked Hoops", scope: "extra", ranked: true });
+    expect(playlistInfo(38)).toMatchObject({ scope: "hidden", ranked: false });
   });
 
   test("4 is Casual Quads, not Chaos: the id was reused (seen live)", () => {
-    expect(playlistInfo(4)).toEqual({ name: "Casual Quads", group: "casual", scope: "extra", ranked: false });
+    expect(playlistInfo(4)).toEqual({ name: "Casual Quads", scope: "extra", ranked: false });
   });
 
   test("53 is Honor Duel: a 1v1 seen live, named by the user", () => {
-    expect(playlistInfo(53)).toEqual({ name: "Honor Duel", group: "extra", scope: "duel", ranked: false });
+    expect(playlistInfo(53)).toEqual({ name: "Honor Duel", scope: "duel", ranked: false });
   });
 
   test("63 is Ranked Heatseeker: a 2v2 seen live, named by the user", () => {
-    expect(playlistInfo(63)).toEqual({ name: "Ranked Heatseeker", group: "ranked", scope: "extra", ranked: true });
+    expect(playlistInfo(63)).toEqual({ name: "Ranked Heatseeker", scope: "extra", ranked: true });
   });
 
-  test("an unknown id, or none, names itself, is hidden and has no group or ranked flag", () => {
-    expect(playlistInfo(999)).toEqual({ name: "Unknown playlist (999)", group: null, scope: "hidden", ranked: null });
-    expect(playlistInfo(null)).toEqual({ name: "Unknown playlist", group: null, scope: "hidden", ranked: null });
+  test("an unknown id, or none, names itself, is hidden and has no ranked flag", () => {
+    expect(playlistInfo(999)).toEqual({ name: "Unknown playlist (999)", scope: "hidden", ranked: null });
+    expect(playlistInfo(null)).toEqual({ name: "Unknown playlist", scope: "hidden", ranked: null });
   });
 
   test("menu states are not playlists", () => {
-    expect(playlistInfo(0).group).toBeNull();
-    expect(playlistInfo(-2).group).toBeNull();
+    expect(isMapped(0)).toBe(false);
+    expect(isMapped(-2)).toBe(false);
   });
 });
 
@@ -54,8 +54,8 @@ describe("scope per id", () => {
     for (const id of Object.values(EXPECTED).flat()) expect(PLAYLISTS[id]).toBeDefined();
   });
 
-  test("Rocket Labs 16 is hidden though its group is extra", () => {
-    expect(playlistInfo(16)).toMatchObject({ group: "extra", scope: "hidden" });
+  test("Rocket Labs 16 is hidden (retired)", () => {
+    expect(playlistInfo(16)).toMatchObject({ name: "Rocket Labs", scope: "hidden" });
   });
 });
 

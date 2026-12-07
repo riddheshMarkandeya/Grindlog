@@ -66,7 +66,7 @@ export type Mode = (typeof MODE_ORDER)[number];
 /** Standard soccar with a teammate, by playlist id: Doubles, Standard, Casual Quads, and ranked. */
 const ONLINE_SIZE: Readonly<Record<number, Mode>> = { 2: "2", 3: "3", 4: "4", 11: "2", 12: "3", 13: "3" };
 
-export const isPrivate = (m: Pick<LobbyMatch, "playlistId">) => playlistInfo(m.playlistId).group === "private";
+export const isPrivate = (m: Pick<LobbyMatch, "playlistId">) => playlistInfo(m.playlistId).scope === "private";
 
 export function modeOf(m: Pick<LobbyMatch, "playlistId" | "sizes">): Mode | null {
   if (isPrivate(m)) {

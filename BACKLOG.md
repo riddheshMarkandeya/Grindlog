@@ -9,7 +9,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
 2. Playlist scope build: WP1–WP10 in the item below, in order (the map is frozen). WP1 (thin baseline gate), WP2 (scope model), WP3 (current and latest session), WP4 (dropdown, Settings rows,
-   Classic defaults), WP5 (Clutch and Tilt), WP6 (hidden rows in sessions), WP7 (links and labels) and WP8 (Friends) are done. Next: WP9, remove `everything`.
+   Classic defaults), WP5 (Clutch and Tilt), WP6 (hidden rows in sessions), WP7 (links and labels), WP8 (Friends) and WP9 (remove `everything`) are done. Next: WP10, the tournament check.
 3. Demo stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
@@ -140,9 +140,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   and Extra apart; LTMs, unmapped ids and tournaments are hidden. It's a read-side rule, so nothing is deleted.
   Take the WPs in order. Each is planned in its own session from the map's Decisions and its Notes (build notes,
   then the final build order with each WP's rule bumps):
-  - **[refactor, Med, Standard]** WP9 Remove `everything`, the old values and `group` (about 170 test hits).
-    Remove the dropdown's top-group fallback for old values (`filterOptions`) and their labels. (`linkPick`'s
-    playlist-id fallback went in WP4, once `extra` took the scope meaning.)
   - **[feature, Low, Standard]** WP10 Tournament check (`tournament_playlist`), its Watch item, and the
     `TIMELINE_PLAYLISTS` comment.
 - [ ] **[feature, Med, Standard]** Demo stats (user, 2026-11-26). The `Demolish` statfeed names the attacker

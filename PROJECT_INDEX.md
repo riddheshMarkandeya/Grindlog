@@ -164,7 +164,7 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   Scheduler End (it ends the whole tree).
 - `docs/decisions/2026-10-21-query-sessions-baseline.md`: sessions cut at read time over every
   match, key = first match's GUID; baseline = 30 days before the session; "everything" leaves out
-  private and offline.
+  private and offline (since replaced: filters default to Classic under the playlist scope map).
 - `docs/decisions/2026-10-20-raw-thinning.md`: retention thins old UpdateStates and keeps every
   other event; dense outputs snapshotted; flagged matches kept whole; dense rules in the registry.
 - `docs/decisions/2026-10-20-rule-registry-versions.md`: one rule registry generates the

@@ -4,7 +4,7 @@
 // recompute; recompute catches them per match.
 import type { Db } from "../db/sqlite";
 import type { Logger } from "../log";
-import { ignoredPlaylist, playlistInfo } from "../../shared/playlists";
+import { ignoredPlaylist, isMapped } from "../../shared/playlists";
 import { PLAYER_EXTRAS } from "../recorder/extras";
 import type { Clock } from "../recorder/play";
 import type { MatchRecord } from "./record";
@@ -74,7 +74,7 @@ export function createRecordWriter({ tracker, logger, now = Date.now }: RecordWr
   const unknownPlaylists = new Set<number | null>();
 
   function reportUnknownPlaylist({ match, players }: MatchRecord): void {
-    if (playlistInfo(match.playlistId).group !== null || unknownPlaylists.has(match.playlistId)) return;
+    if (isMapped(match.playlistId) || unknownPlaylists.has(match.playlistId)) return;
     unknownPlaylists.add(match.playlistId);
     const teamSizes: number[] = [];
     for (const p of players) if (p.teamNum !== null) teamSizes[p.teamNum] = (teamSizes[p.teamNum] ?? 0) + 1;
