@@ -189,14 +189,14 @@ Each scoreboard stat is the last state before MatchEnded raised to its highest v
 - **Evidence**: In two real matches a shot under 0.5 s before MatchEnded reached the scoreboard only afterwards; teardown states can carry reset counters, so the highest value is kept.
 - **Decided in**: `docs/decisions/2026-10-20-match-records-per-player.md`, `docs/plans/2026-10-20-wp4a-match-records.md`
 
-### `statfeed_counts` · v1 · recorded
+### `statfeed_counts` · v2 · recorded
 
-Each StatfeedEvent counts once for its resolved target, by event name; one whose target doesn't resolve is counted apart.
+Each StatfeedEvent counts once for its resolved target, by event name; one whose target doesn't resolve is counted apart, and so is a Demolish whose victim (SecondaryTarget) is missing or doesn't resolve.
 
 - **Checks**: `statfeed_resolved`, `statfeed_matches_scoreboard`
 - **Writes**: `match_player_statfeed.count`
-- **Evidence**: The statfeed matched the scoreboard on every captured match recorded from its start.
-- **Decided in**: `docs/decisions/2026-10-20-match-records-per-player.md`, `docs/plans/2026-10-20-wp4a-match-records.md`
+- **Evidence**: The statfeed matched the scoreboard on every captured match recorded from its start. Every real Demolish has a SecondaryTarget, and all 1,049 attackers and victims on 455 release-install matches resolved (1,115 demos on 471 dev-install matches too).
+- **Decided in**: `docs/decisions/2026-10-20-match-records-per-player.md`, `docs/plans/2026-10-20-wp4a-match-records.md`, `docs/plans/2026-12-07-demo-stats.md`
 
 ### `end_kind` · v1 · recorded
 
@@ -232,6 +232,15 @@ Every Shot, Save, EpicSave and Assist statfeed from the start of the match until
 - **Writes**: `match_moments.kind`, `match_moments.player_key`, `match_moments.clock_seconds`, `match_moments.clock_overtime`, `match_moments.goal_idx`
 - **Evidence**: In the dev data's non-joined matches, Save+EpicSave and Assist statfeeds equal the scoreboard for all 1,601 player rows and Shot statfeeds for all but 5. Shot statfeeds are 4,370 in play and 1 in the countdown; the rest are all in play. 1,878 of 1,987 goals have a Shot by the scorer since the kickoff (the game didn't count the other 109 as shots); the gap is a median 1.0 s, p99 5.4 s and up to 84 s, so the pairing uses no time window. In 9 of 360 stored matches a kickoff Shot comes before the first reading, the 299 tick, while the states still show 300. No Shot, Save or Assist statfeed comes after its GoalScored or after the first Win.
 - **Decided in**: `docs/plans/2026-11-23-analytics-map.md`, `docs/plans/2026-11-24-goal-timeline.md`
+
+### `demo_events` · v1 · recorded
+
+Every Demolish statfeed from the start of the match until the first Win statfeed or MatchEnded whose attacker (MainTarget) and victim (SecondaryTarget) both resolve is a demo: both players, the last ClockUpdatedSeconds reading before it (filled before the first reading as for a moment, else null), whether it came in live play (not between a goal and the next kickoff, nor in the countdown), and how many goals came before it, so it falls in the stretch of the goal with that index. A player's demos taken count every demo with them as the victim. Each attacker's demos equal their Demolish statfeed tally, which is checked.
+
+- **Checks**: `statfeed_resolved`, `demos_match_statfeed`
+- **Writes**: `match_demos.attacker_key`, `match_demos.victim_key`, `match_demos.clock_seconds`, `match_demos.clock_overtime`, `match_demos.in_play`, `match_demos.goals_before`, `match_players.demos_taken`
+- **Evidence**: On the release install's 455 matches, name and team matched exactly one roster player for all 1,049 attackers and victims; 45 demos came between a goal and the next kickoff, and 2 before the clock's first reading. On the dev install's 471 matches, all 1,115 demos got a row, 46 not in live play.
+- **Decided in**: `docs/plans/2026-12-07-demo-stats.md`
 
 ### `end_clock` · v1 · recorded
 

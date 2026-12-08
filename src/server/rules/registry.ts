@@ -86,11 +86,13 @@ const PLAYLIST_SCOPE_MAP = "docs/plans/2026-11-27-playlist-scope-map.md";
 const PLAN_GOAL_CLOCK = "docs/plans/2026-11-24-goal-clock.md";
 const PLAN_GOAL_TIMELINE = "docs/plans/2026-11-24-goal-timeline.md";
 const PLAN_LATE_GOALS = "docs/plans/2026-11-25-late-goals.md";
+const PLAN_DEMO_STATS = "docs/plans/2026-12-07-demo-stats.md";
 
 const p = (column: string) => `match_players.${column}`;
 const m = (column: string) => `matches.${column}`;
 const g = (column: string) => `match_goals.${column}`;
 const mo = (column: string) => `match_moments.${column}`;
+const d = (column: string) => `match_demos.${column}`;
 
 const CAR_STATS = [p("car_ms"), p("boost_avg"), p("supersonic_ms"), p("empty_boost_ms")];
 const TOUCH_THIRDS = [p("touches_defence"), p("touches_midfield"), p("touches_attack")];
@@ -316,13 +318,13 @@ export const RULES: readonly Rule[] = [
   {
     id: "statfeed_counts",
     area: "match",
-    rule: "Each StatfeedEvent counts once for its resolved target, by event name; one whose target doesn't resolve is counted apart.",
+    rule: "Each StatfeedEvent counts once for its resolved target, by event name; one whose target doesn't resolve is counted apart, and so is a Demolish whose victim (SecondaryTarget) is missing or doesn't resolve.",
     checks: ["statfeed_resolved", "statfeed_matches_scoreboard"],
-    evidence: "The statfeed matched the scoreboard on every captured match recorded from its start.",
-    version: 1,
+    evidence: "The statfeed matched the scoreboard on every captured match recorded from its start. Every real Demolish has a SecondaryTarget, and all 1,049 attackers and victims on 455 release-install matches resolved (1,115 demos on 471 dev-install matches too).",
+    version: 2,
     applied: "recorded",
     outputs: ["match_player_statfeed.count"],
-    refs: [ADR_RECORDS, PLAN_WP4A],
+    refs: [ADR_RECORDS, PLAN_WP4A, PLAN_DEMO_STATS],
   },
   {
     id: "end_kind",
@@ -367,6 +369,17 @@ export const RULES: readonly Rule[] = [
     applied: "recorded",
     outputs: [mo("kind"), mo("player_key"), mo("clock_seconds"), mo("clock_overtime"), mo("goal_idx")],
     refs: [ANALYTICS_MAP, PLAN_GOAL_TIMELINE],
+  },
+  {
+    id: "demo_events",
+    area: "match",
+    rule: "Every Demolish statfeed from the start of the match until the first Win statfeed or MatchEnded whose attacker (MainTarget) and victim (SecondaryTarget) both resolve is a demo: both players, the last ClockUpdatedSeconds reading before it (filled before the first reading as for a moment, else null), whether it came in live play (not between a goal and the next kickoff, nor in the countdown), and how many goals came before it, so it falls in the stretch of the goal with that index. A player's demos taken count every demo with them as the victim. Each attacker's demos equal their Demolish statfeed tally, which is checked.",
+    checks: ["statfeed_resolved", "demos_match_statfeed"],
+    evidence: "On the release install's 455 matches, name and team matched exactly one roster player for all 1,049 attackers and victims; 45 demos came between a goal and the next kickoff, and 2 before the clock's first reading. On the dev install's 471 matches, all 1,115 demos got a row, 46 not in live play.",
+    version: 1,
+    applied: "recorded",
+    outputs: [d("attacker_key"), d("victim_key"), d("clock_seconds"), d("clock_overtime"), d("in_play"), d("goals_before"), p("demos_taken")],
+    refs: [PLAN_DEMO_STATS],
   },
   {
     id: "end_clock",

@@ -448,6 +448,6 @@ describe("logging and failures", () => {
     feed(recorder, [frame(4000, "MatchEnded", "G", { WinnerTeamNum: 0 }), frame(5000, "MatchDestroyed", "G")]);
     const failed = ["player_goals_equal_score", "goals_per_team_equal_score", "goals_placed"];
     expect(fields("check_failed").map((f) => f.check)).toEqual(failed);
-    expect(fields("summary")).toEqual([expect.objectContaining({ guid: "G", endKind: "completed", score: [1, 0], winner: 0, flags: failed })]);
+    expect(fields("summary")).toEqual([expect.objectContaining({ guid: "G", endKind: "completed", score: [1, 0], winner: 0, flags: failed, demos: 0, demosWithoutClock: 0 })]);
   });
 });

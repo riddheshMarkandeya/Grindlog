@@ -46,6 +46,10 @@ const INSERT_MOMENT = `
   INSERT INTO match_moments (match_guid, idx, kind, player_key, clock_seconds, clock_overtime, goal_idx)
   VALUES (?, ?, ?, ?, ?, ?, ?)`;
 
+const INSERT_DEMO = `
+  INSERT INTO match_demos (match_guid, idx, attacker_key, victim_key, clock_seconds, clock_overtime, in_play, goals_before)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+
 /**
  * The camera's id, unless it is already in my_ids (whatever its status: a rejected one is never
  * asked about again) or a confirmed id played this match (then the camera was on someone else).
@@ -68,6 +72,7 @@ function deleteRows(tracker: Db, guid: string): void {
   tracker.run("DELETE FROM match_player_statfeed WHERE match_guid = ?", guid);
   tracker.run("DELETE FROM match_goals WHERE match_guid = ?", guid);
   tracker.run("DELETE FROM match_moments WHERE match_guid = ?", guid);
+  tracker.run("DELETE FROM match_demos WHERE match_guid = ?", guid);
 }
 
 export function createRecordWriter({ tracker, logger, now = Date.now }: RecordWriterOptions) {
@@ -82,7 +87,7 @@ export function createRecordWriter({ tracker, logger, now = Date.now }: RecordWr
 
   /** Writes one match, replacing any earlier record of its guid. Returns whether a guess was added. */
   function write(record: MatchRecord): boolean {
-    const { match: m, players, statfeed, goals, moments } = record;
+    const { match: m, players, statfeed, goals, moments, demos } = record;
     tracker.run(
       UPSERT_MATCH,
       m.guid,
@@ -134,6 +139,9 @@ export function createRecordWriter({ tracker, logger, now = Date.now }: RecordWr
     });
     moments.forEach((mo, idx) => {
       tracker.run(INSERT_MOMENT, m.guid, idx, mo.kind, mo.key, ...clockCols(mo.clock), mo.goalIdx);
+    });
+    demos.forEach((d, idx) => {
+      tracker.run(INSERT_DEMO, m.guid, idx, d.attackerKey, d.victimKey, ...clockCols(d.clock), d.inPlay, d.goalsBefore);
     });
     for (const s of statfeed) {
       tracker.run("INSERT INTO match_player_statfeed (match_guid, player_key, event_name, count) VALUES (?, ?, ?, ?)", m.guid, s.playerKey, s.eventName, s.count);

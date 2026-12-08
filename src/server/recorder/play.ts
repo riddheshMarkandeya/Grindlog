@@ -88,6 +88,18 @@ export interface MomentPoint {
   goalIdx: number | null;
 }
 
+/** One Demolish statfeed whose attacker and victim both resolve. */
+export interface DemoPoint {
+  attackerKey: string;
+  victimKey: string;
+  /** As for a moment, including the regulation length before the clock's first tick. */
+  clock: Clock | null;
+  /** In live play, not between a goal and the next kickoff (or in the countdown). */
+  inPlay: boolean;
+  /** Goals settled or pending before it, so it lines up with a goal's index: it came in goal `goalsBefore`'s stretch. */
+  goalsBefore: number;
+}
+
 export const MOMENT_KINDS: ReadonlyMap<string, MomentKind> = new Map([
   ["Shot", "shot"],
   ["Save", "save"],
@@ -99,6 +111,8 @@ export interface Play {
   goals: GoalPoint[];
   /** Every moment from the start until the first Win statfeed or MatchEnded, in order. */
   moments: MomentPoint[];
+  /** Every demo from the start until the first Win statfeed or MatchEnded, in order. */
+  demos: DemoPoint[];
   /**
    * The last ClockUpdatedSeconds reading before the first Win statfeed, else the last at all (left,
    * orphaned); null with none. A forfeit resets the clock to 0 only after its Win, hence the cut there.
@@ -350,9 +364,11 @@ function pairShot(acc: Acc, scorerKey: string, goalIdx: number): void {
   }
 }
 
+/** After the first Win (or MatchEnded), statfeeds are neither moments nor demos, and the end clock is set. */
+const pastEnd = (acc: Acc) => acc.phase === "ended" || acc.play.facts.sawWin;
+
 function recordMoment(acc: Acc, name: string | null, target: unknown): void {
-  // After a Win, statfeeds aren't moments, and the end clock is already set.
-  if (acc.phase === "ended" || acc.play.facts.sawWin) return;
+  if (pastEnd(acc)) return;
   if (name === "Win") {
     acc.play.facts.sawWin = true;
     acc.play.endClock = acc.clock;
@@ -367,21 +383,32 @@ function recordMoment(acc: Acc, name: string | null, target: unknown): void {
 }
 
 /**
+ * A demo with both players resolved, so no row is half-keyed. One left out is flagged: the summary
+ * counts a missing or off-roster player, and the demo rows are checked against the statfeed tally.
+ */
+function recordDemo(acc: Acc, data: Data): void {
+  if (pastEnd(acc)) return;
+  const attackerKey = resolve(acc, data.MainTarget);
+  const victimKey = isObject(data.SecondaryTarget) ? resolve(acc, data.SecondaryTarget) : null;
+  if (attackerKey === null || victimKey === null) return;
+  // A pending goal is the stretch's goal already, so a demo after it is in the next goal's stretch.
+  const goalsBefore = acc.play.goals.length + (acc.pendingGoal ? 1 : 0);
+  acc.play.demos.push({ attackerKey, victimKey, clock: acc.clock, inPlay: acc.phase === "play", goalsBefore });
+}
+
+/**
  * The game clock starts at the kickoff's first touch, and its first reading is often the tick after
- * that, so a kickoff shot can come before any reading. In a match seen from the start the clock then
+ * that, so a kickoff shot or demo can come before any reading. In a match seen from the start the clock then
  * showed the whole regulation length. Joined in progress, the first reading could be mid-match, and a
  * first reading more than 2 s short of the length means early readings went missing, so then such a
- * moment stays null and is counted.
+ * moment or demo stays null, and a moment is counted.
  */
 function clockBeforeFirstTick(play: Play, joinedInProgress: boolean, first: Clock | null): void {
   const reg = play.regulationSeconds;
   const fromStart = !joinedInProgress && reg !== null && first !== null && !first.overtime && first.seconds >= reg - 2;
   const start = fromStart ? { seconds: reg, overtime: false } : null;
-  for (const m of play.moments) {
-    if (m.clock !== null) continue;
-    m.clock = start;
-    if (start === null) play.facts.momentsWithoutClock++;
-  }
+  for (const p of [...play.moments, ...play.demos]) p.clock ??= start;
+  play.facts.momentsWithoutClock += play.moments.filter((m) => m.clock === null).length;
 }
 
 type Handler = (acc: Acc, ev: StoredEvent) => void;
@@ -490,6 +517,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
   },
   StatfeedEvent: (acc, ev) => {
     const name = str(ev.data.EventName);
+    if (name === "Demolish") recordDemo(acc, ev.data);
     recordMoment(acc, name, ev.data.MainTarget);
     if (acc.phase !== "play" || (name !== "Shot" && name !== "AerialGoal")) return;
     if (name === "AerialGoal") {
@@ -514,7 +542,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 };
 
 export function emptyPlay(): Play {
-  return { goals: [], moments: [], endClock: null, touches: {}, hardestShot: {}, woodwork: {}, samples: [], regulationSeconds: null, facts: emptyFacts() };
+  return { goals: [], moments: [], demos: [], endClock: null, touches: {}, hardestShot: {}, woodwork: {}, samples: [], regulationSeconds: null, facts: emptyFacts() };
 }
 
 export function emptyFacts(): Play["facts"] {

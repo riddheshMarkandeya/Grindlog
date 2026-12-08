@@ -107,5 +107,6 @@ export const record = (guid: string, startedAt: number, over: Partial<MatchRecor
   ],
   goals: [goal(0, ME, { speedKmh: 120 }), goal(1, THEM)],
   moments: [],
+  demos: [],
   ...over,
 });

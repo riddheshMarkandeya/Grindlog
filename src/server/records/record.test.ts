@@ -164,8 +164,27 @@ describe("toRecord: extras and goals on the fixtures", () => {
       touches_defence: 15,
       touches_midfield: 13,
       touches_attack: 4,
+      demos_taken: 1,
     });
     expect(extras("Epic|anon4|0")).toMatchObject({ woodwork_hits: 1, car_ms: null, boost_avg: null, supersonic_ms: null, empty_boost_ms: null });
+  });
+
+  test("every demo is a row with both players, and the demos taken add up to the demos given", () => {
+    const [s] = summariesOf("completed");
+    if (!s) throw new Error("no match");
+    const { demos, players, match } = toRecord(s);
+    expect(match.checkFlags).toEqual([]);
+    // The fixture's three: one in play, one after the third goal, one in the last stretch at 0:00.
+    expect(demos.map((d) => [d.clock?.seconds, d.inPlay, d.goalsBefore])).toEqual([
+      [168, true, 1],
+      [6, false, 3],
+      [0, true, 3],
+    ]);
+    const keys = new Set(players.map((p) => p.playerKey));
+    expect(demos.every((d) => keys.has(d.attackerKey) && keys.has(d.victimKey))).toBe(true);
+    const given = players.reduce((n, p) => n + p.demos, 0);
+    const taken = players.reduce((n, p) => n + (p.extras.demos_taken ?? 0), 0);
+    expect([given, taken]).toEqual([3, 3]);
   });
 
   test("a summary without extras stores null extras and no goals", () => {

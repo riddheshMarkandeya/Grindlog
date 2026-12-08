@@ -169,6 +169,7 @@ function addMatch(db: Database, guid: string, startedAt: number, players: readon
     [guid, players[0][0], players[1]?.[0] ?? null, players[0][0]],
   );
   db.run("INSERT INTO match_moments (match_guid, idx, kind, player_key) VALUES (?, 0, 'save', ?)", [guid, players[1]?.[0] ?? players[0][0]]);
+  db.run("INSERT INTO match_demos (match_guid, idx, attacker_key, victim_key, in_play, goals_before) VALUES (?, 0, ?, ?, 1, 0)", [guid, players[0][0], players[1]?.[0] ?? players[0][0]]);
   db.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, picked_at) VALUES (?, 'everything', 'usual', 'usual-1', 0)", [guid]);
   db.run("INSERT INTO remark_shown (line_id, session_key, shown_at) VALUES ('usual-1', ?, 0)", [guid]);
 }
@@ -189,6 +190,7 @@ describe("trim", () => {
     expect(count(db, "match_player_statfeed")).toBe(4);
     expect(count(db, "match_goals")).toBe(2);
     expect(count(db, "match_moments")).toBe(2);
+    expect(count(db, "match_demos")).toBe(2);
     expect(count(db, "remark_picks")).toBe(2);
     expect(count(db, "remark_shown")).toBe(2);
   });
@@ -239,7 +241,7 @@ describe("pseudonymise + scanLeaks", () => {
     const forbidden = pseudonymise(db);
     expect(scanLeaks(db, forbidden)).toEqual([]);
     const dump = JSON.stringify(
-      ["matches", "match_players", "match_player_statfeed", "match_goals", "match_moments", "my_ids", "friends", "never_suggest", "remark_picks"].map((t) => db.query(`SELECT * FROM ${t}`).all()),
+      ["matches", "match_players", "match_player_statfeed", "match_goals", "match_moments", "match_demos", "my_ids", "friends", "never_suggest", "remark_picks"].map((t) => db.query(`SELECT * FROM ${t}`).all()),
     );
     for (const real of [ME, FRIEND, OPP, "Steam|ghost|0", "Rocinante_.", "DemoGodReal", "OldFriendName", "OppName", "Demogod"]) {
       expect(dump).not.toContain(real);
@@ -259,6 +261,7 @@ describe("pseudonymise + scanLeaks", () => {
     expect(keys).toEqual([]);
     expect(db.query("SELECT scorer_key AS s, assister_key AS a FROM match_goals WHERE match_guid = 'g1'").get()).toEqual({ s: me, a: friend });
     expect(db.query("SELECT player_key AS k FROM match_moments WHERE match_guid = 'g1'").get()).toEqual({ k: friend });
+    expect(db.query("SELECT attacker_key AS a, victim_key AS v FROM match_demos WHERE match_guid = 'g1'").get()).toEqual({ a: me, v: friend });
   });
 
   test("keeps bots as they are", () => {

@@ -197,6 +197,21 @@ export const trackerMigrations: readonly string[] = [
   ALTER TABLE matches ADD COLUMN end_clock_seconds  INTEGER; -- the last reading before the first Win statfeed, else the last
   ALTER TABLE matches ADD COLUMN end_clock_overtime INTEGER;
   `,
+  // Every demo with its attacker and victim, and each player's demos taken; empty and null until recompute.
+  `
+  CREATE TABLE match_demos (
+    match_guid     TEXT NOT NULL,
+    idx            INTEGER NOT NULL, -- order in the match
+    attacker_key   TEXT NOT NULL,
+    victim_key     TEXT NOT NULL,
+    clock_seconds  INTEGER,          -- as for match_goals: time left in regulation, or time played in overtime
+    clock_overtime INTEGER,
+    in_play        INTEGER NOT NULL CHECK (in_play IN (0, 1)), -- not between a goal and the next kickoff
+    goals_before   INTEGER NOT NULL CHECK (goals_before >= 0), -- it came in the stretch of the goal with this idx
+    PRIMARY KEY (match_guid, idx)
+  );
+  ALTER TABLE match_players ADD COLUMN demos_taken INTEGER;
+  `,
 ];
 
 export const rawMigrations: readonly string[] = [

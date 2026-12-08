@@ -128,6 +128,9 @@ export function createRecorder(opts: RecorderOptions) {
       players: summary.roster.length,
       dedupDropped: summary.dedupDropped,
       flags: summary.flags,
+      // No check covers a demo with no clock: it only drops out of the near-goal and revenge counts.
+      demos: summary.extras?.demos.length ?? null,
+      demosWithoutClock: summary.extras?.demos.filter((d) => d.clock === null).length ?? null,
     });
     try {
       onMatchFinished(summary, failures);

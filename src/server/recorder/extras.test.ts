@@ -19,7 +19,15 @@ describe("player extras", () => {
       touches_defence: 0,
       touches_midfield: 0,
       touches_attack: 0,
+      demos_taken: 0,
     });
+  });
+
+  test("demos taken counts the demos with the player as victim, in play or not", () => {
+    const d = (attackerKey: string, victimKey: string, inPlay = true) => ({ attackerKey, victimKey, clock: null, inPlay, goalsBefore: 0 });
+    const play = playOf({ demos: [d("A", "B"), d("C", "B", false), d("B", "A")] });
+    expect(playerExtras(play, "B").demos_taken).toBe(2);
+    expect(playerExtras(play, "A").demos_taken).toBe(1);
   });
 
   test("touches by third, from the hitter's own goal at that touch: team 0 attacks +Y, team 1 −Y", () => {

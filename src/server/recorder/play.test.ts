@@ -604,3 +604,65 @@ describe("buildPlay: timeline moments and the end clock", () => {
     });
   });
 });
+
+describe("buildPlay: demos", () => {
+  const clock = (ts: number, seconds: number, overtime = false) => at(ts, "ClockUpdatedSeconds", { TimeSeconds: seconds, bOvertime: overtime });
+  const demo = (ts: number, attacker: Who, victim: Who | Record<string, unknown> | null) =>
+    at(ts, "StatfeedEvent", { EventName: "Demolish", MainTarget: ref(attacker), ...(victim === null ? {} : { SecondaryTarget: typeof victim === "string" ? ref(victim) : victim }) });
+  const demos = (events: StoredEvent[], s = summary()) => buildPlay(events, s).demos;
+
+  test("a Demolish records its attacker, victim and the last clock reading", () => {
+    expect(demos([at(0, "RoundStarted"), clock(10, 290), demo(20, "A", "B")])).toEqual([
+      { attackerKey: key("A"), victimKey: key("B"), clock: { seconds: 290, overtime: false }, inPlay: true, goalsBefore: 0 },
+    ]);
+  });
+
+  test("a demo after a goal is outside play and in the next goal's stretch, before and after the kickoff settles it", () => {
+    const got = demos([
+      at(0, "RoundStarted"),
+      clock(10, 250),
+      state(15),
+      hit(18, ["A"]),
+      goal(20, "A", "A"),
+      demo(25, "B", "A"),
+      at(30, "RoundStarted"),
+      clock(35, 240),
+      demo(40, "A", "B"),
+    ]);
+    expect(got.map((d) => [d.inPlay, d.goalsBefore])).toEqual([
+      [false, 1],
+      [true, 1],
+    ]);
+  });
+
+  test("a dropped goal (its scorer off the roster) isn't counted, so goalsBefore stays on the stored goals' indexes", () => {
+    const ghost = at(20, "GoalScored", { GoalSpeed: 80, Scorer: { Name: "Ghost", Shortcut: 99, TeamNum: 0 }, BallLastTouch: { Player: ref("A") } });
+    const play = buildPlay([at(0, "RoundStarted"), clock(10, 250), ghost, at(30, "RoundStarted"), demo(40, "A", "B")], summary());
+    expect(play.facts.droppedGoals).toBe(1);
+    expect(play.demos.map((d) => d.goalsBefore)).toEqual([0]);
+  });
+
+  test("a demo before the clock's first tick reads the regulation length; joined in progress it's null", () => {
+    const events = [at(0, "RoundStarted"), demo(10, "A", "B"), clock(20, 299)];
+    const fromStart = buildPlay(events, summary());
+    expect(fromStart.demos.map((d) => d.clock)).toEqual([{ seconds: 300, overtime: false }]);
+    const joined = buildPlay(events, summary({ joinedInProgress: true }));
+    expect(joined.demos.map((d) => d.clock)).toEqual([null]);
+    expect(joined.facts.momentsWithoutClock).toBe(0);
+  });
+
+  test("a demo after the first Win or MatchEnded isn't recorded", () => {
+    const win = at(30, "StatfeedEvent", { EventName: "Win", MainTarget: ref("A") });
+    expect(demos([at(0, "RoundStarted"), clock(10, 20), demo(20, "A", "B"), win, demo(40, "B", "A")])).toHaveLength(1);
+    expect(demos([at(0, "RoundStarted"), clock(10, 20), at(30, "MatchEnded"), demo(40, "B", "A")])).toHaveLength(0);
+  });
+
+  test("a demo whose victim is missing, not an object or off the roster has no row, and touches_resolved isn't touched", () => {
+    const play = buildPlay(
+      [at(0, "RoundStarted"), clock(10, 250), demo(20, "A", null), demo(30, "A", { Name: "Ghost", Shortcut: 99, TeamNum: 1 }), at(40, "StatfeedEvent", { EventName: "Demolish", MainTarget: ref("A"), SecondaryTarget: "B" })],
+      summary(),
+    );
+    expect(play.demos).toEqual([]);
+    expect(play.facts.unresolved).toEqual({ hit: 0, shot: 0, woodwork: 0, lastTouch: 0 });
+  });
+});

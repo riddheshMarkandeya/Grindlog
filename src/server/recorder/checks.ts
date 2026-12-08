@@ -82,6 +82,20 @@ function momentMismatches(s: MatchSummary, x: Extras): string | null {
   return bad.length ? bad.join("; ") : null;
 }
 
+/**
+ * Each attacker's demo rows against their Demolish statfeed tally. The summary and play resolve players
+ * separately, so a demo play drops without the summary counting it as unresolved still gets flagged.
+ */
+function demoMismatches(s: MatchSummary, x: Extras): string | null {
+  const bad: string[] = [];
+  for (const r of s.roster) {
+    const fed = s.statfeed[r.key]?.Demolish ?? 0;
+    const rows = x.demos.filter((d) => d.attackerKey === r.key).length;
+    if (rows !== fed) bad.push(`${r.key}: ${String(rows)} demo row(s), statfeed ${String(fed)}`);
+  }
+  return bad.length ? bad.join("; ") : null;
+}
+
 /** A check against the extras; a summary without them (summarise alone) has nothing to check. */
 const withExtras = (run: (s: MatchSummary, x: Extras) => string | null) => (s: MatchSummary) => (s.extras ? run(s, s.extras) : null);
 
@@ -115,7 +129,14 @@ const CHECKS: readonly Check[] = [
     run: ({ facts: { mvpCount } }) => (mvpCount > 1 ? `${String(mvpCount)} MVPs` : null),
   },
   { id: "mvp_on_roster", appliesTo: (s) => s.mvp !== null, run: (s) => (s.mvp?.key ? null : `MVP ${String(s.mvp?.name)} not on the roster`) },
-  { id: "statfeed_resolved", run: (s) => (s.facts.unresolvedStatfeed === 0 ? null : `${String(s.facts.unresolvedStatfeed)} statfeed target(s) not on the roster`) },
+  {
+    // Victims are counted apart, so a flag that is about demos taken can be told from one about a target.
+    id: "statfeed_resolved",
+    run: ({ facts: f }) => {
+      const parts = [fails(f.unresolvedStatfeed, "statfeed target(s) missing or not on the roster"), fails(f.unresolvedDemoVictims, "demo victim(s) missing or not on the roster")];
+      return parts.filter((p) => p !== null).join("; ") || null;
+    },
+  },
   {
     // A rejected scoreboard leaves the score at the last good one, or none: this keeps it visible.
     id: "scoreboards_complete",
@@ -173,6 +194,7 @@ const CHECKS: readonly Check[] = [
   { id: "goal_team_from_scoreboard", run: withExtras((_, x) => fails(x.facts.goalsTeamFromScorer, "goal(s) whose team the scoreboard didn't settle, so it's the scorer's")) },
   { id: "moments_clocked", run: withExtras((_, x) => fails(x.facts.momentsWithoutClock, "moment(s) with no clock: no reading before them (joined in progress, no regulation length, or a first reading more than 2 s short)")) },
   { id: "moments_match_statfeed", run: withExtras(momentMismatches) },
+  { id: "demos_match_statfeed", run: withExtras(demoMismatches) },
   {
     // A forfeit resets the clock to 0 after its Win statfeed; with no Win seen, the end clock would
     // be that reset. Joined in progress is left out: a match joined after the vote sees only the

@@ -188,7 +188,21 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   credited by the scoreboard (`goal_team`) and marked `own_goal`. Show own goals on it instead. Record:
   `docs/plans/2026-11-24-goal-timeline.md`, `git log --grep=goal_team`.
 
+- [ ] **[bug, Low, Standard]** A match joined in progress starts the play view in phase "play" (`play.ts`), so a
+  demo during a goal replay before its first kickoff stores `match_demos.in_play = 1`, against `demo_events`' rule
+  text. Start a joined match in an unknown phase until the first RoundStarted/CountdownBegin/GoalScored, or store
+  null there. Small reach: only demos before a joined match's first kickoff. From WP1 review round 1 of
+  `docs/plans/2026-12-07-demo-stats.md`.
+
 ## Watch list
+- [ ] **[bug, Low, Standard]** Trigger: the first match flagged `demos_match_statfeed` with more statfeed demos than
+  rows (none in 471 dev-install matches on 2026-12-07). One cause would be a Demolish statfeed after the first Win
+  or MatchEnded: the statfeed tally counts it, but `demo_events` stops there. Fit the cut-off (or the tally) to the
+  real order. Record: `docs/plans/2026-12-07-demo-stats.md`.
+- [ ] **[bug, Low, Standard]** Trigger: the first match flagged `statfeed_resolved` whose detail counts a demo victim
+  (a Demolish with no `SecondaryTarget`, a non-object one, or one off the roster; none in 1,049 demos on 455 release-install matches
+  on 2026-12-07). That demo has no `match_demos` row, so the victim's demos taken read short. Fit `demo_events` to the
+  real shape. Record: `docs/plans/2026-12-07-demo-stats.md`.
 - [ ] **[feature, Low, Standard]** Trigger: the first match flagged `tournament_playlist` (playlist 22 or 34; none in
   471 stored matches on 2026-12-07; the check's log line gives the arena and team sizes). Fit the scope rule to it:
   plain 2v2/3v3 soccar joins Classic as a label, other modes go to Extra if arena and team sizes tell them apart.

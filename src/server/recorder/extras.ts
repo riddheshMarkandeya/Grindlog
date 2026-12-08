@@ -77,6 +77,8 @@ export const PLAYER_EXTRAS: readonly PlayerExtra[] = [
   },
   { column: "supersonic_ms", compute: (play, key) => carStat(play, key, (s) => msWhere(s, (c) => c.supersonic)), inRange: null },
   { column: "empty_boost_ms", compute: (play, key) => carStat(play, key, (s) => msWhere(s, (c) => c.boost === 0)), inRange: null },
+  // Every demo counts, in play or not, as the scoreboard's demos given do.
+  { column: "demos_taken", compute: (play, key) => play.demos.filter((d) => d.victimKey === key).length, inRange: null },
 ];
 
 export type ExtraValues = Record<string, number | null>;
@@ -91,6 +93,7 @@ export interface MatchExtras {
   goals: GoalPoint[];
   regulationSeconds: Play["regulationSeconds"];
   moments: Play["moments"];
+  demos: Play["demos"];
   endClock: Play["endClock"];
   facts: Play["facts"];
 }
@@ -103,6 +106,7 @@ export function computeExtras(events: readonly StoredEvent[], summary: Pick<Matc
     goals: play.goals,
     regulationSeconds: play.regulationSeconds,
     moments: play.moments,
+    demos: play.demos,
     endClock: play.endClock,
     facts: play.facts,
   };

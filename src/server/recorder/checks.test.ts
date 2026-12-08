@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { HIDING_FLAGS } from "../../web/logic/goal-timeline";
 import { CHECK_IDS, runChecks } from "./checks";
 import type { ExtraValues } from "./extras";
-import { emptyFacts, type GoalPoint, type MomentPoint } from "./play";
+import { type DemoPoint, emptyFacts, type GoalPoint, type MomentPoint } from "./play";
 import type { MatchSummary, RosterEntry, TeamNum } from "./summary";
 
 const entry = (key: string, teamNum: TeamNum, goals: number, assists = 0): RosterEntry => ({
@@ -29,6 +29,7 @@ const point = (teamNum: TeamNum, scorerKey: string): GoalPoint => ({
   ownGoal: false,
   clock: { seconds: 120, overtime: false },
 });
+const demo = (attackerKey: string, victimKey: string): DemoPoint => ({ attackerKey, victimKey, clock: { seconds: 100, overtime: false }, inPlay: true, goalsBefore: 0 });
 const moment = (kind: MomentPoint["kind"], key: string): MomentPoint => ({ kind, key, clock: { seconds: 100, overtime: false }, goalIdx: null });
 const extrasFor = (car: boolean): ExtraValues => ({
   hardest_shot_kmh: 120,
@@ -57,13 +58,14 @@ const clean = (): MatchSummary => ({
   roster: [entry("a", 0, 2), entry("b", 0, 0, 1), entry("c", 1, 1)],
   statfeed: { a: { Goal: 2, Shot: 2, MVP: 1 }, b: { Assist: 1 }, c: { Goal: 1, Shot: 1 } },
   cameraKey: "a",
-  facts: { sawMatchEnded: true, endedWinnerTeamNum: 0, mvpCount: 1, liveGoals: 3, minClock: 0, unresolvedStatfeed: 0, rejectedScoreboards: 0, cameraTargets: 10, replayShare: 0.2 },
+  facts: { sawMatchEnded: true, endedWinnerTeamNum: 0, mvpCount: 1, liveGoals: 3, minClock: 0, unresolvedStatfeed: 0, unresolvedDemoVictims: 0, rejectedScoreboards: 0, cameraTargets: 10, replayShare: 0.2 },
   dedupDropped: {},
   extras: {
     players: { a: { ...extrasFor(true), woodwork_hits: 1 }, b: extrasFor(true), c: extrasFor(false) },
     goals: [point(0, "a"), point(1, "c"), point(0, "a")],
     regulationSeconds: 300,
     moments: [moment("shot", "a"), moment("shot", "a"), moment("assist", "b"), moment("shot", "c")],
+    demos: [],
     endClock: { seconds: 0, overtime: false },
     facts: { ...emptyFacts(), playMs: 60_000, sawWin: true },
   },
@@ -127,6 +129,7 @@ describe("runChecks", () => {
     ["mvp_count", (s) => (s.facts.mvpCount = 2)],
     ["mvp_on_roster", (s) => (s.mvp = { name: "x", teamNum: 0, key: null, source: "statfeed" })],
     ["statfeed_resolved", (s) => (s.facts.unresolvedStatfeed = 1)],
+    ["statfeed_resolved", (s) => (s.facts.unresolvedDemoVictims = 1)],
     ["scoreboards_complete", (s) => (s.facts.rejectedScoreboards = 1)],
     ["statfeed_matches_scoreboard", (s) => (s.statfeed.a = { Goal: 1, Shot: 2 })],
     ["statfeed_matches_scoreboard", (s) => (s.statfeed.b = {})],
@@ -150,6 +153,8 @@ describe("runChecks", () => {
     ["moments_match_statfeed", (s) => x(s).moments.pop()],
     ["moments_match_statfeed", (s) => x(s).moments.push(moment("save", "c"))],
     ["moments_match_statfeed", (s) => (x(s).moments[2] = moment("shot", "b"))],
+    ["demos_match_statfeed", (s) => x(s).demos.push(demo("c", "a"))],
+    ["demos_match_statfeed", (s) => (s.statfeed.c = { ...s.statfeed.c, Demolish: 1 })],
     ["forfeit_end_clocked", (s) => ((s.endKind = "early_end"), (x(s).facts.sawWin = false))],
     ["forfeit_end_clocked", (s) => ((s.endKind = "early_end"), (x(s).endClock = null))],
     ["clock_overtime_flagged", (s) => (x(s).facts.clockReadingsWithoutOvertimeFlag = 1)],
@@ -171,7 +176,7 @@ describe("runChecks", () => {
     breakIt(s);
     // A broken roster also disagrees with its statfeed, and a broken statfeed with its moments;
     // those have their own rows.
-    const knockOn = new Set(["statfeed_matches_scoreboard", "moments_match_statfeed"]);
+    const knockOn = new Set(["statfeed_matches_scoreboard", "moments_match_statfeed", "demos_match_statfeed"]);
     expect(ids(s).filter((x) => x === id || !knockOn.has(x))).toEqual([id]);
     expect(runChecks(s)[0]?.detail).toEqual(expect.any(String));
   });
@@ -182,6 +187,19 @@ describe("runChecks", () => {
     s.roster = [entry("a", 0, 2), entry("b", 0, 0, 1), { ...entry("c", 1, 1), stats: { ...entry("c", 1, 1).stats, saves: 2 } }];
     x(s).moments.push(moment("epic_save", "c"));
     expect(runChecks(s).find((f) => f.id === "moments_match_statfeed")?.detail).toBe("c saves: 1 moment(s), statfeed 2");
+  });
+
+  test("statfeed_resolved counts demo victims apart from statfeed targets", () => {
+    const s = clean();
+    s.facts.unresolvedStatfeed = 2;
+    s.facts.unresolvedDemoVictims = 1;
+    expect(runChecks(s).find((f) => f.id === "statfeed_resolved")?.detail).toBe("2 statfeed target(s) missing or not on the roster; 1 demo victim(s) missing or not on the roster");
+  });
+
+  test("demos_match_statfeed names the attacker whose demo rows are off", () => {
+    const s = clean();
+    s.statfeed.c = { ...s.statfeed.c, Demolish: 1 };
+    expect(runChecks(s).find((f) => f.id === "demos_match_statfeed")?.detail).toBe("c: 0 demo row(s), statfeed 1");
   });
 
   test("forfeit_end_clocked passes a forfeit with a Win and an end clock, and skips joined matches and other ends", () => {

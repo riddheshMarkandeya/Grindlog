@@ -161,7 +161,7 @@ export function trim(db: Database, { since, maxMatches }: { since?: number; maxM
     if (maxMatches !== undefined) {
       db.run("DELETE FROM matches WHERE guid NOT IN (SELECT guid FROM matches ORDER BY started_at DESC, guid DESC LIMIT ?)", [maxMatches]);
     }
-    for (const t of ["match_players", "match_player_statfeed", "match_goals", "match_moments"].filter((t) => hasTable(db, t))) db.run(`DELETE FROM ${t} WHERE match_guid NOT IN (SELECT guid FROM matches)`);
+    for (const t of ["match_players", "match_player_statfeed", "match_goals", "match_moments", "match_demos"].filter((t) => hasTable(db, t))) db.run(`DELETE FROM ${t} WHERE match_guid NOT IN (SELECT guid FROM matches)`);
     // A session's key is its first match's guid, so a remark row whose key matches no remaining
     // match belongs to a session that's gone, or re-keyed because the cut fell inside it.
     for (const t of ["remark_picks", "remark_shown"]) db.run(`DELETE FROM ${t} WHERE session_key NOT IN (SELECT guid FROM matches)`);
@@ -183,6 +183,8 @@ const ID_COLUMNS: readonly [table: string, col: string][] = [
   ["match_goals", "assister_key"],
   ["match_goals", "toucher_key"],
   ["match_moments", "player_key"],
+  ["match_demos", "attacker_key"],
+  ["match_demos", "victim_key"],
   ["matches", "mvp_key"],
   ["matches", "camera_primary_id"],
   ["my_ids", "primary_id"],

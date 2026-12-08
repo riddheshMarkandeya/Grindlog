@@ -71,7 +71,10 @@ export interface MatchSummary {
     mvpCount: number;
     liveGoals: number;
     minClock: number | null;
+    /** Statfeed targets off the roster. */
     unresolvedStatfeed: number;
+    /** Demolish victims that are missing or off the roster: those demos get no row, so demos taken read short. */
+    unresolvedDemoVictims: number;
     /** Scoreboards before MatchEnded without both teams' goals, so not used for the score. */
     rejectedScoreboards: number;
     /** States with a camera target during play, resolved or not. */
@@ -154,6 +157,7 @@ interface Acc {
   liveGoals: number;
   statfeed: Map<string, Record<string, number>>;
   unresolvedStatfeed: number;
+  unresolvedDemoVictims: number;
   rejectedScoreboards: number;
   camera: Map<string, number>;
   cameraTargets: number;
@@ -271,6 +275,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
       counts[name] = (counts[name] ?? 0) + 1;
       acc.statfeed.set(key, counts);
     }
+    if (name === "Demolish" && (!isObject(data.SecondaryTarget) || resolve(acc, data.SecondaryTarget) === null)) acc.unresolvedDemoVictims++;
     if (name !== "MVP") return;
     acc.mvpCount++;
     acc.mvp ??= { name: str(target.Name) ?? "", teamNum: teamOf(target.TeamNum), key, source: "statfeed" };
@@ -388,6 +393,7 @@ export function summarise(
     liveGoals: 0,
     statfeed: new Map(),
     unresolvedStatfeed: 0,
+    unresolvedDemoVictims: 0,
     rejectedScoreboards: 0,
     camera: new Map(),
     cameraTargets: 0,
@@ -419,6 +425,7 @@ export function summarise(
       liveGoals: acc.liveGoals,
       minClock: acc.minClock,
       unresolvedStatfeed: acc.unresolvedStatfeed,
+      unresolvedDemoVictims: acc.unresolvedDemoVictims,
       rejectedScoreboards: acc.rejectedScoreboards,
       cameraTargets: acc.cameraTargets,
       replayShare: close.replayShare,

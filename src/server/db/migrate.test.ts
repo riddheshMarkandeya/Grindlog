@@ -233,6 +233,29 @@ describe("tracker schema", () => {
     expect(() => d.run("INSERT INTO match_moments (match_guid, idx, kind, player_key) VALUES ('G', 1, 'demo', 'k')")).toThrow(/CHECK/);
   });
 
+  test("a DB at version 11 gains match_demos and demos taken, empty and null until recompute", () => {
+    const logger = memoryLogger();
+    const d = db();
+    migrate(d, "tracker", trackerMigrations.slice(0, 11), { logger });
+    d.run(
+      `INSERT INTO match_players (match_guid, player_key, primary_id, name, is_bot, teams_seen, present_at_end, score, goals, shots, assists, saves, touches, demos)
+        VALUES ('G', 'k', 'k', 'n', 0, 1, 1, 0, 0, 0, 0, 0, 0, 2)`,
+    );
+    migrate(d, "tracker", trackerMigrations.slice(0, 12), { logger });
+    expect(d.pragma("user_version")).toBe(12);
+    expect(d.get("SELECT demos, demos_taken FROM match_players")).toEqual({ demos: 2, demos_taken: null });
+    expect(d.all("SELECT * FROM match_demos")).toEqual([]);
+    const insert = "INSERT INTO match_demos (match_guid, idx, attacker_key, victim_key, clock_seconds, clock_overtime, in_play, goals_before) VALUES (?, ?, ?, ?, ?, ?, ?, ?)";
+    d.run(insert, "G", 0, "a", "v", null, null, 0, 0);
+    expect(() => d.run(insert, "G", 0, "a", "v", 10, 0, 1, 0)).toThrow(/UNIQUE|PRIMARY/);
+    expect(() => d.run(insert, "G", 1, null, "v", 10, 0, 1, 0)).toThrow(/NOT NULL/);
+    expect(() => d.run(insert, "G", 1, "a", null, 10, 0, 1, 0)).toThrow(/NOT NULL/);
+    expect(() => d.run(insert, "G", 1, "a", "v", 10, 0, null, 0)).toThrow(/NOT NULL/);
+    expect(() => d.run(insert, "G", 1, "a", "v", 10, 0, 1, null)).toThrow(/NOT NULL/);
+    expect(() => d.run(insert, "G", 1, "a", "v", 10, 0, 2, 0)).toThrow(/CHECK/);
+    expect(() => d.run(insert, "G", 1, "a", "v", 10, 0, 1, -1)).toThrow(/CHECK/);
+  });
+
   test("a seed season deleted before version 9 is recorded as dismissed, so the season file never brings it back", () => {
     const logger = memoryLogger();
     const fresh = db("fresh.db");

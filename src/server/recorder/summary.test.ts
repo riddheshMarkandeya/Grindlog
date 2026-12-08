@@ -349,6 +349,18 @@ describe("summarise: teams seen, statfeed tally, camera", () => {
     expect(s.facts.unresolvedStatfeed).toBe(1);
   });
 
+  test("a Demolish whose victim is missing, not an object or off the roster counts as an unresolved victim; the attacker's tally stands", () => {
+    const demo = (victim?: unknown) =>
+      ev("StatfeedEvent", { EventName: "Demolish", MainTarget: { Name: "A", Shortcut: 1, TeamNum: 0 }, ...(victim === undefined ? {} : { SecondaryTarget: victim }) });
+    const roster = [state([{ name: "A", shortcut: 1, team: 0 }, { name: "B", shortcut: 2, team: 1 }])];
+    const ok = summarise("G", [...roster, demo({ Name: "B", Shortcut: 2, TeamNum: 1 })], destroyed);
+    expect(ok.facts.unresolvedDemoVictims).toBe(0);
+    const bad = summarise("G", [...roster, demo(), demo("B"), demo({ Name: "Ghost", Shortcut: 9, TeamNum: 1 })], destroyed);
+    expect(bad.facts.unresolvedDemoVictims).toBe(3);
+    expect(bad.facts.unresolvedStatfeed).toBe(0);
+    expect(bad.statfeed).toEqual({ "Epic|A|0": { Demolish: 3 } });
+  });
+
   const ab = [{ name: "A", shortcut: 1, team: 0 }, { name: "B", shortcut: 2, team: 1 }];
   const following = (name: string, n: number) => Array.from({ length: n }, () => (name === "A" ? state(ab, [0, 0], target("A", 1, 0)) : state(ab, [0, 0], target("B", 2, 1))));
 

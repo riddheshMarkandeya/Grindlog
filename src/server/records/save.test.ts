@@ -88,6 +88,10 @@ const record = (guid = "G", over: Partial<MatchRecord["match"]> = {}): MatchReco
     { kind: "shot", key: "Epic|me|0", clock: { seconds: 121, overtime: false }, goalIdx: 0 },
     { kind: "epic_save", key: "Epic|them|0", clock: { seconds: 15, overtime: true }, goalIdx: null },
   ],
+  demos: [
+    { attackerKey: "Epic|me|0", victimKey: "Epic|them|0", clock: { seconds: 200, overtime: false }, inPlay: true, goalsBefore: 0 },
+    { attackerKey: "Epic|them|0", victimKey: "Epic|me|0", clock: null, inPlay: false, goalsBefore: 1 },
+  ],
 });
 
 function setup() {
@@ -114,6 +118,16 @@ describe("record writer", () => {
     writer.save({ ...record("G", { endClock: null }), moments: [{ kind: "assist", key: "Epic|me|0", clock: null, goalIdx: null }] });
     expect(storage.tracker.get("SELECT end_clock_seconds, end_clock_overtime FROM matches")).toEqual({ end_clock_seconds: null, end_clock_overtime: null });
     expect(storage.tracker.all("SELECT kind, clock_seconds, clock_overtime FROM match_moments")).toEqual([{ kind: "assist", clock_seconds: null, clock_overtime: null }]);
+  });
+
+  test("stores each demo in order, a missing clock as null; saving again replaces them", () => {
+    const { writer } = setup();
+    writer.save(record("G"));
+    writer.save(record("G"));
+    expect(storage.tracker.all("SELECT * FROM match_demos ORDER BY idx")).toEqual([
+      { match_guid: "G", idx: 0, attacker_key: "Epic|me|0", victim_key: "Epic|them|0", clock_seconds: 200, clock_overtime: 0, in_play: 1, goals_before: 0 },
+      { match_guid: "G", idx: 1, attacker_key: "Epic|them|0", victim_key: "Epic|me|0", clock_seconds: null, clock_overtime: null, in_play: 0, goals_before: 1 },
+    ]);
   });
 
   test("stores the match, its players and statfeed counts", () => {
@@ -169,6 +183,7 @@ describe("record writer", () => {
       touches_defence: null,
       touches_midfield: null,
       touches_attack: null,
+      demos_taken: null,
     });
     expect(storage.tracker.all("SELECT * FROM match_goals ORDER BY idx")).toEqual([
       { match_guid: "G", idx: 0, team_num: 0, scorer_key: "Epic|me|0", assister_key: null, toucher_key: "Epic|me|0", x: 10, y: -20, z: 93, distance: 5000, speed_kmh: 88, deflected: 0, aerial: 1, own_goal: 0, clock_seconds: 120, clock_overtime: 0 },
@@ -251,7 +266,7 @@ describe("record writer", () => {
   });
 
   describe("an ignored playlist (Online Freeplay, 73)", () => {
-    const tables = ["matches", "match_players", "match_player_statfeed", "match_goals", "match_moments"];
+    const tables = ["matches", "match_players", "match_player_statfeed", "match_goals", "match_moments", "match_demos"];
 
     test("keeps no record and no guess, and says so", () => {
       const { writer, fields } = setup();

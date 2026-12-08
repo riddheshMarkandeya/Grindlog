@@ -1,7 +1,7 @@
 // A finished match's summary mapped to the rows tracker.db stores. Nothing here depends on which
 // player is "you": every player gets a full row, and pages pick "you" by joining with my_ids.
 import { PLAYER_EXTRAS, type ExtraValues } from "../recorder/extras";
-import type { Clock, GoalPoint, MomentPoint } from "../recorder/play";
+import type { Clock, DemoPoint, GoalPoint, MomentPoint } from "../recorder/play";
 import type { MatchSummary, TeamNum } from "../recorder/summary";
 import { RECORDED_RULE_VERSIONS } from "../rules/registry";
 
@@ -66,6 +66,8 @@ export interface MatchRecord {
   goals: GoalPoint[];
   /** The timeline's moments, in match order. */
   moments: MomentPoint[];
+  /** Every demo with both players resolved, in match order. */
+  demos: DemoPoint[];
 }
 
 const NO_EXTRAS: ExtraValues = Object.fromEntries(PLAYER_EXTRAS.map((e) => [e.column, null]));
@@ -113,5 +115,6 @@ export function toRecord(s: MatchSummary): MatchRecord {
     statfeed: Object.entries(s.statfeed).flatMap(([playerKey, counts]) => Object.entries(counts).map(([eventName, count]) => ({ playerKey, eventName, count }))),
     goals: s.extras?.goals ?? [],
     moments: s.extras?.moments ?? [],
+    demos: s.extras?.demos ?? [],
   };
 }
