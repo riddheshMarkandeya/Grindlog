@@ -135,6 +135,13 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     session's first match; Friends "against" n, and best/worst playlist only when the ranges don't overlap.
   - **[feature, Low, Standard]** WP5: demos_given and demoed_a_lot fire on the per-match rate against the baseline,
     not on a count.
+- [ ] **[design, Low, Substantial]** Per-mode playlist categories vs a mode-matched baseline (user, 2026-12-09;
+  deferred). Classic mixes 2v2 and 3v3, which inflates per-game spread and lets an all-3v3 session "stand out"
+  against a mostly-2v2 baseline (audit M1, M8). Option A: categories per mode (1v1, 2v2, 3v3, each ranked and
+  casual; Extra; Private), with a default per page (most-played on Recap, 2v2 Ranked on Trends, or a multi-select
+  of played modes on Recap) — costs n per filter, so more "too few". Option B: keep Classic and compare each match
+  with its own mode's baseline. Revisits the playlist scope map (`docs/plans/2026-11-27-playlist-scope-map.md`).
+  Audit record: `docs/plans/2026-12-09-stats-honesty-audit.md`.
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
 - [ ] **[feature, Med, Substantial]** Season recap (user, 2026-11-26): a recap of a finished season that
@@ -189,6 +196,11 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   `docs/plans/2026-12-07-demo-stats.md`.
 
 ## Watch list
+- [ ] **[misc, Low, Standard]** Trigger: about 1,000 Classic matches or 100 finished sessions (422 / 41 on
+  2026-12-09), or the first friend install that shares its data. Re-run the honesty audit script
+  (`prototype/honesty-audit` 7cb996f, `--data` for another install) and check the verdicts still hold: real vs noise
+  flags, dispersion per team size (and 1v1 or Extra if played), and within-day streakiness. Record:
+  `docs/plans/2026-12-09-stats-honesty-audit.md`.
 - [ ] **[feature, Low, Standard]** Trigger: about 1,000 decided matches with demos taken measured (418 on
   2026-12-09). Re-run the honesty audit's M7, win % by demo difference. On 2026-12-09 every bucket's Wilson range
   overlapped 50%, and the ±2 buckets held only 13–18 matches, so it wasn't built. Record:
