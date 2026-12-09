@@ -69,7 +69,9 @@ const DEMOS = { players: [player(ME, 0, { demos: 2 }), player(THEM, 1)] };
 /**
  * The goal timeline's match: 0–2 down, then your 3 goals. Its moments equal the scoreboard (2 shots
  * each, the opponent's 1 save), so there's no count note. Three shots became goals; your last two
- * goals weren't counted as shots, so drawn are 5 goals, your 1 other shot and the save.
+ * goals weren't counted as shots, so drawn are 5 goals, your 1 other shot and the save. Its demos
+ * give Trends' Demos section its only rows: demoed 3 s before their first goal, your demo 2 s before
+ * your first, and one 10 s before your second (not near). The scoreboard's demo counts are left as is.
  */
 const FIRST_A: Parameters<typeof record>[2] = {
   players: [player(ME, 0), player(THEM, 1, { saves: 1 })],
@@ -86,6 +88,11 @@ const FIRST_A: Parameters<typeof record>[2] = {
     { kind: "shot", key: ME, clock: clock(150), goalIdx: 2 },
     { kind: "shot", key: ME, clock: clock(60), goalIdx: null },
     { kind: "save", key: THEM, clock: clock(59), goalIdx: null },
+  ],
+  demos: [
+    { attackerKey: THEM, victimKey: ME, clock: clock(283), inPlay: true, goalsBefore: 0 },
+    { attackerKey: ME, victimKey: THEM, clock: clock(152), inPlay: true, goalsBefore: 2 },
+    { attackerKey: ME, victimKey: THEM, clock: clock(100), inPlay: true, goalsBefore: 3 },
   ],
 };
 

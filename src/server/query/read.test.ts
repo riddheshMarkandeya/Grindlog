@@ -322,6 +322,33 @@ describe("readMatch", () => {
     expect(reader.readMoments("nope")).toBeNull();
   });
 
+  test("demos read back per match in order, with the goals_placed flag and who switched teams", () => {
+    const { writer, reader } = setup();
+    const demos = [
+      { attackerKey: ME, victimKey: THEM, clock: { seconds: 200, overtime: false }, inPlay: true, goalsBefore: 0 },
+      { attackerKey: THEM, victimKey: ME, clock: { seconds: 5, overtime: true }, inPlay: false, goalsBefore: 2 },
+      { attackerKey: THEM, victimKey: ME, clock: null, inPlay: true, goalsBefore: 2 },
+    ];
+    writer.save(record("G", 1000, { demos, players: [player(ME, 0), player(THEM, 1, { teamsSeen: 3 })] }, { checkFlags: ["goals_placed"] }));
+    writer.save(record("None", 2000, {}, { checkFlags: ["x"] }));
+    expect(reader.readDemos(["G", "None", "nope"])).toEqual([
+      {
+        guid: "G",
+        goalsPlaced: true,
+        switched: [THEM],
+        demos: [
+          { attackerKey: ME, victimKey: THEM, clock: { seconds: 200, overtime: false }, inPlay: true, goalsBefore: 0 },
+          { attackerKey: THEM, victimKey: ME, clock: { seconds: 5, overtime: true }, inPlay: false, goalsBefore: 2 },
+          { attackerKey: THEM, victimKey: ME, clock: null, inPlay: true, goalsBefore: 2 },
+        ],
+      },
+      { guid: "None", goalsPlaced: false, switched: [], demos: [] },
+    ]);
+    // A malformed flag list doesn't fail the read; the match reads as flagged, so it's left out.
+    storage.tracker.run("UPDATE matches SET check_flags = 'oops' WHERE guid = 'None'");
+    expect(reader.readDemos(["None"])).toEqual([{ guid: "None", goalsPlaced: true, switched: [], demos: [] }]);
+  });
+
   test("two of your ids: only the picked one is you; spectated: nobody is", () => {
     const { writer, reader, addId } = setup();
     addId(ME, "confirmed");

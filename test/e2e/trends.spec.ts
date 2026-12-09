@@ -153,6 +153,27 @@ test("Clutch: its tiles over last month's Classic matches, and the best comeback
   await expect(page).toHaveURL(/\/recap\/e2e-first-a\/match\/e2e-first-a\?filter=classic$/);
 });
 
+test("Demos: below Clutch, how often a demo came just before a goal; hidden for a month without demos", async ({ page }) => {
+  await lastMonth(page);
+  const demos = page.getByRole("region", { name: "Demos" });
+  await expect(demos.getByRole("heading", { level: 3, name: "Demos" })).toBeVisible();
+  await expect(demos.getByText("Near, not necessarily the cause.", { exact: false })).toBeVisible();
+  await expect(demos.getByText("1 of your 2 demos")).toBeVisible();
+  await expect(demos.getByText("1 of 1 time demoed")).toBeVisible();
+  await expect(demos.getByText("50%")).toBeVisible();
+  await expect(demos.getByText("100%")).toBeVisible();
+  const clutchBox = await page.getByRole("region", { name: "Clutch" }).boundingBox();
+  const demosBox = await demos.boundingBox();
+  const tiltBox = await page.getByRole("region", { name: "Tilt" }).boundingBox();
+  expect(demosBox?.y ?? 0).toBeGreaterThan(clutchBox?.y ?? Infinity);
+  expect(tiltBox?.y ?? 0).toBeGreaterThan(demosBox?.y ?? Infinity);
+  // The month before holds only the baseline session, with no demo rows.
+  await page.getByRole("button", { name: "Earlier month" }).click();
+  await loaded(page);
+  await expect(page.getByRole("region", { name: "Clutch" })).toBeVisible();
+  await expect(demos).toHaveCount(0);
+});
+
 test("Tilt: below Clutch, a verdict, both charts with match counts; the seed is too small to judge", async ({ page }) => {
   await page.goto("/trends?kind=all");
   await loaded(page);

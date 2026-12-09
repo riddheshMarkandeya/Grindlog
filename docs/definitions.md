@@ -650,6 +650,23 @@ Goal-clock stats count a match with a goal order whose goals all have a clock an
 - **Evidence**: Real data (2026-11-25): 2,061 goals, all clocked, 0 matches breaking the overtime-flag rules. 173 regulation goals came in the last 30 s (13 at 0:00). Of 819 goals the other team answered, 210 came within 15 s of regulation clock (139 within 10 s, 280 within 20 s). The late-goals prototype (`4325383`) settled the tiles and their wording (user's choice).
 - **Decided in**: `docs/plans/2026-11-23-analytics-map.md`, `docs/plans/2026-11-25-late-goals.md`
 
+### `demos_near_goals` · v1 · read
+
+Over a period's matches under the filters (demo_events rows): your demos, the times you were demoed, and how many of each came in live play DEMO_NEAR_SECONDS or less of game clock before the goal ending their stretch (the goal whose idx is the demo's goals before), by your team for your demos, against it for the times you were demoed. The gap is read as for answered goals (clutch_late_goals); an overtime demo is never near a regulation goal. Near, not necessarily the cause. A match is left out whole when you were seen on both teams, when it's flagged goals_placed (a dropped goal merges its stretch with the next stored goal's), or when its goal clocks fail the clutch_late_goals check. Demos with no clock, out of live play, or after the last goal count only in the totals.
+
+- **Constants**: `DEMO_NEAR_SECONDS` = 5
+- **Checks**: `goals_placed`, `goals_clocked`, `clock_overtime_flagged`
+- **Evidence**: Measured on the release install (455 matches, 2026-12-07): within 3 / 5 / 10 / 15 s, 3 / 3 / 9 / 11 of 142 of your demos came before your team's goal and 12 / 20 / 32 / 41 of 201 times demoed before a concede; the median gap from a demo to its stretch's goal is 27 s. 5 s and both counts, on Trends only (user's choice; per session they'd nearly always be 0). On the dev install (469 matches, 2026-12-08): 3 of 147 and 20 of 207, 1 match left out for a team switch.
+- **Decided in**: `docs/plans/2026-12-07-demo-stats.md`
+
+### `demo_revenge` · v1 · read
+
+A revenge is your demo on a player REVENGE_MIN_SECONDS to REVENGE_MAX_SECONDS of game clock after that player demoed you, in the same match (demo_events rows). Each demo on you is paid back at most once: your demos, in order, each pay the oldest unpaid one still in their window, which gives the most paybacks. A pair where the earlier demo reads overtime and the later regulation is never one. It crosses goals and overtime (the clock stops in replays); demos with no clock are skipped. The session remark fires on one or more.
+
+- **Constants**: `REVENGE_MIN_SECONDS` = 3, `REVENGE_MAX_SECONDS` = 30
+- **Evidence**: Release install (455 matches, 2026-12-07), across all players: 9 paybacks fall in the same clock second with adjacent events, mutual trades from one head-on hit, which the 3 s minimum (about a respawn) leaves out; the rest spread over 5–30 s. Dev install (469 matches, 2026-12-08): 5 of yours. Rare tier, window up to 30 s (user's choice).
+- **Decided in**: `docs/plans/2026-12-07-demo-stats.md`
+
 ### `clutch_late_winner` · v1 · read
 
 A match's deciding goal is the winner's (loser's final + 1)-th goal: the go-ahead goal never given back. It's a late winner when it's a late goal (clutch_late_goals): yours in a win, theirs in a loss. There is none when the final score is tied, when you left the match (its score is wherever you stopped watching), when the result contradicts the final score, when the goal order fails, or when the clock check fails. The Late winners tile is the win % over matches with a late winner.

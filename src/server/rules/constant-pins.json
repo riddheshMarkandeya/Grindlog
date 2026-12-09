@@ -129,6 +129,19 @@
       "ANSWER_SECONDS": 15
     }
   },
+  "demos_near_goals": {
+    "version": 1,
+    "constants": {
+      "DEMO_NEAR_SECONDS": 5
+    }
+  },
+  "demo_revenge": {
+    "version": 1,
+    "constants": {
+      "REVENGE_MIN_SECONDS": 3,
+      "REVENGE_MAX_SECONDS": 30
+    }
+  },
   "tilt_verdict": {
     "version": 1,
     "constants": {

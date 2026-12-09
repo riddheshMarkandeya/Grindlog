@@ -1,8 +1,8 @@
 // The Trends page: the period controls and year strip, the period's title line, then its stats
-// line, the six tiles, the two charts and the Clutch section. The state lives in the query string.
-// The controls and the title line are built from the URL and the seasons alone, so they stay
-// mounted while a period loads and focus stays on the control used; only the stats, tiles, charts
-// and Clutch wait for the period.
+// line, the metric tiles, the two charts, and the Clutch, Demos and Tilt sections. The state lives in
+// the query string. The controls and the title line are built from the URL and the seasons alone, so
+// they stay mounted while a period loads and focus stays on the control used; everything below them
+// waits for the period.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { dayOf, periodRange, shiftDay } from "../../../shared/periods";
@@ -16,6 +16,7 @@ import { ENOUGH_MATCHES, parseTrends, patchTrends, stripYear, trendsPath, type T
 import { useFriends, usePeriod, usePlayedDays, useSeasons, useSettings } from "../../queries";
 import { redirect } from "../../redirect";
 import { Clutch } from "./Clutch";
+import { Demos } from "./Demos";
 import { MetricTiles } from "./MetricTiles";
 import { PeriodControls } from "./PeriodControls";
 import { PeriodHeader, StatsLine } from "./PeriodHeader";
@@ -173,6 +174,7 @@ export function TrendsPage() {
                 {chart && <TrendChart view={period.data} size={rollingWindow} metric={state.metric} chart={chart} seasons={seasons.data} onX={(x) => { go({ x }); }} />}
                 <WinLossChart view={period.data} state={state} seasons={seasons.data} />
                 <Clutch view={period.data} state={state} />
+                <Demos view={period.data} />
                 <Tilt view={period.data} />
               </>
             )}

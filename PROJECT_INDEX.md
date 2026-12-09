@@ -185,6 +185,12 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/plans/2026-12-07-demo-stats.md`: BACKLOG "Next up" step 3, demo stats: every demo stored with both players
+  (`demo_events`, WP1), taken and net on Recap and Trends plus a Contribution Demos row (WP2), Trends' near-a-goal
+  counts and the `demoed_a_lot` and revenge remarks (WP3); N = 5 s chosen by measurement; plan review folded in.
+- `docs/reviews/2026-12-08-demo-stats-wp3.md`: demo stats WP3 review summary (2 rounds; revenge pairing made maximal).
+- `docs/reviews/2026-12-08-demo-stats-wp2.md`: demo stats WP2 review summary (2 rounds; joined-match bias kept by the user).
+- `docs/reviews/2026-12-07-demo-stats-wp1.md`: demo stats WP1 review summary (2 rounds; `demos_match_statfeed` check added).
 - `docs/plans/2026-11-27-playlist-scope-map.md`: the playlist scope map (charted 2026-11-27): Classic (2v2, 3v3)
   as the default, Duel and Extra apart, LTMs, unmapped ids and tournaments hidden; filter values `classic`, `classic-ranked`, `classic-casual`, `extra`, `private`; the 30-day comparison needs 10 baseline matches; the goal timeline keeps its own playlist set; Contribution keeps its team-size modes. Two plan reviews and a layman-readability review (Duel (1v1) entry, the chip following the Recap default, tags that say why) folded in; frozen 2026-11-28; built WP1–WP10 by 2026-12-07.
 - `docs/plans/2026-11-24-goal-timeline.md`: analytics map step C part 2, the goal timeline (variant H): the

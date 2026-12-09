@@ -286,6 +286,35 @@ plan-reviewer (opus), round 1. All findings folded in:
   (8, 4, 2, 1 across); checked at 1168, 700, 500 and 300px, and e2e asserts even rows.
 - `bun run deploy` (check, e2e, install, recompute on `GrindlogDev`) after the review: exit 0; 2,394 unit tests passed (1 skipped), e2e 180 passed, recompute failed 0.
 
+### WP3 (2026-12-08)
+
+- `src/shared/demos.ts`: `nearGoalCounts` and `revenges`, with `DEMO_NEAR_SECONDS` (5), `REVENGE_MIN_SECONDS` (3) and
+  `REVENGE_MAX_SECONDS` (30); rules `demos_near_goals` and `demo_revenge` (read). `readDemos(guids)` gives each match's demos
+  with its `goals_placed` flag and the players seen on both teams (a malformed flag list reads as flagged).
+- Choices the plan left open:
+  - The near counts run over every match under the filters, like WP2's demo metrics, not only Clutch's counted set.
+  - A match failing the Clutch clock check is left out whole, like a switched or `goals_placed` one (logged on
+    the `demos` line, as `clutch` logs its skips). None fails on dev data.
+  - Revenge pairs each demo on you with at most one payback: your demos, in order, each pay the oldest unpaid demo on
+    you still in their window, which gives the most paybacks (review round 1; the first cut took the latest and could
+    undercount). Dev count unchanged at 5.
+  - The section sits between Clutch and Tilt and is hidden when you have no demo either way.
+  - The tile notes give only the counts ("3 of your 135 demos"). The browser check showed the longer notes,
+    with the 5 s window in them, cut off in the tiles; the intro gives the window.
+  - `SessionFacts.demos` comes from `pages.demos(guids)` in `remarks/store.ts`, so the session response doesn't carry
+    demos to the browser.
+- Re-measured on `GrindlogDev` (469 matches), read-only and independent of `demos.ts`: near-scored 3 of 147, near-conceded
+  20 of 207, 1 match left out for a team switch, 0 for `goals_placed`; 5 revenges by the pairing rule. Under the Classic
+  filter: 3 of 135 and 16 of 169, which Trends showed exactly in the browser check.
+- `demoed_a_lot` threshold: sessions cut at a 30-minute gap (approximate, unfiltered) give 15 of 40 with 5+ demos given and 15
+  of 40 with 6+ taken, so `THRESHOLDS.demosTaken` is 6.
+- Browser check: the source server on port 49103 (`GRINDLOG_STATIC_DIR` at `dist`) against a `VACUUM INTO` snapshot of
+  the dev databases. All time, Classic: the Demos section after Clutch and before Tilt, tiles 2% and 9% with their
+  counts. No console errors. The window resize didn't take, so narrow widths rest on the e2e 320px check (all time
+  includes the section).
+- `bun run check`: exit 0, 2,416 passed (1 skipped). One earlier run timed out in `record.test.ts` (overtime-leavers, 5 s)
+  under load; it passed alone and on the rerun. `bun run e2e`: 181 passed.
+
 ## Review log
 
 ### WP1, round 1 (2026-12-07)
@@ -402,3 +431,51 @@ outside round 1's diff, so the full table re-ran without `/simplify`: `/code-rev
 - security: no findings.
 
 Review closed: round 2 found no bug to fix (one finding kept by the user, one nit fixed and checked clean).
+
+### WP3, round 1 (2026-12-08)
+
+Classified Substantial by design tier (non-test diff 317+/7−, 12 files). Passes: `/code-review high`, `arch-reviewer`
+(opus), `security-reviewer`, `/simplify`. Snapshot `7256f2f6657f3f76a8a8e94f8e4d541f184b080f`.
+
+- arch q: revenge's greedy pairing (each of your demos took the latest unpaid demo on you) can undercount: demoed at
+  200 and 175, you demo back at 172 and 168 gives 1, though 2 pairings fit. **[Fixed]** Each of your demos pays the
+  oldest unpaid one still in its window (the most paybacks); test added; rule text and Results reworded. Dev count
+  unchanged (5).
+- code-review nit: a demo's clock isn't checked against the goal or demo it's measured to, so an overtime reading
+  before a regulation one would go through secondsBetween's both-in-overtime branch. **[Fixed]** `gapBetween` returns
+  null for that order, in both counts, with tests. No real case: 0 dev demos in overtime before a regulation goal.
+  Handled up front rather than flagged, since skipping an impossible order is cheap and obvious.
+- code-review / arch nit: the intro named only team switches as left out. **[Fixed]** It names incomplete goals or
+  goal clocks too.
+- code-review / arch nit: `revenge-1` hard-coded "within 30 seconds". **[Fixed]** The number is gone.
+- code-review / arch / simplify: `readGoals` ran twice per period (Clutch and Demos). **[Fixed]** `goalStats` reads
+  once for both.
+- code-review / arch / simplify nit: `hard_shot` mis-indented after the inserted block. **[Fixed]**
+- arch nit: the `demos` log line had only a 5-guid sample per reason, no counts. **[Fixed]** Counts per reason plus
+  one 5-guid sample.
+- arch nit: the plan's Results said revenge took "the latest of your demos". **[Fixed]** with the pairing change.
+- security: no findings.
+- simplify (reuse, simplification, efficiency, altitude agents):
+  - `revenges` kept a counter alongside the paid set. **[Fixed]** Returns `paid.size` from a plain loop.
+  - The trigger joined guids to demos inline. **[Fixed]** `revengeCount(matches, demos)` in `shared/demos.ts`.
+  - `demoTiles` repeated each zero check twice. **[Fixed]** One `tile()` helper.
+  - The period helper `demos()` shared a name with `pages.demos`. **[Fixed]** Renamed `nearDemos`.
+  - `youSwitched` and `goals_placed` on `MyMatch` instead of in `readDemos`. Skipped: it changes the shared
+    `MyRow` wire type and its fixtures outside this diff, for one reader.
+  - `pages.demos` as a pass-through to the reader. Skipped: `pages` already passes `seasons` through the same way,
+    and it keeps demos out of the session response.
+  - `winPctText` for a share, `NearCountsView` alias, the skip lists' shape. Skipped: Clutch's answered tiles use
+    the formatter the same way, and the alias follows the Clutch and Tilt schemas.
+- After the fixes: `bun run check` exit 0, 2,419 passed (1 skipped).
+
+### WP3, round 2 (2026-12-08)
+
+Delta `git diff 7256f2f6657f3f76a8a8e94f8e4d541f184b080f`; every fix stayed inside round 1's files. Passes:
+`correctness-reviewer`, `arch-reviewer` (sonnet), `security-reviewer`. All round-1 `[Fixed]` entries confirmed closed with no
+regression.
+
+- arch nit: the `demos` log's one 5-guid sample doesn't say which reason skipped each guid. **[Verified, no fix needed]**
+  The per-reason counts sit beside it, and on dev data a single match is skipped at all.
+- correctness: no findings. security: no findings.
+
+Review closed: round 2 found no bug, only one nit.

@@ -9,7 +9,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
 2. ~~Playlist scope build~~ Done: WP1–WP10 built by 2026-12-07 (`git log --grep="playlist scope WP"`). Next: Demo stats.
-3. Demo stats.
+3. ~~Demo stats~~ Done: WP1–WP3 built by 2026-12-08 (`git log --grep="demo stats WP"`). Next: Boost pickup stats.
 4. Boost pickup stats.
 5. The stats honesty audit.
 6. Season recap (`/wayfinder`). S25 starts 2026-12-09, so S24's recap is the first; landing near then is nice,
@@ -133,15 +133,10 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     `STOOD_OUT_MIN_PCT` check in the v1 roadmap item.
   - Clutch tiles on a handful of matches (comebacks, blown leads), Contribution shares and the Trends lines over
     short periods, and remark triggers that can fire on noise.
-  - New: win % by demo difference and by boost steal difference.
-- [ ] **[feature, Med, Standard]** Demo stats (user, 2026-11-26). The `Demolish` statfeed names the attacker
-  (`MainTarget`) and the victim (`SecondaryTarget`) by name, shortcut and team; its seq gives a clock time.
-  Build: demos taken (a new rule; `src/server/remarks/copy.ts` notes the gap), given, taken and the difference
-  on Recap and Trends, a Demos row in Contribution, and two counts with a "near, not necessarily the cause" note:
-  your demo within N s before your team's goal, and being demoed within N s before a concede (N chosen by
-  prototyping; drop a count if nearly every demo lands in the window). Revenge (demoing whoever demoed you within
-  N s) as a remark. Check that names and shortcuts map to accounts reliably. Not doing: demo marks on the goal
-  timeline (noise). Later: demos between you and a friend on the Friends page.
+  - New: win % by demo difference (demos given minus `demos_taken`, recorded since demo stats WP1) and by boost
+    steal difference.
+- [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
+  whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
 - [ ] **[feature, Med, Standard]** Boost pickup stats (user, 2026-11-26), from `BoostPickup` events: both teams,
   never thinned (retention deletes only UpdateStates). Each has the player, the pad's `Location` and
   `BoostType_Pad` (small) or `BoostType_Pill` (big); `BoostAmount` is unusable (0.12 and 9999 in captures), so
@@ -371,10 +366,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   `bicycle_goal` remark is inert: the game sends `BicycleHit` (34 of 76 matches) but no bicycle-goal
   event, so a rule would have to tie a BicycleHit to a goal's origin touch (an order no data has
   shown yet). Record: `docs/plans/2026-10-27-wp6b-remarks.md`.
-- [ ] **[feature, Low, Standard]** Trigger: deciding to record demos taken. The `demoed_a_lot`
-  remark is inert: the Demolish statfeed's victim (`SecondaryTarget`) is in raw events but not
-  recorded; a `statfeed_counts` bump plus a recompute would add it. Record:
-  `docs/plans/2026-10-27-wp6b-remarks.md`.
 - [ ] **[design, Low, Standard]** Trigger: a `[grindlog] recap/player_no_team` warn in the browser
   console. A scoreboard player with a null team is listed under "Unknown team" (none in real data
   on 2026-10-27). Then fit the handling to that match. Record:

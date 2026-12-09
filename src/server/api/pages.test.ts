@@ -529,6 +529,37 @@ describe("Clutch on the period", () => {
   });
 });
 
+describe("Demos near goals on the period", () => {
+  const MONTH = { kind: "month", day: "2026-10-01" } as const;
+  const at = (seconds: number) => ({ seconds, overtime: false });
+  const demo = (attackerKey: string, victimKey: string, seconds: number, goalsBefore: number) => ({ attackerKey, victimKey, clock: at(seconds), inPlay: true, goalsBefore });
+
+  test("the near counts and their denominators over the filtered matches; a switched match is left out and logged", () => {
+    const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
+    const logger = memoryLogger();
+    const pages = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) });
+    const goals = [goal(0, ME, { clock: at(200) }), goal(1, THEM, { clock: at(100) })];
+    // Yours 3 s before your goal; demoed 4 s before theirs; demoed again after the last goal.
+    const demos = [demo(ME, THEM, 203, 0), demo(THEM, ME, 104, 1), demo(THEM, ME, 50, 2)];
+    writer.save(record("A", t(10, 10, 10), { goals, demos }, { endedAt: t(10, 10, 10, 5) }));
+    writer.save(record("S", t(10, 10, 10, 10), { goals, demos, players: [player(ME, 0, { teamsSeen: 3 }), player(THEM, 1)] }, { endedAt: t(10, 10, 10, 15) }));
+    writer.save(record("C", t(10, 12, 10), { goals, demos: [demo(ME, THEM, 201, 0)] }, { endedAt: t(10, 12, 10, 5), playlistId: CASUAL }));
+    expect(pages.period(MONTH, "classic-ranked", ROLLING_WINDOW)?.demos).toEqual({ yourDemos: 1, nearScored: 1, demoed: 2, nearConceded: 1 });
+    expect(logger.lines.find((l) => l.event === "demos")?.fields).toEqual({ yourDemos: 1, nearScored: 1, demoed: 2, nearConceded: 1, skippedSwitched: 1, skippedGoalsPlaced: 0, skippedClock: 0, skippedGuids: ["S"] });
+    expect(pages.period(MONTH, "classic", ROLLING_WINDOW)?.demos).toEqual({ yourDemos: 2, nearScored: 2, demoed: 2, nearConceded: 1 });
+  });
+
+  test("a period with no demo of yours either way has none", () => {
+    const { play, pages } = seed();
+    play("P", t(10, 10, 10));
+    const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
+    writer.save(record("O", t(10, 11, 10), { demos: [demo(THEM, "Epic|x|0", 120, 0)] }, { endedAt: t(10, 11, 10, 5) }));
+    const v = pages().period(MONTH, "classic-ranked", ROLLING_WINDOW);
+    expect(v?.aggregate.matches).toBe(2);
+    expect(v?.demos).toBeNull();
+  });
+});
+
 const SAM = "Epic|sam|0";
 let added = 0;
 const addFriend = (id: string, nickname: string | null = null) =>

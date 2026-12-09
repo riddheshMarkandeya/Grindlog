@@ -49,7 +49,7 @@ export function createRemarks({ tracker, pages, logger, now = Date.now, rng = Ma
     if (!detail?.matches.length) return null;
     const f = keyOf(filter, teammate, pages.account());
     const mood = moodOf(detail.aggregate, detail.baseline);
-    const fired = triggersFor({ ...detail, teammate });
+    const fired = triggersFor({ ...detail, teammate, demos: pages.demos(detail.matches.map((m) => m.guid)) });
     return tracker.transaction(() => {
       const row = tracker.get<PickRow>("SELECT mood_band, mood_line, quip_trigger, quip_line, picked_at FROM remark_picks WHERE session_key = ? AND filter = ?", key, f);
       const stored: StoredPick | null = row ? { moodBand: row.mood_band, moodLine: row.mood_line, quipTrigger: row.quip_trigger, quipLine: row.quip_line } : null;

@@ -178,6 +178,15 @@ const triggers = {
       l("mvp-haul-4", "{n} MVPs. Humble about it, too. (You aren't.)"),
     ],
   },
+  revenge: {
+    tier: "rare",
+    lines: [
+      l("revenge-1", "Paid back {n} demo(s). Revenge is a dish best served supersonic."),
+      l("revenge-2", "{n} revenge demo(s). They started it."),
+      l("revenge-3", "Demoed {n} time(s), demoed them right back. The respawn timer was just a countdown."),
+      l("revenge-4", "{n} revenge demo(s). You remember faces. And cars."),
+    ],
+  },
   hard_shot: {
     tier: "rare",
     lines: [
@@ -268,7 +277,6 @@ const triggers = {
   },
   demoed_a_lot: {
     tier: "common",
-    inert: "Demos taken aren't recorded; the Demolish statfeed's SecondaryTarget would need a rule.",
     lines: [
       l("demoed-1", "Demoed {n} times. You were the bumper car."),
       l("demoed-2", "Got demoed {n} times. The respawn screen knows you by name."),

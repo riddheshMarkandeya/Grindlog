@@ -14,6 +14,7 @@ import {
   WEEK_START_DAY,
 } from "../../shared/constants";
 import { ANSWER_SECONDS, LATE_SECONDS, SWING_MIN_GOALS } from "../../shared/clutch";
+import { DEMO_NEAR_SECONDS, REVENGE_MAX_SECONDS, REVENGE_MIN_SECONDS } from "../../shared/demos";
 import { FIRM_N, MIN_N, TILT_Z } from "../../shared/tilt";
 import { CLOSE_UNDER, LONG_FROM } from "../../shared/goal-range";
 import { AERIAL_MIN_Z, CORNER_MAX_XY_SUM, HARDEST_SHOT_MAX_KMH, THIRD_Y, WALL_MARGIN } from "../recorder/extras";
@@ -915,6 +916,28 @@ export const RULES: readonly Rule[] = [
     version: 1,
     applied: "read",
     refs: [ANALYTICS_MAP, PLAN_LATE_GOALS],
+  },
+  {
+    id: "demos_near_goals",
+    area: "queries",
+    rule: "Over a period's matches under the filters (demo_events rows): your demos, the times you were demoed, and how many of each came in live play DEMO_NEAR_SECONDS or less of game clock before the goal ending their stretch (the goal whose idx is the demo's goals before), by your team for your demos, against it for the times you were demoed. The gap is read as for answered goals (clutch_late_goals); an overtime demo is never near a regulation goal. Near, not necessarily the cause. A match is left out whole when you were seen on both teams, when it's flagged goals_placed (a dropped goal merges its stretch with the next stored goal's), or when its goal clocks fail the clutch_late_goals check. Demos with no clock, out of live play, or after the last goal count only in the totals.",
+    constants: { DEMO_NEAR_SECONDS },
+    checks: ["goals_placed", "goals_clocked", "clock_overtime_flagged"],
+    evidence: "Measured on the release install (455 matches, 2026-12-07): within 3 / 5 / 10 / 15 s, 3 / 3 / 9 / 11 of 142 of your demos came before your team's goal and 12 / 20 / 32 / 41 of 201 times demoed before a concede; the median gap from a demo to its stretch's goal is 27 s. 5 s and both counts, on Trends only (user's choice; per session they'd nearly always be 0). On the dev install (469 matches, 2026-12-08): 3 of 147 and 20 of 207, 1 match left out for a team switch.",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_DEMO_STATS],
+  },
+  {
+    id: "demo_revenge",
+    area: "queries",
+    rule: "A revenge is your demo on a player REVENGE_MIN_SECONDS to REVENGE_MAX_SECONDS of game clock after that player demoed you, in the same match (demo_events rows). Each demo on you is paid back at most once: your demos, in order, each pay the oldest unpaid one still in their window, which gives the most paybacks. A pair where the earlier demo reads overtime and the later regulation is never one. It crosses goals and overtime (the clock stops in replays); demos with no clock are skipped. The session remark fires on one or more.",
+    constants: { REVENGE_MIN_SECONDS, REVENGE_MAX_SECONDS },
+    checks: [],
+    evidence: "Release install (455 matches, 2026-12-07), across all players: 9 paybacks fall in the same clock second with adjacent events, mutual trades from one head-on hit, which the 3 s minimum (about a respawn) leaves out; the rest spread over 5–30 s. Dev install (469 matches, 2026-12-08): 5 of yours. Rare tier, window up to 30 s (user's choice).",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_DEMO_STATS],
   },
   {
     id: "clutch_late_winner",

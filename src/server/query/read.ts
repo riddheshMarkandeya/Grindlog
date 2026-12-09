@@ -7,6 +7,7 @@ import type { Season } from "../../shared/periods";
 import { resultFor, type Result } from "../../shared/result";
 import type { Friend, Goal, MatchDetail, Moment } from "../../shared/schemas/responses";
 import { sum, type MyMatch, type MyRow } from "../../shared/aggregate";
+import type { MatchDemos } from "../../shared/demos";
 import { sumThirds, type LobbyFriend, type LobbyMatch, type Stats, type Thirds } from "../../shared/lobby";
 
 const C = "query";
@@ -171,6 +172,16 @@ interface MomentRow {
   clock_seconds: number | null;
   clock_overtime: number | null;
   goal_idx: number | null;
+}
+
+interface DemoRow {
+  match_guid: string;
+  attacker_key: string;
+  victim_key: string;
+  clock_seconds: number | null;
+  clock_overtime: number | null;
+  in_play: number;
+  goals_before: number;
 }
 
 const clockOf = (seconds: number | null, overtime: number | null) => (seconds === null ? null : { seconds, overtime: overtime === 1 });
@@ -612,6 +623,42 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
     );
   }
 
+  /** Each stored match of these guids with its demos in order, in guid order. */
+  function readDemos(guids: readonly string[]): MatchDemos[] {
+    const list = JSON.stringify(guids);
+    const matches = timed("readDemoMatches", () =>
+      // A malformed flag list reads as flagged: whether a goal was dropped can't be told, and json_each would throw.
+      tracker.all<{ guid: string; goals_placed: number; switched: string }>(
+        `SELECT m.guid,
+           (json_valid(m.check_flags) = 0 OR EXISTS (SELECT 1 FROM json_each(m.check_flags) WHERE value = 'goals_placed')) AS goals_placed,
+           (SELECT json_group_array(p.player_key) FROM match_players p WHERE p.match_guid = m.guid AND p.teams_seen = 3) AS switched
+         FROM json_each(?) g JOIN matches m ON m.guid = g.value
+         ORDER BY g.key`,
+        list,
+      ),
+    );
+    const rows = timed("readDemos", () =>
+      tracker.all<DemoRow>(
+        `SELECT match_guid, attacker_key, victim_key, clock_seconds, clock_overtime, in_play, goals_before
+         FROM match_demos WHERE match_guid IN (SELECT value FROM json_each(?)) ORDER BY match_guid, idx`,
+        list,
+      ),
+    );
+    const byMatch = Map.groupBy(rows, (r) => r.match_guid);
+    return matches.map((m) => ({
+      guid: m.guid,
+      goalsPlaced: m.goals_placed === 1,
+      switched: JSON.parse(m.switched) as string[],
+      demos: (byMatch.get(m.guid) ?? []).map((d) => ({
+        attackerKey: d.attacker_key,
+        victimKey: d.victim_key,
+        clock: clockOf(d.clock_seconds, d.clock_overtime),
+        inPlay: d.in_play === 1,
+        goalsBefore: d.goals_before,
+      })),
+    }));
+  }
+
   /** One match with every player, you marked by the same rule as readMyMatches; null when there's no such match. */
   function readMatch(guid: string): Omit<MatchDetail, "goals" | "moments" | "sessionKey" | "friends"> | null {
     const [m] = timed("readMatch", () =>
@@ -692,6 +739,7 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
       timed("readNeverSuggest", () => tracker.all<{ primary_id: string }>("SELECT primary_id FROM never_suggest").map((r) => r.primary_id)),
     readGoals,
     readMoments,
+    readDemos,
     readMatch,
     readBreaks: (): number[] => timed("readBreaks", () => tracker.all<{ at: number }>("SELECT at FROM session_breaks ORDER BY at").map((b) => b.at)),
     readSeasons: (): Season[] => timed("readSeasons", () => tracker.all<Season>("SELECT id, name, start_date AS startDate FROM seasons ORDER BY start_date")),

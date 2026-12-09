@@ -6,9 +6,10 @@ import { BASELINE_DAYS } from "../../shared/constants";
 import { daysBefore, dayOf, monthOf, periodRange, type PeriodRange, type PeriodSpec, type Season } from "../../shared/periods";
 import { filterValue, inFilter, inTiltPool, isCounted, inFriendsSet, isHidden, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
 import { pairKey, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
-import type { CurrentSession, FriendCard, FriendDetail, FriendPair, FriendSuggestions, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
+import type { CurrentSession, FriendCard, FriendDetail, FriendPair, FriendSuggestions, Goal, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
 import { aggregate, baseline, byPlaylist, type MyMatch } from "../../shared/aggregate";
 import { clutchStats, type ClutchRef } from "../../shared/clutch";
+import { nearGoalCounts } from "../../shared/demos";
 import { sessionContribution } from "../../shared/contribution";
 import { friendCard, friendView, together } from "../../shared/friend-stats";
 import type { Logger } from "../log";
@@ -272,9 +273,28 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
         return { ...b, stats: trendStats(aggregate(matches.slice(start, next))), session: next > start && first ? sessionOf(b.day, first.guid) : null };
       }),
       rolling: rolling(idx, range, wanted, matches, window),
-      clutch: clutch(idx, matches),
+      ...goalStats(idx, matches),
       tilt: tilt(idx, inRange, wanted),
     };
+  }
+
+  /** Clutch and demos near goals, from one read of the period's goals. */
+  function goalStats(idx: Index, matches: readonly MyMatch[]): Pick<PeriodView, "clutch" | "demos"> {
+    const goals = reader.readGoals(matches.map((m) => m.guid));
+    return { clutch: clutch(idx, matches, goals), demos: nearDemos(matches, goals) };
+  }
+
+  /** Demos near goals over a period's matches; null when you have no demo either way in them. */
+  function nearDemos(matches: readonly MyMatch[], goals: readonly Goal[]): PeriodView["demos"] {
+    const { counts, skipped } = nearGoalCounts(matches, reader.readDemos(matches.map((m) => m.guid)), goals);
+    logger.info(C, "demos", {
+      ...counts,
+      skippedSwitched: skipped.switched.length,
+      skippedGoalsPlaced: skipped.goalsPlaced.length,
+      skippedClock: skipped.clock.length,
+      skippedGuids: [...skipped.switched, ...skipped.goalsPlaced, ...skipped.clock].slice(0, 5),
+    });
+    return counts.yourDemos + counts.demoed === 0 ? null : counts;
   }
 
   /**
@@ -299,8 +319,8 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
   }
 
   /** Clutch over a period's matches, each biggest swing with the session that opens its match page. */
-  function clutch(idx: Index, matches: readonly MyMatch[]): PeriodView["clutch"] {
-    const c = clutchStats(matches, reader.readGoals(matches.map((m) => m.guid)));
+  function clutch(idx: Index, matches: readonly MyMatch[], goals: readonly Goal[]): PeriodView["clutch"] {
+    const c = clutchStats(matches, goals);
     logger.info(C, "clutch", {
       matches: c?.stats.matches ?? 0,
       skippedOrder: c?.stats.skippedOrder ?? 0,
@@ -451,6 +471,8 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     period,
     playedDays,
     seasons: (): Season[] => reader.readSeasons(),
+    /** For the remarks' revenge trigger, which the session page doesn't need sent. */
+    demos: (guids: readonly string[]) => reader.readDemos(guids),
     sessionKeyOf: (guid: string) => keyOf(index(), guid),
   };
 }

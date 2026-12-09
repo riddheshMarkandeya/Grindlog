@@ -4,6 +4,7 @@
 import type { Aggregate, MyMatch } from "../../shared/aggregate";
 import { matchClutch, type ClutchGoal, type MatchClutch } from "../../shared/clutch";
 import { BASELINE_MIN_N } from "../../shared/constants";
+import { revengeCount, type MatchDemos } from "../../shared/demos";
 import type { TeammateFilter } from "../../shared/teammate-filter";
 import type { Band, GoalKind, TriggerId } from "./copy";
 
@@ -18,6 +19,8 @@ export const THRESHOLDS = {
   hardShotKmh: 130,
   streak: 3,
   demosGiven: 5,
+  /** Fires in about as many real sessions as demosGiven: 15 of 40 on the dev install for both (2026-12-08). */
+  demosTaken: 6,
   crossbars: 2,
   marathonMs: 3 * 3_600_000,
   /** Matches with one friend before a duo line; the copy says 3 for good, and bad takes the same. */
@@ -73,6 +76,8 @@ export interface SessionFacts {
   teammate: TeammateFilter;
   /** The session's goals, for the Clutch triggers' goal order. */
   goals: readonly ClutchGoal[];
+  /** The session's demos by match, for revenge. */
+  demos: readonly MatchDemos[];
 }
 
 /**
@@ -150,6 +155,11 @@ export function triggersFor(facts: SessionFacts): Fired[] {
   add(agg.endedOn?.result === "loss" && agg.endedOn.length < THRESHOLDS.streak, "ended_loss");
   const demos = agg.totals.demos ?? 0;
   add(demos >= THRESHOLDS.demosGiven, "demos_given", { n: demos });
+  // Over the matches where taken was measured; one stored before demo_events isn't a zero.
+  const taken = agg.demosTaken?.total ?? 0;
+  add(taken >= THRESHOLDS.demosTaken, "demoed_a_lot", { n: taken });
+  const paidBack = revengeCount(matches, facts.demos);
+  add(paidBack >= 1, "revenge", { n: paidBack });
   const crossbars = agg.woodworkHits ?? 0;
   add(crossbars >= THRESHOLDS.crossbars, "crossbar", { n: crossbars });
   add(endedAt - startedAt >= THRESHOLDS.marathonMs, "marathon", { hours: Math.round((endedAt - startedAt) / 3_600_000) });

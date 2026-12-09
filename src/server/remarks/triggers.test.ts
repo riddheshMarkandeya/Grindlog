@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import { aggregate, type MyMatch, type MyRow } from "../../shared/aggregate";
 import { TRIGGERS, type TriggerId } from "./copy";
-import { moodOf, triggersFor, type SessionFacts } from "./triggers";
+import { moodOf, THRESHOLDS, triggersFor, type SessionFacts } from "./triggers";
+import type { Demo } from "../../shared/demos";
 
 const ME = "Epic|me|0";
 const HOUR = 3_600_000;
@@ -70,6 +71,7 @@ const facts = (matches: MyMatch[], over: Partial<SessionFacts> = {}): SessionFac
   friendsPresent: [SAMMY],
   teammate: "anyone",
   goals: [],
+  demos: [],
   ...over,
 });
 const fired = (f: SessionFacts) => triggersFor(f).map((t) => t.id);
@@ -193,6 +195,12 @@ describe("triggersFor", () => {
     expect(fired(facts([match({}, { woodworkHits: 1 })]))).not.toContain("crossbar");
   });
 
+  test("demoed a lot: the session's demos taken from the threshold, over the matches where taken was measured", () => {
+    const t = THRESHOLDS.demosTaken;
+    expect(firedOne(facts([match({}, { demosTaken: t - 1 }), match({}, { demosTaken: 1 }), match({}, { demosTaken: null })]), "demoed_a_lot")?.values).toEqual({ n: t });
+    expect(fired(facts([match({}, { demosTaken: t - 1 }), match({}, { demosTaken: null })]))).not.toContain("demoed_a_lot");
+  });
+
   test("a marathon is 3 hours of session, whatever the filter shows", () => {
     expect(firedOne(facts([match()], { startedAt: at(18), endedAt: at(21, 40) }), "marathon")?.values).toEqual({ hours: 4 });
     expect(fired(facts([match()], { startedAt: at(18), endedAt: at(20, 59) }))).not.toContain("marathon");
@@ -212,6 +220,27 @@ describe("triggersFor", () => {
     const ids = fired(facts(ms, { startedAt: at(1) - 4 * HOUR, endedAt: at(2) }));
     expect(ids.length).toBeGreaterThan(10);
     for (const id of ids) expect(TRIGGERS[id].inert).toBeUndefined();
+  });
+});
+
+describe("revenge", () => {
+  const FOE = "Epic|foe|0";
+  const demo = (attackerKey: string, victimKey: string, seconds: number): Demo => ({ attackerKey, victimKey, clock: { seconds, overtime: false }, inPlay: true, goalsBefore: 0 });
+  const demosOf = (m: MyMatch, demos: Demo[]) => ({ guid: m.guid, goalsPlaced: false, switched: [], demos });
+
+  test("fires with the session's revenges, counted per match by your key there", () => {
+    const a = match();
+    const b = match({}, { playerKey: "Steam|alt|0" });
+    const demos = [demosOf(a, [demo(FOE, ME, 200), demo(ME, FOE, 190)]), demosOf(b, [demo(FOE, "Steam|alt|0", 100), demo("Steam|alt|0", FOE, 80)])];
+    expect(firedOne(facts([a, b], { demos }), "revenge")?.values).toEqual({ n: 2 });
+  });
+
+  test("a same-instant trade, or a match not under the filters, doesn't fire it", () => {
+    const a = match();
+    const trade = [demosOf(a, [demo(FOE, ME, 200), demo(ME, FOE, 200)])];
+    expect(fired(facts([a], { demos: trade }))).not.toContain("revenge");
+    const elsewhere = { guid: "other", goalsPlaced: false, switched: [], demos: [demo(FOE, ME, 200), demo(ME, FOE, 190)] };
+    expect(fired(facts([a], { demos: [elsewhere] }))).not.toContain("revenge");
   });
 });
 

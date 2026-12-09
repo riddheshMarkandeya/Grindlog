@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { FLAG_REASONS } from "../flags";
 import type { ClutchRef, ClutchStats } from "../clutch";
+import type { NearCounts } from "../demos";
 import type { TiltCounts } from "../tilt";
 import type { SessionContribution } from "../contribution";
 import { MODE_ORDER } from "../lobby";
@@ -315,6 +316,13 @@ export const clutchSchema = z.object({
   worst: clutchRef.nullable(),
 }) satisfies z.ZodType<ClutchStats>;
 
+export const nearCountsSchema = z.object({
+  yourDemos: z.number(),
+  nearScored: z.number(),
+  demoed: z.number(),
+  nearConceded: z.number(),
+}) satisfies z.ZodType<NearCounts>;
+
 const four = z.tuple([record, record, record, record]);
 /** Wins and losses by session game number (1–3, 4–6, 7–9, 10+) and after a win / 1, 2, 3+ losses. */
 export const tiltSchema = z.object({
@@ -342,6 +350,8 @@ export const periodResponse = z.object({
   rolling: z.array(z.object({ n: z.number(), startedAt: z.number(), stats: trendStatsSchema })),
   /** Clutch over the period's counted matches; null when none counts. */
   clutch: clutchSchema.nullable(),
+  /** Demos near goals over the period's matches (switched, goals_placed and clock-failing ones left out); null with no demo of yours either way. */
+  demos: nearCountsSchema.nullable(),
   /** Tilt over the period's counted matches; null when no decided one counts. */
   tilt: tiltSchema.nullable(),
 });
@@ -560,6 +570,7 @@ export type CurrentSession = z.infer<typeof currentResponse>;
 export type MonthFolds = z.infer<typeof monthsResponse>;
 export type PeriodView = z.infer<typeof periodResponse>;
 export type ClutchView = z.infer<typeof clutchSchema>;
+export type NearCountsView = z.infer<typeof nearCountsSchema>;
 export type TiltView = z.infer<typeof tiltSchema>;
 export type PlayedDays = z.infer<typeof playedDaysResponse>;
 export type SessionDetail = z.infer<typeof sessionDetailResponse>;
