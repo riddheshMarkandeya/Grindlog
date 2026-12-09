@@ -35,6 +35,13 @@ Every stat rule lives in `src/server/rules/registry.ts` with a version. Change o
 
 `PROJECT_INDEX.md` has the full sequence.
 
+## Adding or changing a shown stat
+
+Show n beside it and give it a "too few to tell" state. Compare with a baseline or previous period only past the
+noise bar (two-proportion z for rates, two-sample z for per-match stats, at 2.5), never against a flat %. Use the
+tiered wording: "Too few to tell", "About your usual", "Higher (Lower) than usual". A new gate is a stat rule and
+follows the sequence above. The record is `docs/plans/2026-12-09-stats-honesty-audit.md`.
+
 ## Privacy
 
 Never commit `captures/`, `HARs/` or any real match data; they are git-ignored. Test fixtures in `test/fixtures/`

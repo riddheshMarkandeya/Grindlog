@@ -119,6 +119,9 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   `THIRD_PARTY_NOTICES.md` (what ships: Bun and zod in the exe, the dashboard's packages; the installer puts it
   and LICENSE next to the app as `.txt`), `CHANGELOG.md` (Keep a Changelog; Unreleased moves to the version at
   release), `CONTRIBUTING.md` (working rules for people and AI agents).
+- Agent config: `.claude/skills/stat-honesty/` (the noise checklist every new or changed shown stat answers, with
+  worked examples in `references/methods.md`) and `.claude/rules/stat-honesty.md` (loads on the stat code and
+  points at the skill).
 - `bun run recompute` rebuilds match records in `tracker.db` from `raw.db` (safe with the
   tracker running; never deletes records).
 - Rules: `docs/definitions.md` is generated from `src/server/rules/registry.ts` (`bun run

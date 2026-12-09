@@ -124,6 +124,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   verdicts, work packages): `docs/plans/2026-12-09-stats-honesty-audit.md`.
   - **[refactor + feature, Med, Substantial]** WP1: `src/shared/noise.ts` (Wilson moves from Tilt; the two z tests
     with a small-baseline guard; tiers), with registry rules. "What stood out" and the share card headline move onto it.
+    Also update the `stat-honesty` skill (Until WP1 lines, the small-baseline guard) to point at `noise.ts`.
   - **[feature, Med, Standard]** Prototype: how "too few", "about your usual" and "higher/lower" look on the Recap,
     Trends and Clutch tiles. It comes before WP2–WP4.
   - **[feature, Med, Standard]** WP2 Recap: win % and Shooting % on the two-proportion tier, per-game arrows on the tiers,
