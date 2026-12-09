@@ -10,7 +10,9 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
 2. ~~Playlist scope build~~ Done: WP1–WP10 built by 2026-12-07 (`git log --grep="playlist scope WP"`). Next: Demo stats.
 3. ~~Demo stats~~ Done: WP1–WP3 built by 2026-12-08 (`git log --grep="demo stats WP"`). Next: Boost pickup stats.
-4. Boost pickup stats.
+4. ~~Boost pickup stats~~ Moved 2026-12-09 into the replay analysis item: `BoostPickup` is a SPECTATOR event in
+   the official doc and is in only 4 of 473 stored matches (spectating or replay playback). Next: the stats
+   honesty audit.
 5. The stats honesty audit.
 6. Season recap (`/wayfinder`). S25 starts 2026-12-09, so S24's recap is the first; landing near then is nice,
    not required.
@@ -133,17 +135,10 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     `STOOD_OUT_MIN_PCT` check in the v1 roadmap item.
   - Clutch tiles on a handful of matches (comebacks, blown leads), Contribution shares and the Trends lines over
     short periods, and remark triggers that can fire on noise.
-  - New: win % by demo difference (demos given minus `demos_taken`, recorded since demo stats WP1) and by boost
-    steal difference.
+  - New: win % by demo difference (demos given minus `demos_taken`, recorded since demo stats WP1). Win % by
+    boost steal difference moved to the replay analysis item with boost pickups.
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
-- [ ] **[feature, Med, Standard]** Boost pickup stats (user, 2026-11-26), from `BoostPickup` events: both teams,
-  never thinned (retention deletes only UpdateStates). Each has the player, the pad's `Location` and
-  `BoostType_Pad` (small) or `BoostType_Pill` (big); `BoostAmount` is unusable (0.12 and 9999 in captures), so
-  count 12 and 100. Build: big vs small pickups per player (your small-pad share), steals (big pads in the
-  opponents' half) and pickups against the opponents. Check raw.db first: only one capture has the events, so
-  older matches may lack them. Not doing for now: a boost row in Contribution, full-tank waste, boost used per
-  minute, your boost when they scored (car state exists only for your own team and older matches are thinned).
 - [ ] **[feature, Med, Substantial]** Season recap (user, 2026-11-26): a recap of a finished season that
   highlights its stats, shown once the season ends and passes a minimum (such as N matches in it). Uses the
   seasons table (`src/server/seasons.ts`, synced from `seasons.json`), the playlist scope and the audited stats,
@@ -156,7 +151,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   `docs/overtime-rl/2026-11-26-round-1.md`.
 - [ ] **[idea, Low, Substantial]** Replay analysis (user, 2026-11-26): positional insights (rotation and position
   mistakes, open-net misses, missed saves) that the Stats API can't give, since it has no car positions (car
-  state is your own team only, and only the ball's spot at hits and pads at pickups are located). Replay files hold
+  state is your own team only, and only the ball's spot at hits is located). Replay files hold
   every car's position, rotation, velocity and boost, and open-source parsers exist (boxcars/rrrocket,
   carball, subtr-actor). First a time-boxed test in a separate repo: parse 3–5 saved replays, check the positions
   are there and whether a replay can be tied to the `MatchGuid`, and try one heuristic (such as an open-net miss).
@@ -168,6 +163,12 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   - a saved-replay icon on match cards;
   - training packs from your missed shots and saves (likely needs BakkesMod);
   - the Stats API's replay commands;
+  - boost pickups (moved from "Next up" step 4 on 2026-12-09): big vs small pickups per player (your small-pad
+    share), steals (big pads in the opponents' half), pickups against the opponents, and win % by steal
+    difference. The Stats API can't give them: `BoostPickup` is a SPECTATOR event in the official doc, and on
+    2026-12-09 it was in only 4 of 473 stored matches (2 replay playbacks, 2 private matches spectated in part)
+    and in none of the 4 October captures. Check that the replay parser gives each pickup with its player, pad
+    and time;
   - ML only if a question needs it.
 
   The user's own notes on this are local, not in the repo.
