@@ -16,6 +16,7 @@ const me = (over: Partial<MyRow> = {}): MyRow => ({
   assists: 0,
   saves: 1,
   demos: 0,
+  demosTaken: 0,
   touches: 20,
   hardestShotKmh: 100,
   woodworkHits: 0,

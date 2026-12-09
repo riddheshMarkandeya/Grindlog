@@ -109,7 +109,14 @@ test("the long session's Overview: per game with what stood out marked, by playl
   const section = (name: string) => page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
 
   const perGame = section("Per game vs your 30-day average");
-  await expect(perGame.getByRole("listitem")).toHaveCount(6);
+  await expect(perGame.getByRole("listitem")).toHaveCount(7);
+  // You gave 2 demos over the 26 matches and took 1 in each: the Demos card notes the net per game.
+  const demos = perGame.getByRole("listitem").filter({ has: page.getByText("Demos", { exact: true }) });
+  await expect(demos).toContainText("2 total · −0.92 net");
+  const taken = perGame.getByRole("listitem").filter({ hasText: "Demos taken" });
+  await expect(taken).toContainText("1 /game");
+  await expect(taken).toContainText("26 total");
+  await expect(taken).toContainText(/about the same as\s*30-day avg \(1\)/);
   await expect(perGame.getByRole("listitem").filter({ hasText: "Goals" })).toContainText("1.12 /game");
   await expect(perGame.getByRole("listitem").filter({ hasText: "Goals" })).toContainText("up 12% vs 30-day avg (1)");
   await expect(perGame.getByRole("listitem").filter({ hasText: "Goals" })).toContainText("29 total");
@@ -252,6 +259,7 @@ test("Contribution and the touches: one mode picker drives both; a 1-match mode 
   await expect(size("3v3")).toHaveAttribute("aria-pressed", "true");
   await expect(share).toContainText("Your share of the team's total over 25 3v3 matches this session.");
   await expect(share.getByRole("img", { name: /^Score: / })).toHaveAttribute("aria-label", "Score: you 100%, Teammates 0%");
+  await expect(share.getByRole("img", { name: /^Demos: / })).toHaveAttribute("aria-label", "Demos: you 100%, Teammates 0%");
   // Your 24 x 2/2/1 and the hat trick's 6/2/1 (54/50/25), against the opponents' 25 x 2/2/1.
   const you = touches.getByRole("img", { name: /^You: / });
   await expect(you).toHaveAttribute("aria-label", "You: defence 42%, midfield 39%, attack 19%");

@@ -13,7 +13,9 @@ const stats = (matches: number, wins = matches, extra: Partial<TrendStats> = {})
   losses: matches ? matches - wins : null,
   winPct: matches ? wins / matches : null,
   shootingPct: null,
-  perGame: { goals: null, assists: null, saves: null, shots: null },
+  perGame: { goals: null, assists: null, saves: null, shots: null, demos: null, demosTaken: null },
+  demoNet: null,
+  demosTakenMatches: 0,
   ...extra,
 });
 
@@ -88,6 +90,14 @@ describe("points", () => {
       [1, false],
     ]);
     expect(pts.map((p) => p.title)).toEqual(["Tue 13 Oct: 100% · 2 matches (under 3)", "Wed 14 Oct: no matches", "Thu 15 Oct: 100% · 4 matches"]);
+  });
+
+  test("by date, demos taken: hollow and counted by the matches it was measured in", () => {
+    const b = first(days("2026-10-13", [10]));
+    const pts = linePoints("date", "demosTaken", view([{ ...b, stats: stats(10, 5, { demosTakenMatches: 2, perGame: { ...stats(0).perGame, demosTaken: 1.5 } }) }]), 20, "en-GB");
+    expect(pts.map((p) => [p.value, p.hollow, p.title])).toEqual([[1.5, true, "Tue 13 Oct: 1.5 · 2 matches (under 3)"]]);
+    const unmeasured = linePoints("date", "demosTaken", view([b]), 20, "en-GB");
+    expect(unmeasured.map((p) => [p.value, p.title])).toEqual([[null, "Tue 13 Oct: not measured in its 10 matches"]]);
   });
 
   test("by match: each point's window, and whether it reaches before the period", () => {

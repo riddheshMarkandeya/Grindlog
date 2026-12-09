@@ -106,7 +106,7 @@ function perMatch(lines: readonly Line[], results: WL | null): PerMatch {
   return { matches: n, winPct: results && winPct(results), score: avg("score"), goals: avg("goals"), assists: avg("assists"), saves: avg("saves"), shots: avg("shots") };
 }
 
-const stats = ({ score, goals, assists, saves, shots }: Line): Stats => ({ score, goals, assists, saves, shots });
+const stats = ({ score, goals, assists, saves, shots, demos }: Line): Stats => ({ score, goals, assists, saves, shots, demos });
 
 /** `ids` is non-empty and distinct; every per-person array is [you, ...ids order]. */
 export function friendView(matches: readonly LobbyMatch[], ids: readonly string[], sessionOf: (guid: string) => string | null): FriendView {

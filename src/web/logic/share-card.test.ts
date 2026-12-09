@@ -9,7 +9,7 @@ const agg = (over: Partial<AggregateWire>): AggregateWire => ({
   totals: { goals: 4, assists: 1, saves: 3, shots: 10, demos: 2, score: 1600 },
   perGame: { goals: 1, assists: 0.25, saves: 0.75, shots: 2.5, demos: 0.5, score: 400 },
   shootingPct: 0.4, bestWinStreak: 3, bestLossStreak: 1, endedOn: { result: "win", length: 2 },
-  extrasMatches: 0, hardestShotKmh: null, fastestGoalKmh: null, woodworkHits: null, aerialTouches: null, boostAvg: null, supersonicShare: null, emptyBoostShare: null,
+  extrasMatches: 0, hardestShotKmh: null, fastestGoalKmh: null, woodworkHits: null, aerialTouches: null, boostAvg: null, supersonicShare: null, emptyBoostShare: null, demosTaken: null,
   statfeed: {},
   ...over,
 });
@@ -97,6 +97,13 @@ describe("shareCard stood out", () => {
     expect(shareCard(input({ baseline: base })).stood).toEqual({ label: "Saves", text: "0.75 per game, 50% above 30-day avg", dir: "up" });
     const low = agg({ matches: BASELINE_MIN_N, perGame: { goals: 1, assists: 0.25, saves: 1.5, shots: 2.5, demos: 0.5, score: 400 } });
     expect(shareCard(input({ baseline: low })).stood).toEqual({ label: "Saves", text: "0.75 per game, 50% below 30-day avg", dir: "down" });
+  });
+
+  test("demos taken never headlines the card, even as the biggest move: the next stat that stood out does", () => {
+    // Taken 2 against 1 is +100%, above saves' +50%.
+    const taken = (perGame: number) => ({ matches: 4, total: 4 * perGame, perGame, netPerGame: 0 });
+    const stood = shareCard(input({ baseline: { ...base, demosTaken: taken(1) }, aggregate: { demosTaken: taken(2) } })).stood;
+    expect(stood).toEqual({ label: "Saves", text: "0.75 per game, 50% above 30-day avg", dir: "up" });
   });
 
   test("a baseline under BASELINE_MIN_N matches compares nothing: the hardest shot, though saves would stand out", () => {

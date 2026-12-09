@@ -17,8 +17,8 @@ import { PlaylistRecords } from "../../components/PlaylistRecords";
 import { Scorebug } from "../../components/Scorebug";
 import { Section } from "../../components/Section";
 import { Tile, Tiles } from "../../components/Tile";
-import { dateLabel, decimal, durationText, plural, whole } from "../../logic/format";
-import { decided, diffText, hiddenLine, MODE_LABEL, overtimeNote, PAGE_SIZE, pageOf, pickMode, recordLabel, recordText, sideCopy, winPctText, type Mode, type SideCopy } from "../../logic/friends";
+import { dateLabel, decimal, diffText, durationText, plural, whole } from "../../logic/format";
+import { decided, hiddenLine, MODE_LABEL, overtimeNote, PAGE_SIZE, pageOf, pickMode, recordLabel, recordText, sideCopy, winPctText, type Mode, type SideCopy } from "../../logic/friends";
 import { letter, pct, recapPath } from "../../logic/recap";
 import styles from "./Friends.module.css";
 

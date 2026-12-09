@@ -268,6 +268,24 @@ plan-reviewer (opus), round 1. All findings folded in:
 - `demosWithoutClock` has no check. It's logged on the recorder's `summary` line with the demo count, so a
   null-clock demo is visible without flagging the match.
 
+### WP2 (2026-12-08)
+
+- Correction to the plan: taken and the net are aggregated over **their own subset** (matches where
+  `demos_taken` is non-null), not the `computed` extras subset. A trimmed match that recompute skipped keeps its
+  extras but has no taken, so the extras subset would average nulls in as zeros. Trends carries that subset's
+  count (`demosTakenMatches`) so the under-3 rule and hollow dots count the matches taken was measured in.
+- The share card was left alone in look, but `stoodOut()` can now return Demos taken; the card skips
+  lower-is-better stats so it never headlines a bad rise (its callout has no good/bad colour).
+- `diffText` moved from `friends.ts` to `format.ts` (recap.ts can't import friends.ts, which imports it).
+- Browser check: `bun run stop` was denied by the auto-mode classifier, so the source server ran on port 49103
+  against a `VACUUM INTO` snapshot of the dev `tracker.db` (471 matches) in a scratch dir. Recap: Demos taken
+  card in the red tone with a red stood-out mark when it rose; Demos card sub "5 total · −0.31 net"; Contribution
+  "Demos". Trends: Demos tile with "−0.08 net", taken tile and chart. Friends: 8 Contribution rows. No console
+  errors.
+- Found in the browser check: Trends' 8 tiles wrapped 7 + 1 under auto-fit. Fixed with container-query steps
+  (8, 4, 2, 1 across); checked at 1168, 700, 500 and 300px, and e2e asserts even rows.
+- `bun run deploy` (check, e2e, install, recompute on `GrindlogDev`) after the review: exit 0; 2,394 unit tests passed (1 skipped), e2e 180 passed, recompute failed 0.
+
 ## Review log
 
 ### WP1, round 1 (2026-12-07)
@@ -330,3 +348,57 @@ Delta `git diff e1f70703087ab301cd0e15aaed874414a33637f1`. Passes: `correctness-
   victims apart.
 
 Review closed: round 2 had no bug and no `/simplify` edit, only nits and one unseen-shape deferral.
+
+### WP2, round 1 (2026-12-08)
+
+Classified Substantial by design tier (non-test diff 150+/72−, 17 files). Passes: `/code-review high`,
+`arch-reviewer` (opus), `security-reviewer`, `/simplify`. Snapshot `521adbc52c6ca6306388fb413fb8028f25c99817`.
+
+- code-review important / arch low: the share card's stood-out line could headline Demos taken ("… above
+  30-day avg", trend-up icon) when it rose. **[Fixed]** `stoodLine` takes the first stat that isn't
+  lower-is-better; test in `share-card.test.ts`.
+- code-review important / arch low: Trends' under-3 rule and hollow dots counted all matches, though taken is
+  over its own subset. **[Fixed]** `TrendStats.demosTakenMatches` and `metricMatches()`, used by `metricDelta`
+  and `linePoints`; tests in `trends.test.ts`, `trend-chart.test.ts`, `shared/trends.test.ts`.
+- arch med: the plan didn't record the own-subset choice. **[Fixed]** WP2 Results above.
+- code-review nit: the net (over the taken subset) can differ from Demos minus Demos taken per game (over all
+  matches). **[Verified, no fix needed]** After WP1's recompute no player row has a null taken, so the subsets
+  match on real data; the net must be over matches where both are known.
+- code-review nit: the taken card doesn't say "over X of N matches". **[Verified, no fix needed]** Same reason;
+  only stale data before a recompute differs.
+- code-review pre-existing: `demoed_a_lot` remark still inert with "Demos taken aren't recorded". **[Verified,
+  no fix needed]** WP3 wires remarks; its plan covers this remark.
+- arch low: Recap's 7 cards can sit 6 + 1. **[Verified, no fix needed]** Seven can't split evenly at any width,
+  and the old six already sat 5 + 1 or 4 + 2 at middle widths.
+- arch nits: `netText` duplicated in two places, `lowerIsBetter` shaped two ways, the CSS steps' coupling to
+  StatCard. **[Fixed]** `netText` in `format.ts` (tested), `METRICS.lowerIsBetter` a required boolean, comment
+  names StatCard's minmax and `--s3`.
+- security: no findings.
+- simplify (reuse, simplification, efficiency, altitude agents):
+  - `Delta.dir` repeated the `Dir` union. **[Fixed]**
+  - Always set `tone` (`toneOf` is the identity when lower isn't better) so `?? dir` goes. Skipped: every
+    `TileVs` producer and many test expectations would have to supply it, for no behaviour change.
+  - A per-stat descriptor (source, matches, note) shared by `PER_GAME` and `METRICS` instead of `id ===`
+    checks. Skipped: one subset-measured stat today (YAGNI); revisit if a second arrives.
+  - Build the whole sub line in `perGameCards`; derive `StoodOutMark`'s direction from `vs.dir`; drop
+    `StoodOut.lowerIsBetter`. Skipped: cosmetic, and the flag is what the share card filters on.
+  - Efficiency: none.
+- After the fixes: `bun run check` exit 0, 2,394 tests passed (1 skipped); `bun run e2e` 180 passed.
+
+### WP2, round 2 (2026-12-08)
+
+Delta `git diff 521adbc52c6ca6306388fb413fb8028f25c99817`. The fixes touched `share-card.ts` and `trend-chart.ts`,
+outside round 1's diff, so the full table re-ran without `/simplify`: `/code-review high`, `arch-reviewer`
+(sonnet), `security-reviewer`. All round-1 `[Fixed]` entries confirmed closed with no regression.
+
+- code-review important: a match joined in progress has taken from statfeeds after the join but given from the
+  full scoreboard, so taken reads low and the net high. **[Verified, no fix needed]** (user's choice,
+  2026-12-08): the bias was recorded and accepted in WP1's Results (1 joined match in 471 on dev).
+- code-review nit / arch nit: a Demos taken chart bucket with matches but no taken measured said "no
+  matches". **[Fixed]** It says "not measured in its N matches"; test in `trend-chart.test.ts`. Delta checked by
+  `correctness-reviewer`.
+- code-review nit: rolling By-match points never go hollow when a window's taken subset is under 3.
+  **[Verified, no fix needed]** A 20-match window with under 3 taken happens only on data not yet recomputed.
+- security: no findings.
+
+Review closed: round 2 found no bug to fix (one finding kept by the user, one nit fixed and checked clean).

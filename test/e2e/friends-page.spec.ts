@@ -129,9 +129,9 @@ test("a friend: scorebug, both zones, the mode switch, the pager and a match lin
   await expect(note).toContainText("Your 3v3 matches with them (4)");
   await expect(legend).toHaveText(["You", "Sammy", "Teammate"]);
   const bars = page.getByRole("img", { name: /^\w+: you \d+%/ });
-  await expect(bars).toHaveCount(7);
+  await expect(bars).toHaveCount(8);
   const labels = await Promise.all((await bars.all()).map((b) => b.getAttribute("aria-label")));
-  expect(labels.map((l) => l?.split(":")[0])).toEqual(["Score", "Goals", "Assists", "Saves", "Shots", "Touches", "MVPs"]);
+  expect(labels.map((l) => l?.split(":")[0])).toEqual(["Score", "Goals", "Assists", "Saves", "Shots", "Demos", "Touches", "MVPs"]);
   await expect(priv).toHaveAttribute("aria-disabled", "true");
   await page.getByRole("button", { name: "2v2" }).click();
   await expect(note).toContainText("Your 2v2 matches with them (3)");

@@ -170,8 +170,16 @@ describe("trendStats", () => {
       losses: null,
       winPct: null,
       shootingPct: null,
-      perGame: { goals: null, assists: null, saves: null, shots: null },
+      perGame: { goals: null, assists: null, saves: null, shots: null, demos: null, demosTaken: null },
+      demoNet: null,
+      demosTakenMatches: 0,
     });
+  });
+
+  test("demos given and taken per game, and the net", () => {
+    const empty = aggregate([]);
+    const s = trendStats({ ...empty, matches: 3, perGame: { ...empty.perGame, demos: 2 }, demosTaken: { matches: 2, total: 3, perGame: 1.5, netPerGame: 0.5 } });
+    expect([s.perGame.demos, s.perGame.demosTaken, s.demoNet, s.demosTakenMatches]).toEqual([2, 1.5, 0.5, 2]);
   });
 });
 

@@ -20,7 +20,12 @@ export interface TrendStats {
   losses: number | null;
   winPct: number | null;
   shootingPct: number | null;
-  perGame: { goals: number | null; assists: number | null; saves: number | null; shots: number | null };
+  /** Taken is over the matches that have it, as the aggregate's is. */
+  perGame: { goals: number | null; assists: number | null; saves: number | null; shots: number | null; demos: number | null; demosTaken: number | null };
+  /** Demos given minus taken per game, over the matches with taken. */
+  demoNet: number | null;
+  /** The matches taken and the net are over, which can be fewer than `matches`. */
+  demosTakenMatches: number;
 }
 
 export function bucketKind(spec: PeriodSpec): BucketKind {
@@ -103,7 +108,16 @@ export function trendStats(a: Aggregate): TrendStats {
     losses: a.losses,
     winPct: a.winPct,
     shootingPct: a.shootingPct,
-    perGame: { goals: a.perGame.goals, assists: a.perGame.assists, saves: a.perGame.saves, shots: a.perGame.shots },
+    perGame: {
+      goals: a.perGame.goals,
+      assists: a.perGame.assists,
+      saves: a.perGame.saves,
+      shots: a.perGame.shots,
+      demos: a.perGame.demos,
+      demosTaken: a.demosTaken?.perGame ?? null,
+    },
+    demoNet: a.demosTaken?.netPerGame ?? null,
+    demosTakenMatches: a.demosTaken?.matches ?? 0,
   };
 }
 

@@ -6,7 +6,7 @@ import type { PeriodView } from "../../shared/schemas/responses";
 import type { BucketKind } from "../../shared/trends";
 import { dayLabel, monthLabel, plural, shortDayLabel, shortMonthLabel } from "./format";
 import { recapPath } from "./recap";
-import { FEW, metricValue, patchTrends, polyline, rawValue, trendsPath, type MetricId, type TrendsState, type XAsk, type XMode } from "./trends";
+import { FEW, metricMatches, metricValue, patchTrends, polyline, rawValue, trendsPath, type MetricId, type TrendsState, type XAsk, type XMode } from "./trends";
 
 export { FEW };
 
@@ -83,13 +83,14 @@ export function linePoints(mode: XMode, metric: MetricId, view: Pick<PeriodView,
     });
   }
   return view.buckets.map((b) => {
-    const n = b.stats.matches;
+    const n = metricMatches(metric, b.stats);
     const label = bucketLabel(b.day, view.bucket, locale);
     const few = n > 0 && n < FEW;
+    const none = b.stats.matches > 0 ? `not measured in its ${plural(b.stats.matches, "match", "matches")}` : "no matches";
     return {
       value: n > 0 ? rawValue(metric, b.stats) : null,
       hollow: few,
-      title: n > 0 ? `${label}: ${metricValue(metric, b.stats)} · ${plural(n, "match", "matches")}${few ? ` (under ${String(FEW)})` : ""}` : `${label}: no matches`,
+      title: n > 0 ? `${label}: ${metricValue(metric, b.stats)} · ${plural(n, "match", "matches")}${few ? ` (under ${String(FEW)})` : ""}` : `${label}: ${none}`,
       short: shortLabel(dayOf(b.from), view.bucket, locale),
     };
   });

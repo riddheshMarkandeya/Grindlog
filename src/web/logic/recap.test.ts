@@ -36,6 +36,7 @@ import {
   stoodOutNote,
   thinBaselineNote,
   tilesFor,
+  toneOf,
   vsAverage,
   vsAvgText,
   winPctDelta,
@@ -50,7 +51,7 @@ const agg = (over: Partial<AggregateWire>): AggregateWire => ({
   totals: { goals: 4, assists: 1, saves: 3, shots: 10, demos: 0, score: 1600 },
   perGame: { goals: 1, assists: 0.25, saves: 0.75, shots: 2.5, demos: 0, score: 400 },
   shootingPct: 0.4, bestWinStreak: 3, bestLossStreak: 1, endedOn: { result: "win", length: 2 },
-  extrasMatches: 0, hardestShotKmh: null, fastestGoalKmh: null, woodworkHits: null, aerialTouches: null, boostAvg: null, supersonicShare: null, emptyBoostShare: null,
+  extrasMatches: 0, hardestShotKmh: null, fastestGoalKmh: null, woodworkHits: null, aerialTouches: null, boostAvg: null, supersonicShare: null, emptyBoostShare: null, demosTaken: null,
   statfeed: {},
   ...over,
 });
@@ -336,20 +337,55 @@ describe("vsAverage", () => {
 
 describe("perGameCards", () => {
   const base = agg({ perGame: { goals: 0.8, assists: 0.25, saves: 1.5, shots: 2.5, demos: 0, score: 400 } });
+  const plain = { lowerIsBetter: false, note: null };
   test("the six stats in order, per game and total, against the average", () => {
     expect(perGameCards(agg({}), base)).toEqual([
-      { id: "score", label: "Score", icon: "score", perGame: 400, total: 1600, avg: 400, vs: { pct: 0, dir: "same" } },
-      { id: "goals", label: "Goals", icon: "goal", perGame: 1, total: 4, avg: 0.8, vs: { pct: 25, dir: "up" } },
-      { id: "assists", label: "Assists", icon: "assist", perGame: 0.25, total: 1, avg: 0.25, vs: { pct: 0, dir: "same" } },
-      { id: "saves", label: "Saves", icon: "save", perGame: 0.75, total: 3, avg: 1.5, vs: { pct: -50, dir: "down" } },
-      { id: "shots", label: "Shots", icon: "shot", perGame: 2.5, total: 10, avg: 2.5, vs: { pct: 0, dir: "same" } },
-      { id: "demos", label: "Demos", icon: "demo", perGame: 0, total: 0, avg: 0, vs: null },
+      { id: "score", label: "Score", icon: "score", perGame: 400, total: 1600, avg: 400, vs: { pct: 0, dir: "same" }, ...plain },
+      { id: "goals", label: "Goals", icon: "goal", perGame: 1, total: 4, avg: 0.8, vs: { pct: 25, dir: "up" }, ...plain },
+      { id: "assists", label: "Assists", icon: "assist", perGame: 0.25, total: 1, avg: 0.25, vs: { pct: 0, dir: "same" }, ...plain },
+      { id: "saves", label: "Saves", icon: "save", perGame: 0.75, total: 3, avg: 1.5, vs: { pct: -50, dir: "down" }, ...plain },
+      { id: "shots", label: "Shots", icon: "shot", perGame: 2.5, total: 10, avg: 2.5, vs: { pct: 0, dir: "same" }, ...plain },
+      { id: "demos", label: "Demos", icon: "demo", perGame: 0, total: 0, avg: 0, vs: null, ...plain },
     ]);
   });
   test("no baseline: no comparison; a stat with no value is left out", () => {
     expect(perGameCards(agg({}), none).every((c) => c.vs === null)).toBe(true);
     const nulls = { goals: null, assists: null, saves: null, shots: null, demos: null, score: null };
     expect(perGameCards(agg({ perGame: nulls, totals: nulls }), base)).toEqual([]);
+  });
+  test("with demos taken: a seventh card where lower is better, and the Demos card notes the net", () => {
+    const session = agg({ demosTaken: { matches: 4, total: 6, perGame: 1.5, netPerGame: -1.5 } });
+    const cards = perGameCards(session, agg({ ...base, demosTaken: { matches: 20, total: 20, perGame: 1, netPerGame: 0.25 } }));
+    expect(cards.map((c) => c.id)).toEqual(["score", "goals", "assists", "saves", "shots", "demos", "demosTaken"]);
+    expect(cards.find((c) => c.id === "demos")?.note).toBe("−1.5 net");
+    expect(cards.find((c) => c.id === "demosTaken")).toEqual({
+      id: "demosTaken", label: "Demos taken", icon: "demo", perGame: 1.5, total: 6, avg: 1, vs: { pct: 50, dir: "up" }, lowerIsBetter: true, note: null,
+    });
+  });
+  test("the net is signed, and a net that rounds to zero reads 0", () => {
+    const net = (netPerGame: number) => perGameCards(agg({ demosTaken: { matches: 1, total: 1, perGame: 1, netPerGame } }), none).find((c) => c.id === "demos")?.note;
+    expect(net(0.4)).toBe("+0.4 net");
+    expect(net(0.001)).toBe("0 net");
+  });
+  test("a baseline without demos taken: the card shows with no comparison", () => {
+    const card = perGameCards(agg({ demosTaken: { matches: 4, total: 6, perGame: 1.5, netPerGame: 0 } }), base).find((c) => c.id === "demosTaken");
+    expect(card).toMatchObject({ avg: null, vs: null });
+  });
+});
+
+describe("vsAvgText where lower is better", () => {
+  test("the change carries the flipped colour; same has none to flip", () => {
+    expect(vsAvgText("up", "50%", "1", true)).toEqual({ dir: "up", amount: "50%", rest: "vs 30-day avg (1)", tone: "down" });
+    expect(vsAvgText("same", "1%", "1", true)).toEqual({ dir: "same", amount: null, rest: "30-day avg (1)" });
+  });
+});
+
+describe("toneOf", () => {
+  test("the colour follows the arrow, flipped where lower is better; same stays same", () => {
+    expect(toneOf("up", false)).toBe("up");
+    expect(toneOf("up", true)).toBe("down");
+    expect(toneOf("down", true)).toBe("up");
+    expect(toneOf("same", true)).toBe("same");
   });
 });
 
@@ -366,7 +402,11 @@ describe("stoodOut", () => {
   test("biggest first, at most three; a zero average is skipped", () => {
     const out = stoodOut(at({ goals: 1.2, assists: 0.5, saves: 1.3, shots: 1.15, score: 500 }), base);
     expect(out?.map((s) => s.id)).toEqual(["assists", "saves", "score"]);
-    expect(out?.[0]).toEqual({ id: "assists", label: "Assists", icon: "assist", perGame: 0.5, avg: 1, vs: { pct: -50, dir: "down" } });
+    expect(out?.[0]).toEqual({ id: "assists", label: "Assists", icon: "assist", perGame: 0.5, avg: 1, vs: { pct: -50, dir: "down" }, lowerIsBetter: false });
+  });
+  test("demos taken can stand out, marked lower-is-better", () => {
+    const out = stoodOut(agg({ ...at({}), demosTaken: { matches: 4, total: 8, perGame: 2, netPerGame: 0 } }), agg({ ...base, demosTaken: { matches: 20, total: 20, perGame: 1, netPerGame: 0 } }));
+    expect(out?.[0]).toMatchObject({ id: "demosTaken", vs: { pct: 100, dir: "up" }, lowerIsBetter: true });
   });
 });
 

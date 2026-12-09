@@ -20,12 +20,13 @@ export interface Line {
   assists: number;
   saves: number;
   shots: number;
+  demos: number;
   /** Null until the match is recomputed with the touch_thirds rule. */
   thirds: Thirds | null;
 }
 
 /** The scoreboard numbers of a line. */
-export type Stats = Pick<Line, "score" | "goals" | "assists" | "saves" | "shots">;
+export type Stats = Pick<Line, "score" | "goals" | "assists" | "saves" | "shots" | "demos">;
 
 /** A listed friend in a match: "with" = on your team at any point, "against" = only ever on the other. */
 export interface LobbyFriend extends Line {

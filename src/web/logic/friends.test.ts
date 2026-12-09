@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { carryRest, decided, evenShare, diffText, hiddenLine, modeSwitch, namedPairs, overtimeNote, pageOf, pickKind, pickMode, pickSize, recordText, shareTitle, sideCopy, winPctText } from "./friends";
+import { carryRest, decided, evenShare, hiddenLine, modeSwitch, namedPairs, overtimeNote, pageOf, pickKind, pickMode, pickSize, recordText, shareTitle, sideCopy, winPctText } from "./friends";
 
 describe("pager", () => {
   test("ten a page, clamped to the pages there are", () => {
@@ -133,23 +133,6 @@ describe("overtime and compare text", () => {
     const withNoResult = { w: 2, l: 2, n: 5 };
     expect(overtimeNote(withNoResult)).toBe("50% of 4");
     expect(overtimeNote({ w: 1, l: 0 })).toBe("100% of 1");
-  });
-
-  test("a difference takes its sign and direction from the text it prints", () => {
-    expect(diffText(1.001, 1)).toEqual({ text: "0", dir: 0 });
-    expect(diffText(1, 1.004)).toEqual({ text: "0", dir: 0 });
-    expect(diffText(2, 2)).toEqual({ text: "0", dir: 0 });
-    expect(diffText(2.256, 1)).toEqual({ text: "+1.26", dir: 1 });
-    expect(diffText(1, 1.5)).toEqual({ text: "−0.5", dir: -1 });
-    expect(diffText(1500, 266)).toEqual({ text: "+1,234", dir: 1 });
-    expect(diffText(45, 52, true)).toEqual({ text: "−7", dir: -1 });
-  });
-
-  test("a difference is whole when either value is shown whole (100 or more), as its row is", () => {
-    expect(diffText(512.4, 487.6)).toEqual({ text: "+25", dir: 1 });
-    expect(diffText(99.5, 100.2)).toEqual({ text: "−1", dir: -1 });
-    expect(diffText(100.2, 100)).toEqual({ text: "0", dir: 0 });
-    expect(diffText(99.5, 98.25)).toEqual({ text: "+1.25", dir: 1 });
   });
 });
 

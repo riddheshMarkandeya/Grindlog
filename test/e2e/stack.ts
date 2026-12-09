@@ -64,6 +64,8 @@ const match = (guid: string, day: string, start: number, won: boolean, over: Mat
 };
 
 const clock = (seconds: number) => ({ seconds, overtime: false });
+/** One long-session match where you demoed twice; every seeded player took 1 (the shared player's extras), so the net is negative. */
+const DEMOS = { players: [player(ME, 0, { demos: 2 }), player(THEM, 1)] };
 /**
  * The goal timeline's match: 0–2 down, then your 3 goals. Its moments equal the scoreboard (2 shots
  * each, the opponent's 1 save), so there's no count note. Three shots became goals; your last two
@@ -188,7 +190,7 @@ function seed(dir: string, mode: Seed): void {
     }
     if (mode === "friends") {
       for (let i = 0; i < 22; i++) {
-        const players = i < 4 ? [player(ME, 0, { assists: 1, saves: 2 }), player(FRIEND, 0, { name: "SamInGame", assists: 1, saves: 1 }), player(THEM, 1)] : i === 4 ? [player(ME, 0), player(FRIEND, 1, { name: "SamInGame" })] : [player(ME, 0), player(THEM, 1)];
+        const players = i < 4 ? [player(ME, 0, { assists: 1, saves: 2 }), player(FRIEND, 0, { name: "SamInGame", assists: 1, saves: 1, demos: 1 }), player(THEM, 1)] : i === 4 ? [player(ME, 0), player(FRIEND, 1, { name: "SamInGame" })] : [player(ME, 0), player(THEM, 1)];
         writer.save(match(`e2e-fr-${String(i).padStart(2, "0")}`, day(1, 5), 10 * HOUR + i * 6 * MIN, i % 3 !== 0, i === 21 ? { playlistId: 11 } : {}, { players }));
       }
       writer.save(match("e2e-nofr-a", day(1, 12), 8 * HOUR, true));
@@ -263,7 +265,7 @@ function seed(dir: string, mode: Seed): void {
     // Identical, so the 26-match session's per-game averages are e2e-old's own.
     for (let i = 0; i < BASELINE_MIN_N; i++) writer.save(match(i === 0 ? "e2e-old" : `e2e-old-${String(i)}`, day(2, 15), 14 * HOUR + i * 6 * MIN, true));
     for (let i = 0; i < 26; i++) {
-      writer.save(match(`e2e-long-${String(i).padStart(2, "0")}`, day(1, 5), 10 * HOUR + i * 6 * MIN, i % 3 !== 0, i === 2 ? { playlistId: 11 } : i === 1 ? { scoreTeam0: 4 } : {}, i === 1 ? HAT_TRICK : {}));
+      writer.save(match(`e2e-long-${String(i).padStart(2, "0")}`, day(1, 5), 10 * HOUR + i * 6 * MIN, i % 3 !== 0, i === 2 ? { playlistId: 11 } : i === 1 ? { scoreTeam0: 4 } : {}, i === 1 ? HAT_TRICK : i === 3 ? DEMOS : {}));
     }
     // Rule versions stamped, so only its playlist (Private) keeps the goal timeline off.
     writer.save(match("e2e-private", day(1, 8), 14 * HOUR, true, { playlistId: 6, ruleVersions: RECORDED_RULE_VERSIONS }));

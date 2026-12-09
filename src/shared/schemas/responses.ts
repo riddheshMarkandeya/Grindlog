@@ -45,11 +45,13 @@ export const aggregateSchema = z.object({
   boostAvg: z.number().nullable(),
   supersonicShare: z.number().nullable(),
   emptyBoostShare: z.number().nullable(),
+  demosTaken: z.object({ matches: z.number(), total: z.number(), perGame: z.number(), netPerGame: z.number() }).nullable(),
   statfeed: z.record(z.string(), z.number()),
 });
 
 /** The extras columns of a player row; null until computed, the car stats also without car state. */
 const extras = {
+  demosTaken: z.number().nullable(),
   hardestShotKmh: z.number().nullable(),
   woodworkHits: z.number().nullable(),
   aerialTouches: z.number().nullable(),
@@ -90,7 +92,7 @@ export const thirds = z.tuple([z.number(), z.number(), z.number()]);
 
 /** Per-person arrays: [you, ...friends, the rest of your team]. */
 const shares = z.array(z.number());
-const carrySchema = z.object({ matches: z.number(), touchMatches: z.number(), score: shares, goals: shares, assists: shares, saves: shares, shots: shares, touches: shares, mvps: shares });
+const carrySchema = z.object({ matches: z.number(), touchMatches: z.number(), score: shares, goals: shares, assists: shares, saves: shares, shots: shares, demos: shares, touches: shares, mvps: shares });
 
 /** A session split by mode (`sessionContribution` in shared/contribution); null with no mode at all. */
 const contributionSchema = z.object({
@@ -277,7 +279,9 @@ export const trendStatsSchema = z.object({
   losses: orNull,
   winPct: orNull,
   shootingPct: orNull,
-  perGame: z.object({ goals: orNull, assists: orNull, saves: orNull, shots: orNull }),
+  perGame: z.object({ goals: orNull, assists: orNull, saves: orNull, shots: orNull, demos: orNull, demosTaken: orNull }),
+  demoNet: orNull,
+  demosTakenMatches: z.number(),
 }) satisfies z.ZodType<TrendStats>;
 
 const record = z.object({ w: z.number(), l: z.number() });
@@ -365,7 +369,7 @@ const wl = z.object({ w: z.number(), l: z.number(), n: z.number() });
 const streak = z.object({ result, length: z.number() }).nullable();
 const playlistRow = wl.extend({ label: z.string() });
 const perMatch = z.object({ matches: z.number(), winPct: z.number().nullable(), score: z.number(), goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number() });
-const statLine = z.object({ score: z.number(), goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number() });
+const statLine = z.object({ score: z.number(), goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number(), demos: z.number() });
 
 /**
  * A friend on the Friends page: both records, when you last played them, and the name they last used (null if never

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
-import { clock, clockOrDay, dateLabel, dayLabel, decimal, durationText, monthLabel, ordinal, pctText, plural, SPEED_LABEL, speedIn, timeRange, whole, wholeShares } from "./format";
+import { clock, clockOrDay, dateLabel, dayLabel, decimal, diffText, durationText, netText, monthLabel, ordinal, pctText, plural, SPEED_LABEL, speedIn, timeRange, whole, wholeShares } from "./format";
 
 beforeAll(() => {
   vi.stubEnv("TZ", "UTC");
@@ -90,4 +90,27 @@ test("decimal: whole from 100, else up to 2 decimals without trailing zeros", ()
 test("whole and decimal group thousands, so a session's score total doesn't read 12345", () => {
   expect([whole(12345), whole(999.4), whole(1000), whole(0), whole(-0.4), whole(-1234.6)]).toEqual(["12,345", "999", "1,000", "0", "0", "-1,235"]);
   expect([decimal(12345), decimal(100), decimal(999.4)]).toEqual(["12,345", "100", "999"]);
+});
+
+describe("diffText", () => {
+  test("a difference takes its sign and direction from the text it prints", () => {
+    expect(diffText(1.001, 1)).toEqual({ text: "0", dir: 0 });
+    expect(diffText(1, 1.004)).toEqual({ text: "0", dir: 0 });
+    expect(diffText(2, 2)).toEqual({ text: "0", dir: 0 });
+    expect(diffText(2.256, 1)).toEqual({ text: "+1.26", dir: 1 });
+    expect(diffText(1, 1.5)).toEqual({ text: "−0.5", dir: -1 });
+    expect(diffText(1500, 266)).toEqual({ text: "+1,234", dir: 1 });
+    expect(diffText(45, 52, true)).toEqual({ text: "−7", dir: -1 });
+  });
+
+  test("a difference is whole when either value is shown whole (100 or more), as its row is", () => {
+    expect(diffText(512.4, 487.6)).toEqual({ text: "+25", dir: 1 });
+    expect(diffText(99.5, 100.2)).toEqual({ text: "−1", dir: -1 });
+    expect(diffText(100.2, 100)).toEqual({ text: "0", dir: 0 });
+    expect(diffText(99.5, 98.25)).toEqual({ text: "+1.25", dir: 1 });
+  });
+});
+
+test("netText signs the demo net, and a rounded-away net is a plain 0", () => {
+  expect([netText(0.4), netText(-1.5), netText(0.001)]).toEqual(["+0.4 net", "−1.5 net", "0 net"]);
 });

@@ -6,22 +6,25 @@ import { filterValue, type PlaylistFilter } from "../../shared/playlist-filter";
 import { teammateValue, type TeammateFilter } from "../../shared/teammate-filter";
 import { periodParams, playedDaysParams } from "../../shared/schemas/params";
 import { nextSpec, previousSpec, type TrendStats } from "../../shared/trends";
-import { dayLabel, decimal, monthLabel } from "./format";
+import { dayLabel, decimal, monthLabel, netText } from "./format";
 import { parseFilter, parseTeammate } from "./filter-options";
-import { pct, vsAverage } from "./recap";
+import { pct, toneOf, vsAverage, type Dir } from "./recap";
 import type { IconKey } from "./icons";
 
 /** Below this many played matches in total, the page shows the "not enough data yet" note. */
 export const ENOUGH_MATCHES = 20;
 
-export type MetricId = "win" | "goals" | "shots" | "shooting" | "assists" | "saves";
-export const METRICS: readonly { id: MetricId; label: string; icon: IconKey; rate: boolean }[] = [
-  { id: "win", label: "Win %", icon: "winRate", rate: true },
-  { id: "goals", label: "Goals / game", icon: "goal", rate: false },
-  { id: "shots", label: "Shots / game", icon: "shot", rate: false },
-  { id: "shooting", label: "Shooting %", icon: "shooting", rate: true },
-  { id: "assists", label: "Assists / game", icon: "assist", rate: false },
-  { id: "saves", label: "Saves / game", icon: "save", rate: false },
+export type MetricId = "win" | "goals" | "shots" | "shooting" | "assists" | "saves" | "demos" | "demosTaken";
+/** `lowerIsBetter` flips only the colour of a change, as on the Recap. */
+export const METRICS: readonly { id: MetricId; label: string; icon: IconKey; rate: boolean; lowerIsBetter: boolean }[] = [
+  { id: "win", label: "Win %", icon: "winRate", rate: true, lowerIsBetter: false },
+  { id: "goals", label: "Goals / game", icon: "goal", rate: false, lowerIsBetter: false },
+  { id: "shots", label: "Shots / game", icon: "shot", rate: false, lowerIsBetter: false },
+  { id: "shooting", label: "Shooting %", icon: "shooting", rate: true, lowerIsBetter: false },
+  { id: "assists", label: "Assists / game", icon: "assist", rate: false, lowerIsBetter: false },
+  { id: "saves", label: "Saves / game", icon: "save", rate: false, lowerIsBetter: false },
+  { id: "demos", label: "Demos / game", icon: "demo", rate: false, lowerIsBetter: false },
+  { id: "demosTaken", label: "Demos taken / game", icon: "demo", rate: false, lowerIsBetter: true },
 ];
 
 export interface TrendsState {
@@ -248,20 +251,30 @@ export function metricValue(id: MetricId, s: TrendStats): string {
 }
 
 export interface Delta {
-  dir: "up" | "down" | "same";
+  dir: Dir;
   /** "5 pts", "12%", or "≈". */
   text: string;
+  /** The colour, set only where lower is better: a rise there is bad. */
+  tone?: Dir;
+}
+
+/** The demos tile's note, the signed net per game; null for the other tiles and with no taken measured. */
+export function metricNote(id: MetricId, s: TrendStats): string | null {
+  return id === "demos" && s.demoNet !== null ? netText(s.demoNet) : null;
 }
 
 /** Under this many matches a value swings on one game: no ▲/▼ from it, and its chart dot is hollow. */
 export const FEW = 3;
 
+/** The matches a metric's value is over: demos taken only counts those it was measured in. */
+export const metricMatches = (id: MetricId, s: TrendStats): number => (id === "demosTaken" ? s.demosTakenMatches : s.matches);
+
 /**
  * The change against the previous period: rates in points (≈ under 1), per game in percent (≈ under
- * 3%). None when either period has under FEW matches.
+ * 3%). None when either period has under FEW matches behind the metric.
  */
 export function metricDelta(id: MetricId, cur: TrendStats, prev: TrendStats | null): Delta | null {
-  if (cur.matches < FEW || prev === null || prev.matches < FEW) return null;
+  if (metricMatches(id, cur) < FEW || prev === null || metricMatches(id, prev) < FEW) return null;
   const a = rawValue(id, cur);
   const b = rawValue(id, prev);
   if (a === null || b === null) return null;
@@ -271,7 +284,9 @@ export function metricDelta(id: MetricId, cur: TrendStats, prev: TrendStats | nu
   }
   const vs = vsAverage(a, b);
   if (vs === null) return null;
-  return vs.dir === "same" ? { dir: "same", text: "≈" } : { dir: vs.dir, text: `${String(Math.abs(vs.pct))}%` };
+  if (vs.dir === "same") return { dir: "same", text: "≈" };
+  const lower = METRICS.find((m) => m.id === id)?.lowerIsBetter;
+  return { dir: vs.dir, text: `${String(Math.abs(vs.pct))}%`, ...(lower && { tone: toneOf(vs.dir, true) }) };
 }
 
 /** The least a sparkline's scale spans: 20 pts for a rate, and per game a share of the mean (±20%). */

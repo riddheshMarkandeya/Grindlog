@@ -74,7 +74,8 @@ function eighthTile(a: AggregateWire): ShareTile | null {
 }
 
 function stoodLine(a: AggregateWire, base: AggregateWire, units: Units): ShareCardView["stood"] {
-  const top = stoodOut(a, base)?.[0];
+  // A card made to be shared headlines what went well or plainly down, never a stat where a rise is bad.
+  const top = stoodOut(a, base)?.find((s) => !s.lowerIsBetter);
   if (top) {
     const up = top.vs.pct > 0;
     return { label: top.label, text: `${decimal(top.perGame)} per game, ${String(Math.abs(top.vs.pct))}% ${up ? "above" : "below"} 30-day avg`, dir: up ? "up" : "down" };

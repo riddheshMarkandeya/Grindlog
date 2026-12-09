@@ -9,7 +9,7 @@ import type { FlagReason } from "../../shared/flags";
 import type { AggregateWire, MatchDetail, MyMatchWire, SessionDetail } from "../../shared/schemas/responses";
 import { filterValue, inFilter, matchFilter } from "../../shared/playlist-filter";
 import { teammateValue, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
-import { clock, dayLabel, decimal, mmss, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
+import { clock, dayLabel, decimal, mmss, netText, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
 import { filterLabel } from "./filter-options";
 import type { IconKey } from "./icons";
 
@@ -36,14 +36,16 @@ export function winPctDelta(session: AggregateWire, base: AggregateWire): { poin
 }
 
 export type Dir = "up" | "down" | "same";
-export interface VsAvg { dir: Dir; amount: string | null; rest: string }
+export interface VsAvg { dir: Dir; amount: string | null; rest: string; tone?: Dir }
 
 /**
  * A comparison with the 30-day average, from text the caller already formatted: "▲ 5 pts" + "vs
  * 30-day avg (52%)", or with no amount "30-day avg (52%)", and VsText draws the "≈". Pass the amount unsigned; the arrow says which way.
+ * Where lower is better, the change carries the flipped colour as `tone`.
  */
-export function vsAvgText(dir: Dir, amount: string, avg: string): VsAvg {
-  return dir === "same" ? { dir, amount: null, rest: `30-day avg (${avg})` } : { dir, amount, rest: `vs 30-day avg (${avg})` };
+export function vsAvgText(dir: Dir, amount: string, avg: string, lowerIsBetter = false): VsAvg {
+  if (dir === "same") return { dir, amount: null, rest: `30-day avg (${avg})` };
+  return { dir, amount, rest: `vs 30-day avg (${avg})`, ...(lowerIsBetter && { tone: toneOf(dir, true) }) };
 }
 
 const pointsDir = (points: number): Dir => (points > 0 ? "up" : points < 0 ? "down" : "same");
@@ -86,16 +88,21 @@ export function tilesFor(a: AggregateWire, base: AggregateWire): Tile[] {
   return tiles;
 }
 
-export type StatId = "score" | "goals" | "assists" | "saves" | "shots" | "demos";
+export type StatId = "score" | "goals" | "assists" | "saves" | "shots" | "demos" | "demosTaken";
 
-export const PER_GAME: readonly { id: StatId; label: string; icon: IconKey }[] = [
-  { id: "score", label: "Score", icon: "score" },
-  { id: "goals", label: "Goals", icon: "goal" },
-  { id: "assists", label: "Assists", icon: "assist" },
-  { id: "saves", label: "Saves", icon: "save" },
-  { id: "shots", label: "Shots", icon: "shot" },
-  { id: "demos", label: "Demos", icon: "demo" },
+/** `lowerIsBetter` flips only the good/bad colour of a change; its arrow still says which way it went. */
+export const PER_GAME: readonly { id: StatId; label: string; icon: IconKey; lowerIsBetter: boolean }[] = [
+  { id: "score", label: "Score", icon: "score", lowerIsBetter: false },
+  { id: "goals", label: "Goals", icon: "goal", lowerIsBetter: false },
+  { id: "assists", label: "Assists", icon: "assist", lowerIsBetter: false },
+  { id: "saves", label: "Saves", icon: "save", lowerIsBetter: false },
+  { id: "shots", label: "Shots", icon: "shot", lowerIsBetter: false },
+  { id: "demos", label: "Demos", icon: "demo", lowerIsBetter: false },
+  { id: "demosTaken", label: "Demos taken", icon: "demo", lowerIsBetter: true },
 ];
+
+/** The colour class of a change: its direction, or the opposite where lower is better. */
+export const toneOf = (dir: Dir, lowerIsBetter: boolean): Dir => (!lowerIsBetter || dir === "same" ? dir : dir === "up" ? "down" : "up");
 
 export interface Vs { pct: number; dir: Dir }
 
@@ -106,22 +113,30 @@ export function vsAverage(value: number, avg: number | null): Vs | null {
   return { pct: p, dir: Math.abs(p) < 3 ? "same" : p > 0 ? "up" : "down" };
 }
 
-export interface PerGameCard { id: StatId; label: string; icon: IconKey; perGame: number; total: number; avg: number | null; vs: Vs | null }
+/** A stat's per-game value and total; taken comes over only the matches that have it. */
+function perGameOf(a: AggregateWire, id: StatId): { perGame: number; total: number } | null {
+  if (id === "demosTaken") return a.demosTaken;
+  const perGame = a.perGame[id];
+  const total = a.totals[id];
+  return perGame === null || total === null ? null : { perGame, total };
+}
+
+export interface PerGameCard { id: StatId; label: string; icon: IconKey; perGame: number; total: number; avg: number | null; vs: Vs | null; lowerIsBetter: boolean; note: string | null }
 
 export function perGameCards(a: AggregateWire, base: AggregateWire): PerGameCard[] {
-  return PER_GAME.flatMap(({ id, label, icon }) => {
-    const perGame = a.perGame[id];
-    const total = a.totals[id];
-    if (perGame === null || total === null) return [];
-    const avg = base.matches === 0 ? null : base.perGame[id];
-    return [{ id, label, icon, perGame, total, avg, vs: avg === null ? null : vsAverage(perGame, avg) }];
+  return PER_GAME.flatMap(({ id, label, icon, lowerIsBetter }) => {
+    const v = perGameOf(a, id);
+    if (v === null) return [];
+    const avg = base.matches === 0 ? null : (perGameOf(base, id)?.perGame ?? null);
+    const note = id === "demos" && a.demosTaken !== null ? netText(a.demosTaken.netPerGame) : null;
+    return [{ id, label, icon, perGame: v.perGame, total: v.total, avg, vs: avg === null ? null : vsAverage(v.perGame, avg), lowerIsBetter, note }];
   });
 }
 
 /** How far a per-game stat must move from the 30-day average, either way, to stand out. */
 export const STOOD_OUT_MIN_PCT = 10;
 
-export interface StoodOut { id: StatId; label: string; icon: IconKey; perGame: number; avg: number; vs: Vs }
+export interface StoodOut { id: StatId; label: string; icon: IconKey; perGame: number; avg: number; vs: Vs; lowerIsBetter: boolean }
 
 // One per rank; also the cap on how many stats stand out.
 const RANK = ["biggest", "2nd-biggest", "3rd-biggest"] as const;
@@ -130,9 +145,9 @@ const RANK = ["biggest", "2nd-biggest", "3rd-biggest"] as const;
 export function stoodOut(a: AggregateWire, base: AggregateWire): StoodOut[] | null {
   if (base.matches === 0) return null;
   return perGameCards(a, base)
-    .flatMap(({ id, label, icon, perGame, avg, vs }) => {
+    .flatMap(({ id, label, icon, perGame, avg, vs, lowerIsBetter }) => {
       // Compared on the rounded percent, as shown, so "▲ 10%" never reads as close to average.
-      return vs === null || avg === null || Math.abs(vs.pct) < STOOD_OUT_MIN_PCT ? [] : [{ id, label, icon, perGame, avg, vs }];
+      return vs === null || avg === null || Math.abs(vs.pct) < STOOD_OUT_MIN_PCT ? [] : [{ id, label, icon, perGame, avg, vs, lowerIsBetter }];
     })
     .sort((x, y) => Math.abs(y.vs.pct) - Math.abs(x.vs.pct))
     .slice(0, RANK.length);

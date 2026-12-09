@@ -38,9 +38,11 @@ import {
   mixedModesNote,
   contributionNote,
   tilesFor,
+  toneOf,
   uncountedLine,
   vsAvgText,
   winPctVs,
+  type Dir,
 } from "../../logic/recap";
 import { fillRemark } from "../../logic/remarks";
 import { useRemarks, useRerollRemarks, useSettings } from "../../queries";
@@ -194,7 +196,7 @@ export function UncountedLink({ detail, filter, teammate }: { detail: SessionDet
  * a hovered note. The note is always in the DOM as the button's description; it's laid out against
  * the card, not the glyph, so it fits the narrowest card.
  */
-function StoodOutMark({ dir, note }: { dir: "up" | "down"; note: string }) {
+function StoodOutMark({ tone, note }: { tone: Dir; note: string }) {
   const [pinned, setPinned] = useState(false);
   const [hovered, setHovered] = useState(false);
   const shown = pinned || hovered;
@@ -215,7 +217,7 @@ function StoodOutMark({ dir, note }: { dir: "up" | "down"; note: string }) {
   return (
     <span ref={ref} className={styles.mark} onPointerEnter={hover(true)} onPointerLeave={hover(false)}>
       <button
-        type="button" className={cx(styles.bang, dir)} aria-label="Stood out" aria-describedby={tipId} aria-expanded={shown}
+        type="button" className={cx(styles.bang, tone)} aria-label="Stood out" aria-describedby={tipId} aria-expanded={shown}
         onClick={() => { setPinned((o) => !o); }} onBlur={() => { setPinned(false); }}
       >
         <span aria-hidden="true">!</span>
@@ -234,9 +236,9 @@ function PerGameCards({ cards, aggregate, base }: { cards: ReturnType<typeof per
         const r = rank.get(c.id);
         return (
           <StatCard
-            key={c.id} label={c.label} icon={c.icon} value={decimal(c.perGame)} unit=" /game" sub={`${whole(c.total)} total`}
-            vs={c.vs && c.avg !== null && <VsText vs={vsAvgText(c.vs.dir, `${String(Math.abs(c.vs.pct))}%`, decimal(c.avg))} />}
-            mark={r !== undefined && c.vs && <StoodOutMark dir={c.vs.pct < 0 ? "down" : "up"} note={stoodOutNote(r, c.vs)} />}
+            key={c.id} label={c.label} icon={c.icon} value={decimal(c.perGame)} unit=" /game" sub={[`${whole(c.total)} total`, c.note].filter(Boolean).join(" · ")}
+            vs={c.vs && c.avg !== null && <VsText vs={vsAvgText(c.vs.dir, `${String(Math.abs(c.vs.pct))}%`, decimal(c.avg), c.lowerIsBetter)} />}
+            mark={r !== undefined && c.vs && <StoodOutMark tone={toneOf(c.vs.pct < 0 ? "down" : "up", c.lowerIsBetter)} note={stoodOutNote(r, c.vs)} />}
           />
         );
       })}

@@ -58,6 +58,7 @@ describe("readMyMatches", () => {
       assists: 0,
       saves: 0,
       demos: 0,
+      demosTaken: 1,
       touches: 5,
       hardestShotKmh: 101.5,
       woodworkHits: 1,
@@ -277,10 +278,10 @@ describe("readMatch", () => {
       regulationSeconds: 300,
       endClock: { seconds: 0, overtime: false },
     });
-    expect(m?.players.map((p) => [p.playerKey, p.isMe, p.isBot, p.presentAtEnd, p.hardestShotKmh, p.thirds])).toEqual([
-      [ME, true, false, true, 101.5, [2, 2, 1]],
+    expect(m?.players.map((p) => [p.playerKey, p.isMe, p.isBot, p.presentAtEnd, p.hardestShotKmh, p.demosTaken, p.thirds])).toEqual([
+      [ME, true, false, true, 101.5, 1, [2, 2, 1]],
       // Extras not computed: no thirds, rather than zeros.
-      [THEM, false, true, false, null, null],
+      [THEM, false, true, false, null, null, null],
     ]);
     expect(m?.result).toBe("win");
     expect(reader.readMatch("nope")).toBeNull();
@@ -420,7 +421,7 @@ describe("friends on your team", () => {
       record(
         "G1",
         1000,
-        { players: [player(ME, 0, { score: 300, goals: 2, assists: 1, saves: 2 }), player(SAM, 0, { score: 200, goals: 1, assists: 2, saves: 3, name: "Sam" }), player(BOT, 0, { isBot: true, score: 50, goals: 0, assists: 4, saves: 1 }), player(ALEX, 1), player(THEM, 1, { assists: 7, saves: 7 })] },
+        { players: [player(ME, 0, { score: 300, goals: 2, assists: 1, saves: 2, demos: 3 }), player(SAM, 0, { score: 200, goals: 1, assists: 2, saves: 3, demos: 1, name: "Sam" }), player(BOT, 0, { isBot: true, score: 50, goals: 0, assists: 4, saves: 1, demos: 2 }), player(ALEX, 1, { demos: 4 }), player(THEM, 1, { assists: 7, saves: 7 })] },
         { scoreTeam0: 3, scoreTeam1: 1, mvpKey: SAM, overtime: true },
       ),
     );
@@ -438,16 +439,16 @@ describe("friends on your team", () => {
       result: "win",
       goalDiff: 2,
       sizes: { mine: 3, other: 2 },
-      me: { playerKey: ME, score: 300, goals: 2, assists: 1, saves: 2, shots: 2, thirds: [2, 2, 1] },
-      myTeamTotals: { score: 550, goals: 3, assists: 7, saves: 6, shots: 6 },
+      me: { playerKey: ME, score: 300, goals: 2, assists: 1, saves: 2, shots: 2, demos: 3, thirds: [2, 2, 1] },
+      myTeamTotals: { score: 550, goals: 3, assists: 7, saves: 6, shots: 6, demos: 6 },
       touches: { team: [6, 6, 3], opponents: [4, 4, 2] },
       mvpKey: SAM,
       mvpOnMyTeam: true,
       youSwitched: false,
     });
     expect(g1?.friends).toEqual([
-      { id: ALEX, playerKey: ALEX, side: "against", switched: false, score: 100, goals: 1, assists: 0, saves: 0, shots: 2, thirds: [2, 2, 1] },
-      { id: SAM, playerKey: SAM, side: "with", switched: false, score: 200, goals: 1, assists: 2, saves: 3, shots: 2, thirds: [2, 2, 1] },
+      { id: ALEX, playerKey: ALEX, side: "against", switched: false, score: 100, goals: 1, assists: 0, saves: 0, shots: 2, demos: 4, thirds: [2, 2, 1] },
+      { id: SAM, playerKey: SAM, side: "with", switched: false, score: 200, goals: 1, assists: 2, saves: 3, shots: 2, demos: 1, thirds: [2, 2, 1] },
     ]);
     // You switched and ended on team 1: Sam, seen on both, is with you; Alex, only on team 0, is against.
     expect(g2).toMatchObject({ result: "win", goalDiff: 2, youSwitched: true, mvpOnMyTeam: false, sizes: { mine: 1, other: 2 } });

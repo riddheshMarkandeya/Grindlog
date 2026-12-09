@@ -22,7 +22,7 @@ export function Contribution({ carry, mode, friends, scope }: { carry: Carry; mo
   const label = MODE_LABEL[mode];
   const anyOfYou = friends.length === 0 ? "you" : friends.length === 1 ? "either of you" : "any of you";
   if (carry.matches === 0) return <div className="panel"><p className="muted">Every {label} match {scope} had a team switch, so there's no share to show.</p></div>;
-  const rows = ([["Score", carry.score], ["Goals", carry.goals], ["Assists", carry.assists], ["Saves", carry.saves], ["Shots", carry.shots], ["Touches", carry.touches], ["MVPs", carry.mvps]] as const)
+  const rows = ([["Score", carry.score], ["Goals", carry.goals], ["Assists", carry.assists], ["Saves", carry.saves], ["Shots", carry.shots], ["Demos", carry.demos], ["Touches", carry.touches], ["MVPs", carry.mvps]] as const)
     .map(([name, raw]) => ({ name, raw, pcts: wholeShares(raw) }));
   // The grey end is named (key and bar labels) whenever a bar draws it, even one the mode says can't happen.
   const rest = carryRest(mode, friends.length, rows.some((r) => (r.pcts?.[friends.length + 1] ?? 0) > 0));

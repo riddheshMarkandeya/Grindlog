@@ -10,6 +10,7 @@ const me = (over: Partial<MyRow> = {}): MyRow => ({
   assists: 1,
   saves: 2,
   demos: 0,
+  demosTaken: 0,
   touches: 20,
   hardestShotKmh: 100,
   woodworkHits: 0,
@@ -190,6 +191,24 @@ describe("aggregate extras", () => {
     expect(a.extrasMatches).toBe(2);
     expect(a.boostAvg).toBeCloseTo(30);
     expect(a.supersonicShare).toBeCloseTo(0.1);
+  });
+});
+
+describe("aggregate demos taken", () => {
+  test("taken and the net are over the matches that have taken, not all of them", () => {
+    // Given 2 and 1 where taken is 3 and 0; the third match (given 4) has no taken yet and is left out of both.
+    const a = aggregate([win({ me: me({ demos: 2, demosTaken: 3 }) }), win({ me: me({ demos: 1, demosTaken: 0 }) }), win({ me: me({ demos: 4, demosTaken: null }) })]);
+    expect(a.totals.demos).toBe(7);
+    expect(a.demosTaken).toEqual({ matches: 2, total: 3, perGame: 1.5, netPerGame: 0 });
+  });
+
+  test("a negative net: taken more than given", () => {
+    expect(aggregate([loss({ me: me({ demos: 1, demosTaken: 4 }) })]).demosTaken).toEqual({ matches: 1, total: 4, perGame: 4, netPerGame: -3 });
+  });
+
+  test("no match has taken: null, never a fake 0", () => {
+    expect(aggregate([win({ me: me({ demos: 2, demosTaken: null }) })]).demosTaken).toBeNull();
+    expect(aggregate([]).demosTaken).toBeNull();
   });
 });
 

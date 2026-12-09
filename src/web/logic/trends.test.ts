@@ -4,6 +4,7 @@ import type { TrendStats } from "../../shared/trends";
 import {
   comparedText,
   metricDelta,
+  metricNote,
   metricValue,
   parseTrends,
   patchTrends,
@@ -40,7 +41,7 @@ describe("the URL", () => {
   });
 
   test("bad values fall back to the default, each named once", () => {
-    const { state, bad } = parse("kind=year&day=2026-01-01&filter=nope&with=nobody&metric=demos&year=26&x=time");
+    const { state, bad } = parse("kind=year&day=2026-01-01&filter=nope&with=nobody&metric=boost&year=26&x=time");
     expect(state).toEqual({ spec: { kind: "last30" }, filter: "classic-ranked", teammate: "anyone", metric: "win", year: null, x: "auto" });
     expect(bad).toEqual(["kind", "filter", "with", "metric", "year", "x"]);
     expect(parse("kind=week&day=2026-02-30").bad).toEqual(["kind"]);
@@ -153,8 +154,10 @@ const stats = (s: Partial<Omit<TrendStats, "perGame">> & { perGame?: Partial<Tre
   losses: 2,
   winPct: 0.6,
   shootingPct: 0.25,
+  demoNet: null,
+  demosTakenMatches: 5,
   ...s,
-  perGame: { goals: 1, assists: 0.5, saves: 2, shots: 4, ...s.perGame },
+  perGame: { goals: 1, assists: 0.5, saves: 2, shots: 4, demos: 1, demosTaken: 1, ...s.perGame },
 });
 
 describe("tiles", () => {
@@ -170,6 +173,32 @@ describe("tiles", () => {
     expect(metricDelta("win", stats({ winPct: 0.604 }), stats({ winPct: 0.6 }))).toEqual({ dir: "same", text: "≈" });
     expect(metricDelta("goals", stats({ perGame: { goals: 0.9 } }), stats({}))).toEqual({ dir: "down", text: "10%" });
     expect(metricDelta("goals", stats({ perGame: { goals: 1.02 } }), stats({}))).toEqual({ dir: "same", text: "≈" });
+  });
+
+  test("demos taken: the arrow says which way, the colour says a rise is bad", () => {
+    expect(metricDelta("demosTaken", stats({ perGame: { demosTaken: 1.5 } }), stats({}))).toEqual({ dir: "up", text: "50%", tone: "down" });
+    expect(metricDelta("demosTaken", stats({ perGame: { demosTaken: 0.5 } }), stats({}))).toEqual({ dir: "down", text: "50%", tone: "up" });
+    expect(metricDelta("demosTaken", stats({ perGame: { demosTaken: 1.01 } }), stats({}))).toEqual({ dir: "same", text: "≈" });
+    expect(metricDelta("demos", stats({ perGame: { demos: 1.5 } }), stats({}))).toEqual({ dir: "up", text: "50%" });
+  });
+
+  test("demos taken counts only its own matches toward the under-3 rule", () => {
+    // 5 matches each, but taken was measured in only 2 of the current ones.
+    expect(metricDelta("demosTaken", stats({ demosTakenMatches: 2, perGame: { demosTaken: 3 } }), stats({}))).toBeNull();
+    expect(metricDelta("demosTaken", stats({ perGame: { demosTaken: 3 } }), stats({ demosTakenMatches: 2 }))).toBeNull();
+    expect(metricDelta("demos", stats({ demosTakenMatches: 0, perGame: { demos: 3 } }), stats({}))).toEqual({ dir: "up", text: "200%" });
+  });
+
+  test("demos taken not measured: no value and no delta", () => {
+    expect(metricValue("demosTaken", stats({ perGame: { demosTaken: null } }))).toBe("–");
+    expect(metricDelta("demosTaken", stats({}), stats({ perGame: { demosTaken: null } }))).toBeNull();
+  });
+
+  test("the demos tile's note is the signed net; no other tile has one", () => {
+    expect(metricNote("demos", stats({ demoNet: 0.4 }))).toBe("+0.4 net");
+    expect(metricNote("demos", stats({ demoNet: -1.25 }))).toBe("−1.25 net");
+    expect(metricNote("demos", stats({ demoNet: null }))).toBeNull();
+    expect(metricNote("goals", stats({ demoNet: 0.4 }))).toBeNull();
   });
 
   test("no delta without a previous period, an empty one, or a 0 to compare with", () => {

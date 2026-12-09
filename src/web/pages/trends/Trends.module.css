@@ -55,7 +55,13 @@
 .record { font-size: 26px; line-height: 1.1; }
 .flag { color: var(--flag); font-size: 13px; }
 
-.tiles { margin-top: var(--s4); }
+/* The eight tiles in even rows (8, 4, 2 or 1 across, each step where its cards reach the 150px minimum with
+   12px gaps), so a row never ends with one tile alone as auto-fit's 7 + 1 would. Keep the steps in line with
+   StatCard's minmax(150px, …) and --s3. */
+.tiles { margin-top: var(--s4); container-type: inline-size; }
+@container (min-width: 312px) { .tiles > ul { grid-template-columns: repeat(2, 1fr); } }
+@container (min-width: 636px) { .tiles > ul { grid-template-columns: repeat(4, 1fr); } }
+@container (min-width: 1284px) { .tiles > ul { grid-template-columns: repeat(8, 1fr); } }
 .spark { width: 100%; height: 24px; margin-top: auto; }
 .spark path { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 

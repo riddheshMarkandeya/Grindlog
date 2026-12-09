@@ -1,8 +1,8 @@
-// The six tiles: the period's value, its change against the previous period, and a sparkline over
-// the buckets. A tile picks the metric the big chart plots.
+// The metric tiles: the period's value, its change against the previous period, a note where one has
+// one (the demos tile's net), and a sparkline over the buckets. A tile picks the metric the big chart plots.
 import type { PeriodView } from "../../../shared/schemas/responses";
 import { trendStats } from "../../../shared/trends";
-import { METRICS, metricDelta, metricValue, sparkPath, type Delta, type MetricId } from "../../logic/trends";
+import { METRICS, metricDelta, metricNote, metricValue, sparkPath, type Delta, type MetricId } from "../../logic/trends";
 import { DirArrow } from "../../components/DirArrow";
 import { StatCard, StatCards } from "../../components/StatCard";
 import styles from "./Trends.module.css";
@@ -11,7 +11,7 @@ import styles from "./Trends.module.css";
 function DeltaText({ delta }: { delta: Delta }) {
   if (delta.dir === "same") return <span className="muted"><span aria-hidden="true">≈</span><span className="visually-hidden">about the same</span></span>;
   return (
-    <span className={delta.dir}>
+    <span className={delta.tone ?? delta.dir}>
       <DirArrow dir={delta.dir} /> {delta.text}
     </span>
   );
@@ -37,7 +37,7 @@ export function MetricTiles({ view, metric, onMetric }: { view: PeriodView; metr
           const delta = metricDelta(m.id, cur, prev);
           return (
             <StatCard
-              key={m.id} label={m.label} icon={m.icon} value={metricValue(m.id, cur)}
+              key={m.id} label={m.label} icon={m.icon} value={metricValue(m.id, cur)} sub={metricNote(m.id, cur)}
               vs={delta ? <DeltaText delta={delta} /> : ""} pressed={m.id === metric} onClick={() => { onMetric(m.id); }}
             >
               <Sparkline path={sparkPath(m.id, buckets)} />

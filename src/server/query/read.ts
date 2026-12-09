@@ -50,6 +50,7 @@ interface MatchRow {
   assists: number;
   saves: number;
   demos: number;
+  demos_taken: number | null;
   touches: number;
   hardest_shot_kmh: number | null;
   woodwork_hits: number | null;
@@ -102,7 +103,7 @@ const thirdsOf = (r: ThirdsCols): Thirds | null =>
   r.touches_defence === null || r.touches_midfield === null || r.touches_attack === null ? null : [r.touches_defence, r.touches_midfield, r.touches_attack];
 
 /** A match row for readLobbies, with your row's columns (null when spectated). */
-type LobbyRow = Pick<MatchRow, "guid" | "started_at" | "ended_at" | "playlist_id" | "overtime" | "score_team0" | "score_team1" | "winner_team_num" | "end_kind" | "closed_via" | "mvp_key" | "camera_primary_id" | "player_key" | "primary_id" | "team_num" | "teams_seen" | "score" | "goals" | "assists" | "saves" | "shots"> & ThirdsCols;
+type LobbyRow = Pick<MatchRow, "guid" | "started_at" | "ended_at" | "playlist_id" | "overtime" | "score_team0" | "score_team1" | "winner_team_num" | "end_kind" | "closed_via" | "mvp_key" | "camera_primary_id" | "player_key" | "primary_id" | "team_num" | "teams_seen" | "score" | "goals" | "assists" | "saves" | "shots" | "demos"> & ThirdsCols;
 
 /** Any player in a match, for team sizes, team totals and the listed friends. */
 interface LobbyPlayerRow extends ThirdsCols {
@@ -118,15 +119,17 @@ interface LobbyPlayerRow extends ThirdsCols {
   assists: number;
   saves: number;
   shots: number;
+  demos: number;
 }
 
-const lineOf = (r: { player_key: string; score: number; goals: number; assists: number; saves: number; shots: number } & ThirdsCols) => ({
+const lineOf = (r: { player_key: string; score: number; goals: number; assists: number; saves: number; shots: number; demos: number } & ThirdsCols) => ({
   playerKey: r.player_key,
   score: r.score,
   goals: r.goals,
   assists: r.assists,
   saves: r.saves,
   shots: r.shots,
+  demos: r.demos,
   thirds: thirdsOf(r),
 });
 
@@ -172,7 +175,7 @@ interface MomentRow {
 
 const clockOf = (seconds: number | null, overtime: number | null) => (seconds === null ? null : { seconds, overtime: overtime === 1 });
 
-type PlayerStats = Pick<MatchRow, "score" | "goals" | "shots" | "assists" | "saves" | "demos" | "touches" | "hardest_shot_kmh" | "woodwork_hits" | "aerial_touches" | "car_ms" | "boost_avg" | "supersonic_ms" | "empty_boost_ms">;
+type PlayerStats = Pick<MatchRow, "score" | "goals" | "shots" | "assists" | "saves" | "demos" | "demos_taken" | "touches" | "hardest_shot_kmh" | "woodwork_hits" | "aerial_touches" | "car_ms" | "boost_avg" | "supersonic_ms" | "empty_boost_ms">;
 
 type PlayerDbRow = PlayerStats & ThirdsCols & {
   player_key: string;
@@ -229,6 +232,7 @@ const toMyRow = (r: Mine): MyRow => ({
   assists: r.assists,
   saves: r.saves,
   demos: r.demos,
+  demosTaken: r.demos_taken,
   touches: r.touches,
   hardestShotKmh: r.hardest_shot_kmh,
   woodworkHits: r.woodwork_hits,
@@ -381,7 +385,7 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
            m.score_team1, m.winner_team_num, m.mvp_key, m.camera_primary_id, m.joined_in_progress, m.winner_source, m.mvp_source,
            (json_valid(m.check_flags) = 0 OR EXISTS (SELECT 1 FROM json_each(m.check_flags) WHERE value != 'tournament_playlist')) AS check_failed,
            p.player_key, p.primary_id, p.team_num, p.teams_seen, p.score, p.goals, p.shots, p.assists, p.saves,
-           p.demos, p.touches, p.hardest_shot_kmh, p.woodwork_hits, p.aerial_touches, p.car_ms, p.boost_avg, p.supersonic_ms,
+           p.demos, p.demos_taken, p.touches, p.hardest_shot_kmh, p.woodwork_hits, p.aerial_touches, p.car_ms, p.boost_avg, p.supersonic_ms,
            p.empty_boost_ms
          FROM matches m
          LEFT JOIN match_players p ON p.match_guid = m.guid AND p.primary_id IN (${MINE})
@@ -459,7 +463,7 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
       const rows = tracker.all<LobbyRow>(
         `SELECT m.guid, m.started_at, m.ended_at, m.playlist_id, m.overtime, m.score_team0, m.score_team1, m.winner_team_num, m.end_kind,
            m.closed_via, m.mvp_key, m.camera_primary_id, p.player_key, p.primary_id, p.team_num, p.teams_seen, p.score, p.goals,
-           p.assists, p.saves, p.shots, ${THIRDS_COLS}
+           p.assists, p.saves, p.shots, p.demos, ${THIRDS_COLS}
          FROM matches m
          LEFT JOIN match_players p ON p.match_guid = m.guid AND p.primary_id IN (${MINE})
          ${w.sql}
@@ -469,7 +473,7 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
       const playersOf = Map.groupBy(
         tracker.all<LobbyPlayerRow>(
           `SELECT p.match_guid, p.player_key, p.primary_id, p.team_num, p.teams_seen, p.is_bot, p.primary_id IN (${MINE}) AS mine,
-             p.score, p.goals, p.assists, p.saves, p.shots, ${THIRDS_COLS}
+             p.score, p.goals, p.assists, p.saves, p.shots, p.demos, ${THIRDS_COLS}
            FROM match_players p JOIN matches m ON m.guid = p.match_guid
            ${w.sql}
            ORDER BY p.match_guid, p.primary_id`,
@@ -513,6 +517,7 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
             assists: total("assists"),
             saves: total("saves"),
             shots: total("shots"),
+            demos: total("demos"),
           },
           touches: computed ? { team: thirdsSum(onMine), opponents: thirdsSum(onOther) } : null,
           mvpKey: m.mvp_key,
@@ -620,7 +625,7 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
     if (!m) return null;
     const players = timed("readMatchPlayers", () =>
       tracker.all<PlayerDbRow>(
-        `SELECT player_key, primary_id, name, is_bot, team_num, present_at_end, score, goals, shots, assists, saves, touches, demos,
+        `SELECT player_key, primary_id, name, is_bot, team_num, present_at_end, score, goals, shots, assists, saves, touches, demos, demos_taken,
            hardest_shot_kmh, woodwork_hits, aerial_touches, car_ms, boost_avg, supersonic_ms, empty_boost_ms,
            touches_defence, touches_midfield, touches_attack, primary_id IN (${MINE}) AS mine
          FROM match_players WHERE match_guid = ? ORDER BY player_key`,
@@ -660,6 +665,7 @@ export function createQueryReader({ tracker, logger, account = () => null }: { t
         saves: p.saves,
         touches: p.touches,
         demos: p.demos,
+        demosTaken: p.demos_taken,
         hardestShotKmh: p.hardest_shot_kmh,
         woodworkHits: p.woodwork_hits,
         aerialTouches: p.aerial_touches,

@@ -179,6 +179,20 @@ test("a tile selects the metric in the URL", async ({ page }) => {
   await expect(tiles(page).getByRole("button", { name: /^Win %/ })).toHaveAttribute("aria-pressed", "false");
 });
 
+test("the demos tiles: given with the net in its note, taken charts like any metric", async ({ page }) => {
+  await page.goto("/trends?kind=all");
+  const taken = tiles(page).getByRole("button", { name: /^Demos taken \/ game/ });
+  await expect(tiles(page).getByRole("button", { name: /^Demos \/ game/ })).toContainText(/[+−]?\d+(\.\d+)? net$/);
+  await taken.click();
+  await expect(page).toHaveURL(/metric=demosTaken/);
+  await expect(taken).toHaveAttribute("aria-pressed", "true");
+  await expect(taken).not.toContainText("net");
+  // The eight tiles sit in even rows, never seven and one left alone.
+  const tops = (await Promise.all((await tiles(page).getByRole("listitem").all()).map((t) => t.boundingBox()))).map((b) => Math.round(b?.y ?? NaN));
+  const perRow = [...Map.groupBy(tops, (t) => t).values()].map((r) => r.length);
+  expect(new Set(perRow).size).toBe(1);
+});
+
 test("at 320px the page has no sideways scroll; only the strip scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto("/trends?kind=all");

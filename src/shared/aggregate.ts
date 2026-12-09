@@ -15,6 +15,8 @@ export interface MyRow {
   assists: number;
   saves: number;
   demos: number;
+  /** Null until computed, like the extras; also on a match computed before demos were recorded. */
+  demosTaken: number | null;
   touches: number;
   hardestShotKmh: number | null;
   woodworkHits: number | null;
@@ -81,6 +83,11 @@ export interface Aggregate {
   boostAvg: number | null;
   supersonicShare: number | null;
   emptyBoostShare: number | null;
+  /**
+   * Demos you took, over the matches that have them; `netPerGame` is demos given minus taken per game over
+   * those same matches. Null when none has them.
+   */
+  demosTaken: { matches: number; total: number; perGame: number; netPerGame: number } | null;
   statfeed: Record<string, number>;
 }
 
@@ -129,6 +136,15 @@ function extras(played: readonly Played[]): Pick<Aggregate, keyof typeof NO_EXTR
   };
 }
 
+// Its own subset, not the extras': a match computed before demos were recorded has extras but no taken, and
+// counting it as 0 would deflate taken and inflate the net.
+function demosTaken(played: readonly Played[]): Aggregate["demosTaken"] {
+  const rows = played.flatMap((m) => (m.me.demosTaken === null ? [] : [{ given: m.me.demos, taken: m.me.demosTaken }]));
+  if (!rows.length) return null;
+  const total = sum(rows.map((r) => r.taken));
+  return { matches: rows.length, total, perGame: total / rows.length, netPerGame: (sum(rows.map((r) => r.given)) - total) / rows.length };
+}
+
 /** Over the matches you played; spectated ones are skipped. */
 export function aggregate(rows: readonly MyMatch[]): Aggregate {
   const played = rows.filter((m): m is Played => m.me !== null);
@@ -149,6 +165,7 @@ export function aggregate(rows: readonly MyMatch[]): Aggregate {
       bestLossStreak: null,
       endedOn: null,
       ...NO_EXTRAS,
+      demosTaken: null,
       statfeed: {},
     };
   }
@@ -170,6 +187,7 @@ export function aggregate(rows: readonly MyMatch[]): Aggregate {
     shootingPct: ratio(totals.goals, totals.shots),
     ...streaks(played),
     ...extras(played),
+    demosTaken: demosTaken(played),
     statfeed,
   };
 }

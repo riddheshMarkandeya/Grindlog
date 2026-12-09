@@ -4,7 +4,7 @@ import type { LobbyFriend, LobbyMatch, Thirds } from "./lobby";
 
 const ME = "Epic|me|0";
 const SAM = "Epic|sam|0";
-const line = (score: number, shots: number, thirds: Thirds | null, playerKey = ME) => ({ playerKey, score, goals: 0, assists: 0, saves: 0, shots, thirds });
+const line = (score: number, shots: number, thirds: Thirds | null, playerKey = ME) => ({ playerKey, score, goals: 0, assists: 0, saves: 0, shots, demos: 0, thirds });
 const sam = (score: number, shots: number, thirds: Thirds | null, over: Partial<LobbyFriend> = {}): LobbyFriend => ({ ...line(score, shots, thirds, SAM), id: SAM, side: "with", switched: false, ...over });
 
 let clock = 0;
@@ -21,7 +21,7 @@ const match = (over: Partial<LobbyMatch> = {}): LobbyMatch => {
     goalDiff: 1,
     sizes: { mine: 2, other: 2 },
     me: line(300, 2, [3, 2, 1]),
-    myTeamTotals: { score: 500, goals: 0, assists: 0, saves: 0, shots: 5 },
+    myTeamTotals: { score: 500, goals: 0, assists: 0, saves: 0, shots: 5, demos: 0 },
     touches: { team: [4, 4, 2], opponents: [5, 4, 3] },
     mvpKey: null,
     mvpOnMyTeam: null,
@@ -33,13 +33,18 @@ const match = (over: Partial<LobbyMatch> = {}): LobbyMatch => {
 
 describe("carryOf", () => {
   test("shots and touches split like the scoreboard rows: you, each friend, the rest", () => {
-    const m = match({ sizes: { mine: 3, other: 3 }, playlistId: 13, friends: [sam(200, 1, [1, 1, 1])], myTeamTotals: { score: 900, goals: 0, assists: 0, saves: 0, shots: 6 }, touches: { team: [6, 5, 4], opponents: [0, 0, 0] } });
+    const m = match({ sizes: { mine: 3, other: 3 }, playlistId: 13, friends: [sam(200, 1, [1, 1, 1])], myTeamTotals: { score: 900, goals: 0, assists: 0, saves: 0, shots: 6, demos: 0 }, touches: { team: [6, 5, 4], opponents: [0, 0, 0] } });
     expect(carryOf([{ m, fs: m.friends }], 1)).toMatchObject({ matches: 1, touchMatches: 1, score: [300, 200, 400], shots: [2, 1, 3], touches: [6, 3, 6] });
+  });
+
+  test("demos split like the other scoreboard rows", () => {
+    const m = match({ me: { ...line(300, 2, [3, 2, 1]), demos: 2 }, friends: [{ ...sam(200, 1, [1, 1, 1]), demos: 1 }], myTeamTotals: { score: 500, goals: 0, assists: 0, saves: 0, shots: 3, demos: 3 } });
+    expect(carryOf([{ m, fs: m.friends }], 1).demos).toEqual([2, 1, 0]);
   });
 
   test("touches count only matches with every touch recomputed; the other rows keep them", () => {
     const done = match();
-    const pending = match({ me: line(100, 1, null), myTeamTotals: { score: 200, goals: 0, assists: 0, saves: 0, shots: 2 }, touches: null });
+    const pending = match({ me: line(100, 1, null), myTeamTotals: { score: 200, goals: 0, assists: 0, saves: 0, shots: 2, demos: 0 }, touches: null });
     const carry = carryOf([done, pending].map((m) => ({ m, fs: [] })), 0);
     expect(carry).toMatchObject({ matches: 2, touchMatches: 1, score: [400, 300], shots: [3, 4], touches: [6, 4] });
   });

@@ -15,11 +15,12 @@ export interface Carry {
   assists: Shares;
   saves: Shares;
   shots: Shares;
+  demos: Shares;
   touches: Shares;
   mvps: Shares;
 }
 
-type Counted = "score" | "goals" | "assists" | "saves" | "shots";
+type Counted = "score" | "goals" | "assists" | "saves" | "shots" | "demos";
 
 // Every line has its thirds once the match's `touches` is set, so the fallback never fires.
 const thirdsOf = (l: Line | undefined): Thirds => l?.thirds ?? [0, 0, 0];
@@ -53,6 +54,7 @@ function carryAndThirds(steady: readonly Together[], n: number): { carry: Carry;
     assists: counted("assists"),
     saves: counted("saves"),
     shots: counted("shots"),
+    demos: counted("demos"),
     touches: touches.by.slice(0, n + 2).map(touchesOf),
     mvps: tally(n + 2, steady.map(mvpOf)),
   };

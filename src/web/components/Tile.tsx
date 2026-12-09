@@ -9,8 +9,11 @@ import { DirArrow } from "./DirArrow";
 import { Icon } from "./Icon";
 import styles from "./Tile.module.css";
 
-/** "▲ 5 pts" in the direction's colour, then `rest` muted; "same" draws "≈" (read as "about the same as") before `rest`. */
-export interface TileVs { dir: "up" | "down" | "same"; amount: string | null; rest: string }
+/**
+ * "▲ 5 pts" in the direction's colour, then `rest` muted; "same" draws "≈" (read as "about the same as") before
+ * `rest`. `tone`, when set, is the colour instead: a stat where lower is better rises in the bad colour.
+ */
+export interface TileVs { dir: "up" | "down" | "same"; amount: string | null; rest: string; tone?: "up" | "down" | "same" }
 
 /** A TileVs as text, for a tile or anywhere else that compares the same way. */
 export function VsText({ vs }: { vs: TileVs }) {
@@ -18,7 +21,7 @@ export function VsText({ vs }: { vs: TileVs }) {
     <>
       {vs.dir === "same"
         ? <><span className="muted" aria-hidden="true">≈</span><span className="visually-hidden">about the same as</span></>
-        : vs.amount !== null && <span className={vs.dir}><DirArrow dir={vs.dir} /> {vs.amount}</span>}
+        : vs.amount !== null && <span className={vs.tone ?? vs.dir}><DirArrow dir={vs.dir} /> {vs.amount}</span>}
       {" "}<span className="muted">{vs.rest}</span>
     </>
   );
