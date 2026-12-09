@@ -185,6 +185,10 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/plans/2026-12-09-stats-honesty-audit.md`: BACKLOG "Next up" step 5, the stats honesty audit: every
+  dashboard stat measured for noise on real data (permutation nulls on `prototype/honesty-audit`), a findings
+  table with the user's verdicts (z ≥ 2.5, three wording tiers, mood retuned, demo-difference win % not built),
+  and work packages WP1–WP5 plus a prototype; plan review folded in.
 - `docs/plans/2026-12-07-demo-stats.md`: BACKLOG "Next up" step 3, demo stats: every demo stored with both players
   (`demo_events`, WP1), taken and net on Recap and Trends plus a Contribution Demos row (WP2), Trends' near-a-goal
   counts and the `demoed_a_lot` and revenge remarks (WP3); N = 5 s chosen by measurement; plan review folded in.
@@ -220,45 +224,11 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
 - `docs/plans/2026-11-17-motion.md`: motion build: tokens and reduced motion, shared button and press, dialog
   fade-rise, sliding indicators, chart draw/tween, page transitions and the redirect guard, Settings motion.
 - `docs/reviews/2026-11-17-motion.md`: motion build review summary.
-- `docs/plans/2026-11-16-contribution-stats.md`: friends release step 6.1, contribution stats: the `touch_thirds`
-  rule and migration, `shared/contribution.ts`, the recap's Contribution and touches panels, the match page's
-  touch rows, named goal hovers; implementation notes per package and review log.
-- `docs/reviews/2026-11-16-contribution-stats.md`: step 6.1 review summary (two packages, 2 rounds each,
-  nothing deferred).
-- `docs/plans/2026-11-16-icons.md`: friends release step 6, icons: Lucide icon + text across the dashboard,
-  the statfeed PNGs dropped, explicit icon keys instead of label matching; plan review and review log.
-- `docs/reviews/2026-11-16-icons.md`: step 6 icons review summary (2 rounds, nothing deferred).
-- `docs/plans/2026-11-12-wp7-proof-before-friends.md`: step 4 package 7, proof before friends: v0.1.0/v0.1.1 from CI,
-  clean account, healthy update and feed-override rollback, Sandbox, prod data copy, Stats API write, VirusTotal.
-- `docs/plans/2026-11-12-wp6b-updater-apply.md`: step 4 package 6b, updater apply, health check and rollback; review
-  log and the step-8 rehearsal.
-- `docs/plans/2026-11-12-wp6a-updater-check.md`: step 4 package 6a, updater check, download and verify (state
-  files, minisign verifier, feed override, `/api/update`, tray lines, Settings Updates); what 6b inherits.
-- `docs/reviews/2026-11-11-wp5-installer-release.md`: step 4 package 5 review summary (2 rounds, 1 disputed); what only
-  the clean-account checklist and the first tag can test.
-- `docs/plans/2026-11-11-wp5-installer-release.md`: step 4 package 5, installer and release pipeline: release build,
-  Inno script, tag workflow, `sign-release`, rcedit pin; clean-account checklist; review log.
-- `docs/reviews/2026-11-10-wp3b-tray-view.md`: step 4 package 3b review summary (2 rounds, 1 deferred); manual checks.
-- `docs/plans/2026-11-10-wp3b-tray-view.md`: step 4 package 3b, tray view: icon prototype verdict, icon set,
-  `trayView`, notifier, `/api/tray`, Tray.cs poll loop; balloon check result; implementation notes; review log.
-- `docs/reviews/2026-11-10-wp3a-tray-process-model.md`: step 4 package 3a review summary (4 rounds, 1 limit recorded).
-- `docs/plans/2026-11-10-wp3a-tray-process-model.md`: step 4 package 3a, the tray exe, supervisor with two
-  children, quit protocol, `--quit` covering the tray, manual checks; 3b outline; review log.
-- `docs/plans/2026-11-10-wp2b-release-data.md`: step 4 package 2b, the release recompute and its `meta` marker,
-  `records_recomputed`, `Cache-Control: no-cache`, tabs reloading once on a new version; review log (3 rounds).
-- `docs/reviews/2026-11-10-wp2a-process-control.md`: step 4 package 2a review summary (3 rounds, 2 disputed nits).
-- `docs/plans/2026-11-10-wp2a-process-control.md`: step 4 package 2a, the detached-spawn spike, baked version,
-  `version`/`pid` in `/api/status`, `--open`, `--quit` and the shared control module; review log.
-- `docs/reviews/2026-11-10-wp1-rename-identity.md`: step 4 package 1 review summary (3 rounds, 1 deferred,
-  1 disputed).
-- `docs/plans/2026-11-09-wp1-rename-identity.md`: step 4 package 1, grindlog ids, the dev/prod channel,
-  one exe, the logs dir and the data move to `GrindlogDev`; review log.
-- `docs/plans/2026-11-06-distribution-map.md`: the wayfinder map for friends release step 4: installer, tray,
-  auto-update, releases and the dev/prod split (frozen 2026-11-09; its Decisions so far is the design, built as seven BACKLOG work packages).
-- `docs/plans/2026-11-05-friends-release-map.md`: the friends release map, the ordered steps to shipping
-  and each one's status. Start here for what's next.
 
 ## Research
+- `docs/research/2026-12-09-small-sample-methods.md`: small-sample methods for the honesty audit: Wilson for small
+  n, a z on per-match means against your own spread (the audit made it two-sample), shrinkage only for ranking many players, a high fixed bar for
+  scanning many stats, and fixed wording tiers.
 - `docs/research/2026-11-27-playlist-ids.md`: tournament ids and data in the Stats API (none beyond PlaylistId
   and Arena), Ranked Solo Standard retired, the unnamed ids 81 and 90.
 - `docs/overtime-rl/2026-11-26-round-1.md`: review of a friend's separate app (OvertimeRL) for features to adopt;

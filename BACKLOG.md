@@ -13,7 +13,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 4. ~~Boost pickup stats~~ Moved 2026-12-09 into the replay analysis item: `BoostPickup` is a SPECTATOR event in
    the official doc and is in only 4 of 473 stored matches (spectating or replay playback). Next: the stats
    honesty audit.
-5. The stats honesty audit.
+5. The stats honesty audit. The audit is done (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`). Next:
+   its work packages WP1–WP5 and the prototype, in the order of the audit item below.
 6. Season recap (`/wayfinder`). S25 starts 2026-12-09, so S24's recap is the first; landing near then is nice,
    not required.
 7. Release v0.1.8.
@@ -28,12 +29,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     it). Daylight has the real cost: every chart gets checked in light mode, and so does the WP6c
     share card's corner glow (built for dark themes). Record:
     `docs/plans/2026-10-21-wp5b-a-web-shell.md`.
-  - **[design, Low, Trivial]** Around 2026-12-27, check the "What stood out" threshold
-    (`STOOD_OUT_MIN_PCT`, 10%). On 2026-10-27, the 5 sessions that had a baseline had 4–6 stats past
-    ±10% (3–5 past ±20%). Every baseline was under a month old (13–65 matches), so swings ran
-    large. Re-run that table against full 30-day baselines and pick the number then, unless the stats
-    honesty audit has replaced the flat threshold by then. Record:
-    `docs/plans/2026-10-27-wp6a-b-overview-sections.md`.
   - **[feature, Low, Standard]** Per-tier and per-trigger remark switches: deferred from v1
     (user, 2026-10-28, simplest settings first). WP8a ships only the master and mood-line
     switches, which change what's shown and not the pick; clock and speed go through
@@ -123,20 +118,23 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   period on Trends, as a density view, since ~1,900 goals as dots would just be clutter. Lowest priority: the
   recap's "Where the goals came from" already shows scored and conceded per session and match. Record:
   `docs/plans/2026-11-23-analytics-map.md`.
-- [ ] **[design, Med, Substantial]** Stats honesty audit (user, 2026-11-25, widened 2026-11-26): every stat on
-  the dashboard checked for noise and for misleading results, then kept, reworded, given a noise check (as Tilt
-  has its standard-error bar) or dropped. Plan it with `research` (methods) and a prototype on real data, as Tilt
-  was. Covers:
-  - Trends Clutch and Tilt: every tile, ladder rung and chart, checked for what it counts (team vs you, which
-    matches, forfeits and left matches, overtime, a joined-in-progress match), whether the wording says so, and
-    where the stored data can't tell cases apart. Prompted by the late-goals prototype, where "yours" read as
-    your own goals rather than your team's. Record: `docs/plans/2026-11-25-late-goals.md`.
-  - "What stood out": a flat ±10% on baselines of 13–65 matches; a noise-aware rule would replace the dated
-    `STOOD_OUT_MIN_PCT` check in the v1 roadmap item.
-  - Clutch tiles on a handful of matches (comebacks, blown leads), Contribution shares and the Trends lines over
-    short periods, and remark triggers that can fire on noise.
-  - New: win % by demo difference (demos given minus `demos_taken`, recorded since demo stats WP1). Win % by
-    boost steal difference moved to the replay analysis item with boost pickups.
+- [ ] **[feature, Med, Substantial]** Stats honesty audit fixes. The audit was done and ruled on 2026-12-09: today's
+  ±10% "What stood out" flags as much on shuffled noise as on real sessions. House method: two-proportion z for rates and
+  two-sample z for per-match stats, both at 2.5, with 5+ matches; three wording tiers. Build these in order, each with its own short plan. Record (findings table,
+  verdicts, work packages): `docs/plans/2026-12-09-stats-honesty-audit.md`.
+  - **[refactor + feature, Med, Substantial]** WP1: `src/shared/noise.ts` (Wilson moves from Tilt; the two z tests
+    with a small-baseline guard; tiers), with registry rules. "What stood out" and the share card headline move onto it.
+  - **[feature, Med, Standard]** Prototype: how "too few", "about your usual" and "higher/lower" look on the Recap,
+    Trends and Clutch tiles. It comes before WP2–WP4.
+  - **[feature, Med, Standard]** WP2 Recap: win % and Shooting % on the two-proportion tier, per-game arrows on the tiers,
+    mood bands retuned and the 50% fallback dropped.
+  - **[feature, Low, Standard]** WP3 Trends: tile deltas on the tiers (replacing `FEW`), a swing band on the
+    rolling win % line, and a team-size note on the per-game lines.
+  - **[feature, Med, Standard]** WP4 Clutch, Demos, Tilt and Friends: tiles under 10 greyed with n shown; "your
+    team"; "Comeback wins" and "Leads held"; a left-match intro line; Tilt's streak chart says it leaves out each
+    session's first match; Friends "against" n, and best/worst playlist only when the ranges don't overlap.
+  - **[feature, Low, Standard]** WP5: demos_given and demoed_a_lot fire on the per-match rate against the baseline,
+    not on a count.
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
 - [ ] **[feature, Med, Substantial]** Season recap (user, 2026-11-26): a recap of a finished season that
@@ -191,6 +189,10 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   `docs/plans/2026-12-07-demo-stats.md`.
 
 ## Watch list
+- [ ] **[feature, Low, Standard]** Trigger: about 1,000 decided matches with demos taken measured (418 on
+  2026-12-09). Re-run the honesty audit's M7, win % by demo difference. On 2026-12-09 every bucket's Wilson range
+  overlapped 50%, and the ±2 buckets held only 13–18 matches, so it wasn't built. Record:
+  `docs/plans/2026-12-09-stats-honesty-audit.md`.
 - [ ] **[bug, Low, Standard]** Trigger: the first match flagged `demos_match_statfeed` with more statfeed demos than
   rows (none in 471 dev-install matches on 2026-12-07). One cause would be a Demolish statfeed after the first Win
   or MatchEnded: the statfeed tally counts it, but `demo_events` stops there. Fit the cut-off (or the tally) to the
