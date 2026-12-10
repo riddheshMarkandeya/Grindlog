@@ -59,12 +59,17 @@ function setup() {
   };
   const logged = (event: string) => logger.lines.filter((l) => l.event === event).map((l) => l.fields);
   const picked = () => logged("remark_picked");
-  return { play, remarks, picked, logged };
+  /** BASELINE_MIN_N decided matches 5 days before T0, `wins` of them won: at 2, a 4–0 session is great (z ≈ 2.73). */
+  const baseline = ({ wins = 2, mate, from = 0 }: { wins?: number; mate?: string; from?: number } = {}) => {
+    for (let i = 0; i < BASELINE_MIN_N; i++) play(`B${String(from + i)}`, T0 - 5 * DAY + (from + i) * 10 * MIN, { won: i < wins, ...(mate !== undefined && { mate }) });
+  };
+  return { play, remarks, picked, logged, baseline };
 }
 
 describe("remarks store", () => {
   test("revisiting shows the same lines, with the quip's numbers filled from the session", () => {
-    const { play, remarks, picked } = setup();
+    const { play, remarks, picked, baseline } = setup();
+    baseline();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i), { events: i === 0 ? { HatTrick: 1 } : {} });
     const later = T0 + 2 * DAY;
     const first = remarks(later).get("M0", "classic");
@@ -86,7 +91,8 @@ describe("remarks store", () => {
   });
 
   test("a teammate filter keys its own pick; anyone keeps the playlist filter's key, so older picks still match", () => {
-    const { play, remarks, picked } = setup();
+    const { play, remarks, picked, baseline } = setup();
+    baseline();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i));
     const r = remarks(T0 + DAY);
     storage.tracker.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, quip_trigger, quip_line, picked_at) VALUES ('M0', 'classic', 'great', 'great-1', NULL, NULL, ?)", T0 + DAY);
@@ -97,7 +103,8 @@ describe("remarks store", () => {
   });
 
   test("a picked account keys its own pick, after the filters; all accounts keeps the old key", () => {
-    const { play, remarks, picked } = setup();
+    const { play, remarks, picked, baseline } = setup();
+    baseline();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i));
     storage.tracker.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, quip_trigger, quip_line, picked_at) VALUES ('M0', 'classic', 'great', 'great-1', NULL, NULL, ?)", T0 + DAY);
     const mine = remarks(T0 + DAY, cycling(), () => ME);
@@ -141,7 +148,8 @@ describe("remarks store", () => {
   });
 
   test("a live session re-picks only what stopped fitting, and logs only the new line as shown", () => {
-    const { play, remarks, picked } = setup();
+    const { play, remarks, picked, baseline } = setup();
+    baseline();
     for (let i = 0; i < 3; i++) play(`M${String(i)}`, slot(i), { events: i === 0 ? { HatTrick: 1 } : {} });
     const live = (n: number) => slot(n) + 6 * MIN;
     const short = remarks(live(2)).get("M0", "classic");
@@ -156,7 +164,8 @@ describe("remarks store", () => {
   });
 
   test("a pick stored mid-session is re-fitted on the first view after the session, if matches came after it", () => {
-    const { play, remarks, picked } = setup();
+    const { play, remarks, picked, baseline } = setup();
+    baseline();
     for (let i = 0; i < 2; i++) play(`M${String(i)}`, slot(i));
     expect(remarks(slot(1) + 6 * MIN).get("M0", "classic")?.mood.band).toBe("short");
     for (let i = 2; i < 5; i++) play(`M${String(i)}`, slot(i)); // played with the recap closed
@@ -166,35 +175,50 @@ describe("remarks store", () => {
   });
 
   test("a mid-session pick that still fits after the session is final from then on", () => {
-    const { play, remarks, picked, logged } = setup();
+    const { play, remarks, picked, logged, baseline } = setup();
+    baseline();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i));
     const live = remarks(slot(3) + 6 * MIN).get("M0", "classic");
     expect(live?.mood.band).toBe("great");
     play("M4", slot(4)); // still great
     expect(remarks(T0 + DAY).get("M0", "classic")?.mood).toEqual(live?.mood);
-    for (let i = 0; i < BASELINE_MIN_N; i++) play(`B${String(i)}`, T0 - 5 * DAY + i * 10 * MIN); // a perfect baseline would make it usual
     expect(remarks(T0 + 2 * DAY).get("M0", "classic")?.mood).toEqual(live?.mood);
-    expect(picked().map((f) => [f.reason, f.baseMatches])).toEqual([["first", 0]]);
+    expect(picked().map((f) => [f.reason, f.baseMatches])).toEqual([["first", BASELINE_MIN_N]]);
     expect(logged("remark_final")).toEqual([{ sessionKey: "M0", filter: "classic", pickedAt: slot(3) + 6 * MIN, endedAt: slot(4) + 5 * MIN, at: T0 + DAY }]);
   });
 
-  test("a finished session keeps its lines even when its band would change; the numbers follow the data", () => {
-    const { play, remarks, picked } = setup();
+  test("a finished session whose band moves on a late import re-picks the mood line and keeps the quip", () => {
+    const { play, remarks, picked, baseline } = setup();
+    baseline();
     for (let i = 0; i < 3; i++) play(`M${String(i)}`, slot(i));
     const later = T0 + DAY;
     const before = remarks(later).get("M0", "classic");
+    expect(before?.mood.band).toBe("short");
     expect(before?.quip).toMatchObject({ trigger: "mvp_haul", values: { n: 3 } });
-    play("M3", slot(3)); // a late import into the same session
+    play("M3", slot(3)); // a late import into the same session: 4–0 is great
     const after = remarks(later).get("M0", "classic");
-    expect(after?.mood).toEqual(before?.mood);
+    expect(after?.mood.band).toBe("great");
     expect(after?.quip).toEqual({ ...before?.quip, values: { n: 4 } });
-    expect(picked()).toHaveLength(1);
+    expect(picked()[1]).toMatchObject({ reason: "band_changed", storedBand: "short", band: "great", computedBand: "great", n: 4 });
+    expect(remarks(later + DAY).get("M0", "classic")).toEqual(after);
+    expect(picked()).toHaveLength(2);
+  });
+
+  test("a finished session whose band moves when its baseline grows re-picks the mood line", () => {
+    const { play, remarks, picked, baseline } = setup();
+    baseline();
+    for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i));
+    expect(remarks(T0 + DAY).get("M0", "classic")?.mood.band).toBe("great");
+    baseline({ wins: BASELINE_MIN_N, from: BASELINE_MIN_N }); // 12–8 in all: 4–0 is now only good (z ≈ 1.55)
+    expect(remarks(T0 + 2 * DAY).get("M0", "classic")?.mood.band).toBe("good");
+    expect(picked().map((f) => [f.reason, f.storedBand, f.band])).toEqual([["first", undefined, "great"], ["band_changed", "great", "good"]]);
   });
 
   test("a finished session's stored quip yields to the duo under a With filter naming the friend, not under anyone", () => {
-    const { play, remarks, picked } = setup();
+    const { play, remarks, picked, baseline } = setup();
     const SAM = "Epic|sam|0";
     storage.tracker.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, 'Sammy', 1)", SAM);
+    baseline({ mate: SAM }); // under the With filter too, so the seeded great band still fits
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i), { mate: SAM, events: i === 0 ? { Savior: 1 } : {} });
     const later = T0 + DAY;
     const seedSavior = (filter: string) =>

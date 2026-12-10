@@ -603,13 +603,13 @@ Classic is the classic scope, Classic ranked and Classic casual split it by the 
 - **Evidence**: Friends' lobbies and bot games would skew overall stats and the baseline, and extra modes or 1v1 pooled with team modes would skew per-game stats (map; user's choices). LTMs score differently, so a friend's records leave them out like the rest of the app, but still say they played (map, Layman review).
 - **Decided in**: `docs/plans/2026-10-15-rl-tracker-features-map.md`, `docs/plans/2026-10-21-wp5a-a-query-logic.md`, `docs/plans/2026-11-27-playlist-scope-map.md`
 
-### `baseline_30_day` · v2 · read
+### `baseline_30_day` · v3 · read
 
-A session's baseline is your matches under the same filters from the same local time BASELINE_DAYS days before the session's start, up to that start. Comparisons with it need BASELINE_MIN_N of its matches; under that, the recap compares nothing and says how many there were, and the mood line compares with 50%.
+A session's baseline is your matches under the same filters from the same local time BASELINE_DAYS days before the session's start, up to that start. Comparisons with it need BASELINE_MIN_N of its matches; under that, the recap compares nothing and says how many there were. The mood line (mood_band) needs BASELINE_MIN_N decided matches in it, and under that is the fresh set.
 
 - **Constants**: `BASELINE_DAYS` = 30, `BASELINE_MIN_N` = 10
-- **Evidence**: The session isn't compared with itself, and an old session is compared with its own era (user's choice). Under BASELINE_MIN_N matches a 30-day average swings too much to compare with (user's choice).
-- **Decided in**: `docs/plans/2026-10-15-rl-tracker-features-map.md`, `docs/plans/2026-10-21-wp5a-a-query-logic.md`, `docs/plans/2026-11-27-playlist-scope-map.md`
+- **Evidence**: The session isn't compared with itself, and an old session is compared with its own era (user's choice). Under BASELINE_MIN_N matches a 30-day average swings too much to compare with (user's choice). The mood's 50% stand-in went in WP2 of the stats honesty audit: it was a made-up baseline (user's choice, 2026-12-10).
+- **Decided in**: `docs/plans/2026-10-15-rl-tracker-features-map.md`, `docs/plans/2026-10-21-wp5a-a-query-logic.md`, `docs/plans/2026-11-27-playlist-scope-map.md`, `docs/plans/2026-12-10-wp2-recap-tiers.md`
 
 ### `streaks` · v1 · read
 
@@ -698,10 +698,26 @@ The house method for whether a number differs from its baseline by more than cha
 - **Evidence**: The stats honesty audit (2026-12-09), on a seeded permutation null over 422 played matches in 41 finished sessions: z 2.5 with 5+ session matches flagged 0.11 times per session on shuffled noise against 0.67 on real sessions (measured before the small-baseline guard, which only removes flags, and only on baselines under ~30). WP1's synthetic checks with the guard, 20,000 draws each, Poisson(1.2) per match: 1.35% flagged at 12 vs 200 matches, 1.35% at 12 vs 30, 1.63% at 5 vs 30, 1.69% at 12 vs 13, 1.67% at 5 vs 10 (3.5% and 3.9% at the last two without the guard; the normal tail is 1.24%). Coin flips, two-proportion: 1.03% at 12 vs 210, 1.46% at 12 vs 13, 0.17% at 5 vs 210.
 - **Decided in**: `docs/plans/2026-12-09-stats-honesty-audit.md`, `docs/plans/2026-12-09-wp1-noise-module.md`
 
-### `stood_out` · v1 · read
+### `stood_out` · v2 · read
 
-A per-game stat stands out on Recap when its two-sample tier (noise_tier) is higher or lower than usual against a compared baseline (BASELINE_MIN_N matches; Demos taken needs that many matches with taken in the baseline, and is compared over each side's own matches with taken). At most STOOD_OUT_MAX are marked, clearest (largest |z|) first; a stat with a zero average, or whose move rounds under 3% (shown as about the same), is skipped. The share card headlines the first where a rise is good, else the hardest shot.
+Each Recap per-game card shows its two-sample tier (noise_tier) against a compared baseline, with no cap (BASELINE_MIN_N matches; Demos taken needs that many matches with taken in the baseline, else too few, and is compared over each side's own matches with taken). A move past the bar that rounds under 3% reads about your usual. The stats past the bar, at most STOOD_OUT_MAX, clearest (largest |z|) first, skipping a zero average, feed only the share card, which headlines the first where a rise is good, else the hardest shot.
 
 - **Constants**: `STOOD_OUT_MAX` = 3, `NOISE_Z` = 2.5, `SESSION_MIN_N` = 5, `BASELINE_MIN_N` = 10
-- **Evidence**: The stats honesty audit (2026-12-09): the old flat ±10% on the rounded percent marked 2.98 stats per session on shuffled noise against 3.00 on real sessions, so its marks were noise; this rule marks 0.11 against 0.67 (measured before the small-baseline guard, which only removes marks; see noise_tier).
-- **Decided in**: `docs/plans/2026-12-09-stats-honesty-audit.md`, `docs/plans/2026-12-09-wp1-noise-module.md`
+- **Evidence**: The stats honesty audit (2026-12-09): the old flat ±10% on the rounded percent marked 2.98 stats per session on shuffled noise against 3.00 on real sessions, so its marks were noise; this rule marks 0.11 against 0.67 (measured before the small-baseline guard, which only removes marks; see noise_tier). WP2: each card is its own claim, so the cards show every tier and the cap stays on the share card's list (user's choice, 2026-12-10).
+- **Decided in**: `docs/plans/2026-12-09-stats-honesty-audit.md`, `docs/plans/2026-12-09-wp1-noise-module.md`, `docs/plans/2026-12-10-wp2-recap-tiers.md`
+
+### `recap_rates` · v1 · read
+
+Recap's Win % (over decided matches) and Shooting % (your goals over your shots, n = shots) show their noise_tier against the compared baseline by the two-proportion z; under MIN_N on either side, or both sides at 0% or both at 100%, is too few to tell. A side past 100% (goals not counted as shots) is judged at 100%, and a gap past the bar that rounds to 0 shown points reads about your usual.
+
+- **Constants**: `MIN_N` = 10, `NOISE_Z` = 2.5
+- **Evidence**: The stats honesty audit (2026-12-09), rows 2–3: the old flat arrows showed on a 1-match session and on a handful of shots. On its seeded permutation null the two-proportion z at 2.5 with MIN_N flags about 1% (Win %) and 2% (Shooting %) of shuffled-noise sessions. The floor is the house MIN_N on each side (user's choice, 2026-12-10).
+- **Decided in**: `docs/plans/2026-12-09-stats-honesty-audit.md`, `docs/plans/2026-12-10-wp2-recap-tiers.md`
+
+### `mood_band` · v1 · read
+
+The recap mood line's band: the short set under shortUnder decided matches; the fresh set when the baseline has under BASELINE_MIN_N decided matches; else the session's win % against the baseline's by the two-proportion z over decided matches, usual under usualBelowZ, good or rough up to NOISE_Z, great or disaster from it (usual when neither side varies at all). Every band is open from shortUnder matches. A finished session whose stored band no longer fits re-picks its mood line and keeps its quip.
+
+- **Constants**: `shortUnder` = 4, `usualBelowZ` = 1, `NOISE_Z` = 2.5, `BASELINE_MIN_N` = 10
+- **Evidence**: The stats honesty audit (2026-12-09), row 5: the old bands (z 0.5 and 1.5 against 50 points / √n) put 51% of shuffled-noise sessions in a non-usual band. Retuned by the user (2026-12-10) to z 1 and 2.5 on the same z as the Win % pill. The ruled playful exception to noise_tier: every band stays open from shortUnder matches, so on 4–9 matches the mood can say great or disaster (a 4–0 against a 100-match 20% baseline is z ≈ 3.7) while the Win % pill says too few (user's choice, asked twice). A thin baseline was to get the short set; its lines are all about a short session, so it got its own fresh set (user's choice, 2026-12-10).
+- **Decided in**: `docs/plans/2026-12-09-stats-honesty-audit.md`, `docs/plans/2026-12-10-wp2-recap-tiers.md`

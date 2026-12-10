@@ -388,7 +388,7 @@ and match length is flat (7.0–7.7 min). **Nothing to show yet.**
      big tiles, cramped on the small Recap ones); CV, beside the value (wraps under long values on narrow cards);
      B (stripes, dropping the round 1 wording) and D (a usual-range strip) in round 1.
    - Branch `prototype/noise-tiers`, commit `59a65c8`, never merged. WP2–WP4 rebuild CE under normal rules.
-- **WP2, Recap.**
+- **WP2, Recap.** Done 2026-12-10: `docs/plans/2026-12-10-wp2-recap-tiers.md`.
    - The win % and Shooting % comparisons move to the two-proportion tier (rows 2 and 3).
    - The per-game card arrows use the tiers (row 4).
    - The mood bands are retuned and the 50% fallback goes (row 5; `src/server/remarks/triggers.ts:11-55`).

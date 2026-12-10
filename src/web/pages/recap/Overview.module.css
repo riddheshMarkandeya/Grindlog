@@ -60,23 +60,6 @@
 }
 
 
-/* The stood-out "!": the bare glyph in the card's top-right, coloured by its direction (the global up/down class). */
-.bang {
-  position: absolute; top: 12px; right: 10px; padding: 0 2px; border: 0; border-radius: var(--r); background: none;
-  font: italic 900 30px/1 var(--display); cursor: pointer;
-}
-/* Holds the glyph and its note for the hover, without a box of its own. */
-.mark { display: contents; }
-/* Its note, under the label row and as wide as the card; its top meets the glyph's bottom (12px +
-   30px), so the hover holds on the way from one to the other. */
-.tip {
-  position: absolute; top: 42px; left: var(--s3); right: var(--s3); z-index: 5; padding: var(--s2) var(--s3);
-  background: var(--surf2); border: 1px solid var(--line); border-radius: var(--r); box-shadow: 0 4px 12px var(--shadow);
-  color: var(--ink); font-size: 12px; line-height: 1.4; text-align: left;
-  visibility: hidden; opacity: 0; transition: opacity var(--dur-1) var(--ease-standard);
-}
-.tip.open { visibility: visible; opacity: 1; }
-
 /* The line under the match cards to the table of hidden-playlist matches. */
 .uncounted { margin: var(--s2) 0 0; }
 .uncounted a { color: inherit; }

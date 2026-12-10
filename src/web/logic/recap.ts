@@ -4,18 +4,18 @@ import type { PlaylistFilter } from "../../shared/playlist-filter";
 import { isMapped, playlistInfo } from "../../shared/playlists";
 import { aggregate } from "../../shared/aggregate";
 import { BASELINE_DAYS, BASELINE_MIN_N } from "../../shared/constants";
-import { SESSION_MIN_N, STOOD_OUT_MAX, tier, twoSampleZ } from "../../shared/noise";
+import { STOOD_OUT_MAX } from "../../shared/noise";
 import type { MatchClutch } from "../../shared/clutch";
 import type { FlagReason } from "../../shared/flags";
 import type { AggregateWire, MatchDetail, MyMatchWire, SessionDetail } from "../../shared/schemas/responses";
 import { filterValue, inFilter, matchFilter } from "../../shared/playlist-filter";
 import { teammateValue, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
-import { clock, dayLabel, decimal, mmss, netText, ordinal, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
+import { clock, dayLabel, decimal, mmss, netText, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
 import { filterLabel } from "./filter-options";
 import type { IconKey } from "./icons";
+import { meanJudged, pct, rateJudged, vsAverage, type Judged, type Vs } from "./tiers";
 
-/** A share as whole percent. */
-export const pct = (share: number) => Math.round(share * 100);
+export { pct };
 
 /**
  * The baseline every comparison reads: itself, or an empty one when it has under BASELINE_MIN_N
@@ -30,31 +30,20 @@ export function thinBaselineNote(base: AggregateWire): string | null {
   return `${plural(base.matches, "match", "matches")} in the ${String(BASELINE_DAYS)} days before: too few to compare (${String(BASELINE_MIN_N)} needed)`;
 }
 
-/** Session win % minus the baseline's, and the baseline's, in whole points; null with nothing to compare. */
-export function winPctDelta(session: AggregateWire, base: AggregateWire): { points: number; avg: number } | null {
-  if (session.winPct === null || base.winPct === null) return null;
-  return { points: pct(session.winPct) - pct(base.winPct), avg: pct(base.winPct) };
+const AGAINST = `${String(BASELINE_DAYS)}-day avg`;
+
+/** Win % over decided matches on both sides, against the compared baseline's; null with none or no decided match. */
+export function winJudged(a: AggregateWire, base: AggregateWire): Judged | null {
+  const n = (a.wins ?? 0) + (a.losses ?? 0);
+  if (base.matches === 0 || n === 0) return null;
+  return rateJudged(a.wins ?? 0, n, base.wins ?? 0, (base.wins ?? 0) + (base.losses ?? 0), { unit: "match", against: AGAINST });
 }
 
-export type Dir = "up" | "down" | "same";
-export interface VsAvg { dir: Dir; amount: string | null; rest: string; tone?: Dir }
-
-/**
- * A comparison with the 30-day average, from text the caller already formatted: "▲ 5 pts" + "vs
- * 30-day avg (52%)", or with no amount "30-day avg (52%)", and VsText draws the "≈". Pass the amount unsigned; the arrow says which way.
- * Where lower is better, the change carries the flipped colour as `tone`.
- */
-export function vsAvgText(dir: Dir, amount: string, avg: string, lowerIsBetter = false): VsAvg {
-  if (dir === "same") return { dir, amount: null, rest: `30-day avg (${avg})` };
-  return { dir, amount, rest: `vs 30-day avg (${avg})`, ...(lowerIsBetter && { tone: toneOf(dir, true) }) };
-}
-
-const pointsDir = (points: number): Dir => (points > 0 ? "up" : points < 0 ? "down" : "same");
-
-/** The headline's win % against the 30-day average; null with nothing to compare. */
-export function winPctVs(session: AggregateWire, base: AggregateWire): VsAvg | null {
-  const d = winPctDelta(session, base);
-  return d && vsAvgText(pointsDir(d.points), `${String(Math.abs(d.points))} pts`, `${String(d.avg)}%`);
+/** Your goals over your shots, n = shots, against the compared baseline's; null with none or no shots. */
+export function shootingJudged(a: AggregateWire, base: AggregateWire): Judged | null {
+  const shots = a.totals.shots ?? 0;
+  if (base.matches === 0 || shots === 0) return null;
+  return rateJudged(a.totals.goals ?? 0, shots, base.totals.goals ?? 0, base.totals.shots ?? 0, { unit: "shot", against: AGAINST });
 }
 
 export interface Tile {
@@ -62,8 +51,7 @@ export interface Tile {
   label: string;
   value: string;
   icon?: IconKey;
-  /** `points` is signed, the shown session % minus the shown average's. */
-  vs?: { avg: string; dir: Dir; points: number };
+  judged?: Judged;
 }
 
 export const letter = (r: "win" | "loss" | null) => (r === "win" ? "W" : r === "loss" ? "L" : "–");
@@ -77,13 +65,8 @@ export function tilesFor(a: AggregateWire, base: AggregateWire): Tile[] {
     tiles.push({ id: "ended", label: "Finished on", value: result === "win" ? plural(length, "win") : plural(length, "loss", "losses") });
   }
   if (a.shootingPct !== null) {
-    const tile: Tile = { id: "shooting", label: "Shooting %", value: `${String(pct(a.shootingPct))}%`, icon: "shooting" };
-    if (base.shootingPct !== null) {
-      // Compared as shown, so "40% ▲ vs 30-day avg (40%)" can't happen.
-      const points = pct(a.shootingPct) - pct(base.shootingPct);
-      tile.vs = { avg: `${String(pct(base.shootingPct))}%`, dir: pointsDir(points), points };
-    }
-    tiles.push(tile);
+    const judged = shootingJudged(a, base);
+    tiles.push({ id: "shooting", label: "Shooting %", value: `${String(pct(a.shootingPct))}%`, icon: "shooting", ...(judged && { judged }) });
   }
   if (a.mvps) tiles.push({ id: "mvps", label: "MVPs", value: `×${String(a.mvps)}`, icon: "mvp" });
   return tiles;
@@ -102,18 +85,6 @@ export const PER_GAME: readonly { id: StatId; label: string; icon: IconKey; lowe
   { id: "demosTaken", label: "Demos taken", icon: "demo", lowerIsBetter: true },
 ];
 
-/** The colour class of a change: its direction, or the opposite where lower is better. */
-export const toneOf = (dir: Dir, lowerIsBetter: boolean): Dir => (!lowerIsBetter || dir === "same" ? dir : dir === "up" ? "down" : "up");
-
-export interface Vs { pct: number; dir: Dir }
-
-/** Whole-percent change against an average; null without one or at zero, where no ratio is fair. */
-export function vsAverage(value: number, avg: number | null): Vs | null {
-  if (avg === null || avg === 0) return null;
-  const p = Math.round((100 * (value - avg)) / avg);
-  return { pct: p, dir: Math.abs(p) < 3 ? "same" : p > 0 ? "up" : "down" };
-}
-
 /** A stat's per-game value and total; taken comes over only the matches that have it. */
 function perGameOf(a: AggregateWire, id: StatId): { perGame: number; total: number } | null {
   if (id === "demosTaken") return a.demosTaken;
@@ -122,15 +93,22 @@ function perGameOf(a: AggregateWire, id: StatId): { perGame: number; total: numb
   return perGame === null || total === null ? null : { perGame, total };
 }
 
-export interface PerGameCard { id: StatId; label: string; icon: IconKey; perGame: number; total: number; avg: number | null; vs: Vs | null; lowerIsBetter: boolean; note: string | null }
+/** `judged` is null with no compared baseline; every card carries its own tier, with no cap. */
+export interface PerGameCard { id: StatId; label: string; icon: IconKey; perGame: number; total: number; lowerIsBetter: boolean; note: string | null; judged: Judged | null }
 
+/**
+ * The per-game cards. Each side's own matches count: a baseline with plenty of matches can still hold only a few
+ * with demos taken, so that side needs BASELINE_MIN_N of its own too, or it's too few in the baseline.
+ */
 export function perGameCards(a: AggregateWire, base: AggregateWire): PerGameCard[] {
   return PER_GAME.flatMap(({ id, label, icon, lowerIsBetter }) => {
     const v = perGameOf(a, id);
-    if (v === null) return [];
-    const avg = base.matches === 0 ? null : (perGameOf(base, id)?.perGame ?? null);
+    const s = sampleOf(a, id);
+    if (v === null || s === null) return [];
+    const b = sampleOf(base, id);
+    const judged = base.matches === 0 ? null : meanJudged(s, b !== null && b.n >= BASELINE_MIN_N ? b : null, { against: AGAINST, lowerIsBetter });
     const note = id === "demos" && a.demosTaken !== null ? netText(a.demosTaken.netPerGame) : null;
-    return [{ id, label, icon, perGame: v.perGame, total: v.total, avg, vs: avg === null ? null : vsAverage(v.perGame, avg), lowerIsBetter, note }];
+    return [{ id, label, icon, perGame: v.perGame, total: v.total, lowerIsBetter, note, judged }];
   });
 }
 
@@ -145,55 +123,23 @@ function sampleOf(a: AggregateWire, id: StatId): { mean: number; sd: number | nu
 export interface StoodOut { id: StatId; label: string; icon: IconKey; perGame: number; avg: number; vs: Vs; lowerIsBetter: boolean; z: number; n: number }
 
 /**
- * Every per-game stat the noise test can judge against the average, with its z; null with no baseline. Each side's
- * own matches count: a baseline with plenty of matches can still hold only a few with demos taken, so that side
- * needs BASELINE_MIN_N of its own too.
- */
-function tested(a: AggregateWire, base: AggregateWire): StoodOut[] | null {
-  if (base.matches === 0) return null;
-  return perGameCards(a, base).flatMap(({ id, label, icon, perGame, avg, vs, lowerIsBetter }) => {
-    const s = sampleOf(a, id);
-    const b = sampleOf(base, id);
-    if (vs === null || avg === null || s === null || b === null || b.n < BASELINE_MIN_N) return [];
-    const z = twoSampleZ(s, b);
-    return z === null ? [] : [{ id, label, icon, perGame, avg, vs, lowerIsBetter, z, n: s.n }];
-  });
-}
-
-/**
- * Up to STOOD_OUT_MAX stats past the noise bar against the average, clearest (largest |z|) first; null with no
- * baseline, [] when none is. A very steady stat can pass the bar on a move that rounds under 3%; it's left out, so
- * no mark sits beside "about the same" and the mark's direction always matches the shown %.
+ * Up to STOOD_OUT_MAX stats past the noise bar against the average, clearest (largest |z|) first: the share card
+ * headline's list (the cards themselves show every tier, uncapped). Null with no baseline, [] when none is. A very
+ * steady stat can pass the bar on a move that rounds under 3%; it's left out, so the direction always matches the
+ * shown %.
  */
 export function stoodOut(a: AggregateWire, base: AggregateWire): StoodOut[] | null {
-  const t = tested(a, base);
-  return t && marksOf(t);
-}
-
-function marksOf(scored: StoodOut[]): StoodOut[] {
-  return scored
-    .filter((x) => tier(x.z) !== "usual" && x.vs.dir !== "same")
+  if (base.matches === 0) return null;
+  return perGameCards(a, base)
+    .flatMap(({ id, label, icon, perGame, lowerIsBetter, judged: j }): StoodOut[] => {
+      // The card's own tier, so the share card never claims what the pill doesn't.
+      if (j?.tier !== "higher" && j?.tier !== "lower") return [];
+      const vs = vsAverage(perGame, j.avg);
+      if (j.z === null || j.avg === null || vs === null) return [];
+      return [{ id, label, icon, perGame, avg: j.avg, vs, lowerIsBetter, z: j.z, n: j.n }];
+    })
     .sort((x, y) => Math.abs(y.z) - Math.abs(x.z))
     .slice(0, STOOD_OUT_MAX);
-}
-
-/** What a stood-out card's mark explains: its place in `stoodOut()`'s order (0 to STOOD_OUT_MAX − 1), the change over n matches, and the rule. */
-export function stoodOutNote(rank: number, vs: Vs, n: number): string {
-  const down = vs.pct < 0;
-  return `${down ? "Lower" : "Higher"} than usual over ${plural(n, "match", "matches")}: ${down ? "down" : "up"} ${String(Math.abs(vs.pct))}% on your ${String(BASELINE_DAYS)}-day average, more than the everyday swing. Up to ${String(STOOD_OUT_MAX)} stats past that bar are marked; this is the ${rank === 0 ? "clearest" : `${ordinal(rank + 1)}-clearest`}.`;
-}
-
-/**
- * The quiet line where nothing is marked against a compared baseline; null with a mark or no compared baseline.
- * "Nothing stood out" only when some stat was actually tested: a baseline without spread can't tell.
- */
-export function stoodOutEmptyNote(a: AggregateWire, base: AggregateWire): string | null {
-  const t = tested(a, base);
-  if (t === null || marksOf(t).length) return null;
-  if (a.matches < SESSION_MIN_N) return `Too few matches to tell what stood out (${String(SESSION_MIN_N)} needed)`;
-  return t.length
-    ? `Nothing stood out from your ${String(BASELINE_DAYS)}-day average this session.`
-    : `Can't tell what stood out: your ${String(BASELINE_DAYS)}-day average doesn't vary enough to compare with.`;
 }
 
 export interface PlaylistRow { playlistId: number | null; name: string; wins: number | null; losses: number | null; winPct: number | null }

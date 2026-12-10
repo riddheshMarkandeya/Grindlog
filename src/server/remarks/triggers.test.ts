@@ -80,40 +80,52 @@ const firedOne = (f: SessionFacts, id: TriggerId) => triggersFor(f).find((t) => 
 const wl = (w: number, l: number) => ({ wins: w, losses: l });
 
 describe("moodOf", () => {
+  const even = wl(500, 500);
   test("under 4 decided matches is the short set, unjudged", () => {
-    expect(moodOf(wl(3, 0), { winPct: 0.1, matches: 10 })).toEqual({ band: "short", z: null, n: 3 });
+    expect(moodOf(wl(3, 0), even)).toEqual({ band: "short", z: null, n: 3 });
   });
 
   test("4 matches with one undecided is still short: z counts decided matches", () => {
     const ms = [match(), match(), match(), match({ result: null, winnerTeamNum: null })];
-    expect(moodOf(aggregate(ms), { winPct: 0.5, matches: 10 }).band).toBe("short");
+    expect(moodOf(aggregate(ms), even).band).toBe("short");
   });
 
-  // n = 4 gives a standard error of 25 points, so these land exactly on the edges.
+  // Two-proportion z against 500–500; 100 decided matches step it about 0.19 per win.
   test.each([
-    [3, 1, 0.625, 0.5, "good"],
-    [4, 0, 0.625, 1.5, "great"],
-    [1, 3, 0.375, -0.5, "rough"],
-    [0, 4, 0.375, -1.5, "disaster"],
-  ] as const)("%i-%i against %f is z %f: %s", (w, l, base, z, band) => {
-    expect(moodOf(wl(w, l), { winPct: base, matches: 10 })).toEqual({ band, z, n: 4 });
+    [55, 0.95, "usual"],
+    [56, 1.14, "good"],
+    [63, 2.48, "good"],
+    [64, 2.67, "great"],
+    [45, -0.95, "usual"],
+    [44, -1.14, "rough"],
+    [37, -2.48, "rough"],
+    [36, -2.67, "disaster"],
+  ] as const)("%i of 100 is z %f: %s", (w, z, band) => {
+    const m = moodOf(wl(w, 100 - w), even);
+    expect(m.band).toBe(band);
+    expect(m.z).toBeCloseTo(z, 2);
+    expect(m.n).toBe(100);
   });
 
-  test("just inside the edges", () => {
-    expect(moodOf(wl(3, 1), { winPct: 0.626, matches: 10 }).band).toBe("usual");
-    expect(moodOf(wl(4, 0), { winPct: 0.626, matches: 10 }).band).toBe("good");
-    expect(moodOf(wl(1, 3), { winPct: 0.374, matches: 10 }).band).toBe("usual");
-    expect(moodOf(wl(0, 4), { winPct: 0.374, matches: 10 }).band).toBe("rough");
+  test("every band is open from 4 matches: 4–0 against a 20% baseline is great (z ≈ 3.72)", () => {
+    const m = moodOf(wl(4, 0), wl(20, 80));
+    expect(m.band).toBe("great");
+    expect(m.z).toBeCloseTo(3.72, 2);
   });
 
-  test("with no baseline it compares against 50 %", () => {
-    expect(moodOf(wl(4, 0), { winPct: null, matches: 0 })).toEqual({ band: "great", z: 2, n: 4 });
-    expect(moodOf(wl(2, 2), { winPct: null, matches: 0 })).toEqual({ band: "usual", z: 0, n: 4 });
+  test("a baseline under 10 decided matches is the fresh set (too little history), not short; 10 compares", () => {
+    expect(moodOf(wl(8, 0), wl(5, 4))).toEqual({ band: "fresh", z: null, n: 8 });
+    expect(moodOf(wl(8, 0), wl(5, 5)).band).toBe("good");
+    expect(moodOf(wl(20, 0), { wins: null, losses: null })).toEqual({ band: "fresh", z: null, n: 20 });
   });
 
-  test("a baseline under 10 matches compares against 50 %, though it has a win %; 10 compares against it", () => {
-    expect(moodOf(wl(2, 2), { winPct: 0.1, matches: 9 })).toEqual({ band: "usual", z: 0, n: 4 });
-    expect(moodOf(wl(2, 2), { winPct: 0.1, matches: 10 }).z).toBeCloseTo(1.6);
+  test("a short session is short whatever its baseline", () => {
+    expect(moodOf(wl(3, 0), { wins: null, losses: null })).toEqual({ band: "short", z: null, n: 3 });
+  });
+
+  test("no spread on either side (all wins against all wins) is usual: the same as ever", () => {
+    expect(moodOf(wl(4, 0), wl(10, 0))).toEqual({ band: "usual", z: null, n: 4 });
+    expect(moodOf(wl(0, 4), wl(0, 10))).toEqual({ band: "usual", z: null, n: 4 });
   });
 });
 

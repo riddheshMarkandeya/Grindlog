@@ -5,14 +5,15 @@ import type { Aggregate, MyMatch } from "../../shared/aggregate";
 import { matchClutch, type ClutchGoal, type MatchClutch } from "../../shared/clutch";
 import { BASELINE_MIN_N } from "../../shared/constants";
 import { revengeCount, type MatchDemos } from "../../shared/demos";
+import { NOISE_Z, twoProportionZ } from "../../shared/noise";
 import type { TeammateFilter } from "../../shared/teammate-filter";
 import type { Band, GoalKind, TriggerId } from "./copy";
 
 export const THRESHOLDS = {
   /** Fewer decided matches than this get the "short" set. */
   shortUnder: 4,
-  usualBelowZ: 0.5,
-  extremeFromZ: 1.5,
+  /** Under this |z| the mood is usual; from it to NOISE_Z good or rough, past that great or disaster. */
+  usualBelowZ: 1,
   epicSaves: 2,
   mvpHaul: 3,
   mvpHaulShare: 0.4,
@@ -35,22 +36,30 @@ export const THRESHOLDS = {
 
 export interface Mood {
   band: Band;
-  /** Null for the short set. */
+  /** Null for the short and fresh sets, and with no spread. */
   z: number | null;
   /** Decided matches. */
   n: number;
 }
 
-/** z = (session win % − baseline win %) / (50 / √n), in points; 50 % stands in for a baseline under BASELINE_MIN_N matches. */
-export function moodOf(session: Pick<Aggregate, "wins" | "losses">, base: Pick<Aggregate, "winPct" | "matches">): Mood {
+/**
+ * The session's win % against the baseline's by the two-proportion z, over decided matches on both sides. The short
+ * set under `shortUnder` decided matches; the fresh set (too little history) with a baseline under BASELINE_MIN_N
+ * decided matches; usual with no spread at all (all wins, or all losses, then and now). The ruled playful exception
+ * to the house tiers: bands at `usualBelowZ` and NOISE_Z, every one open from `shortUnder` matches, so a 4–0 can be
+ * great while the Win % pill still says too few.
+ */
+export function moodOf(session: Pick<Aggregate, "wins" | "losses">, base: Pick<Aggregate, "wins" | "losses">): Mood {
   const wins = session.wins ?? 0;
   const n = wins + (session.losses ?? 0);
+  const bw = base.wins ?? 0;
+  const bn = bw + (base.losses ?? 0);
   if (n < THRESHOLDS.shortUnder) return { band: "short", z: null, n };
-  const against = base.matches >= BASELINE_MIN_N ? (base.winPct ?? 0.5) : 0.5;
-  const z = ((wins / n - against) * 100) / (50 / Math.sqrt(n));
+  if (bn < BASELINE_MIN_N) return { band: "fresh", z: null, n };
+  const z = twoProportionZ(wins, n, bw, bn);
+  if (z === null) return { band: "usual", z: null, n };
   const size = Math.abs(z);
-  const band: Band =
-    size < THRESHOLDS.usualBelowZ ? "usual" : size < THRESHOLDS.extremeFromZ ? (z > 0 ? "good" : "rough") : z > 0 ? "great" : "disaster";
+  const band: Band = size < THRESHOLDS.usualBelowZ ? "usual" : size < NOISE_Z ? (z > 0 ? "good" : "rough") : z > 0 ? "great" : "disaster";
   return { band, z, n };
 }
 

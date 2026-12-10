@@ -110,7 +110,7 @@
     }
   },
   "baseline_30_day": {
-    "version": 2,
+    "version": 3,
     "constants": {
       "BASELINE_DAYS": 30,
       "BASELINE_MIN_N": 10
@@ -160,11 +160,27 @@
     }
   },
   "stood_out": {
-    "version": 1,
+    "version": 2,
     "constants": {
       "STOOD_OUT_MAX": 3,
       "NOISE_Z": 2.5,
       "SESSION_MIN_N": 5,
+      "BASELINE_MIN_N": 10
+    }
+  },
+  "recap_rates": {
+    "version": 1,
+    "constants": {
+      "MIN_N": 10,
+      "NOISE_Z": 2.5
+    }
+  },
+  "mood_band": {
+    "version": 1,
+    "constants": {
+      "shortUnder": 4,
+      "usualBelowZ": 1,
+      "NOISE_Z": 2.5,
       "BASELINE_MIN_N": 10
     }
   }

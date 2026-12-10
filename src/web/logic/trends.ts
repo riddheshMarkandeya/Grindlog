@@ -8,7 +8,8 @@ import { periodParams, playedDaysParams } from "../../shared/schemas/params";
 import { nextSpec, previousSpec, type TrendStats } from "../../shared/trends";
 import { dayLabel, decimal, monthLabel, netText } from "./format";
 import { parseFilter, parseTeammate } from "./filter-options";
-import { pct, toneOf, vsAverage, type Dir } from "./recap";
+import { pct } from "./recap";
+import { toneOf, vsAverage, type Dir } from "./tiers";
 import type { IconKey } from "./icons";
 
 /** Below this many played matches in total, the page shows the "not enough data yet" note. */

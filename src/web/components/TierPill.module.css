@@ -1,0 +1,21 @@
+/* The tier pill: FEW dashed, USUAL grey, HIGHER/LOWER filled in the tone colour. */
+.pill {
+  display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 10px; font-style: normal; font-weight: 600; line-height: 1.4;
+  letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; cursor: help;
+}
+/* The surface fill keeps the card's border from showing through the dashes when the pill sits on it. */
+.few { border: 1px dashed var(--muted); background: var(--surf); color: var(--muted); }
+.usual { background: var(--surf2); color: var(--ink2); }
+.higher.up, .lower.up { background: var(--up); color: var(--page); }
+.higher.down, .lower.down { background: var(--down); color: var(--page); }
+
+/* On the top border at the right, like a notch: it adds no height. */
+.edge { position: absolute; top: 0; right: 10px; translate: 0 -50%; line-height: 1; }
+.inline { display: inline-block; line-height: 1; vertical-align: 1px; }
+
+/* Under a value: the average over n. */
+.note { display: flex; flex-direction: column; gap: 1px; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.note .n { font-size: 11px; }
+/* After a label on a line: the parts dot-separated, with room either side. */
+.line { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: 5px; margin-left: 4px; color: var(--muted); }
+.line > * + *::before { content: "·"; margin-right: 5px; }

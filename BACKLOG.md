@@ -14,7 +14,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
    the official doc and is in only 4 of 473 stored matches (spectating or replay playback). Next: the stats
    honesty audit.
 5. The stats honesty audit. The audit is done (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`). Next:
-   its work packages, in the order of the audit item below. WP1 and the prototype are done; next is WP2.
+   its work packages, in the order of the audit item below. WP1, the prototype and WP2 are done; next is WP3.
 6. Season recap (`/wayfinder`). S25 starts 2026-12-09, so S24's recap is the first; landing near then is nice,
    not required.
 7. Release v0.1.8.
@@ -124,10 +124,12 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   verdicts, work packages): `docs/plans/2026-12-09-stats-honesty-audit.md`.
   - ~~Prototype: how the tiers look~~ Done 2026-12-10: CE, the tier pill on the tile's top edge, with the full
     sentence on hover (verdict in the audit plan; branch `prototype/noise-tiers` 59a65c8).
-  - **[feature, Med, Standard]** WP2 Recap: win % and Shooting % on the two-proportion tier, per-game arrows on the tiers,
-    mood bands retuned and the 50% fallback dropped. `twoProportionZ` has no min-N inside: WP2 rules on the rates' floor
-    (Shooting %'s n is shots). `tier(null)` is "few" also when a big baseline has no spread (SD 0), so a "Too few to
-    tell" wording branches on n, as Recap's `stoodOutEmptyNote` does.
+  - ~~WP2 Recap~~ Done 2026-12-10: Win % and Shooting % on the two-proportion tier, every per-game card on its own tier
+    (no cap), the CE pill, mood bands at z 1 and 2.5 plus a `fresh` set for a thin baseline
+    (`docs/plans/2026-12-10-wp2-recap-tiers.md`). The shared `src/web/logic/tiers.ts` and `TierPill` are for WP3 and WP4.
+  - **[a11y, Low, Standard]** Before WP3 passes a `pill` to a button `StatCard` (the onClick branch): the pill's
+    visually-hidden sentence becomes part of the button's accessible name there. Move it to `aria-describedby` on the
+    button. (WP2 review, arch 4.)
   - **[feature, Low, Standard]** WP3 Trends: tile deltas on the tiers (replacing `FEW`), a swing band on the
     rolling win % line, and a team-size note on the per-game lines.
   - **[feature, Med, Standard]** WP4 Clutch, Demos, Tilt and Friends: tiles under 10 greyed with n shown; "your

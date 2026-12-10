@@ -69,15 +69,18 @@ export function createRemarks({ tracker, pages, logger, now = Date.now, rng = Ma
         logger.info(C, "remark_picked", {
           sessionKey: key,
           filter: f,
-          // A finished session changes only when a stored part stopped being kept: a line or trigger
-          // gone, or a pinned trigger displacing the quip (`pinned` says which).
-          reason: stored === null ? "first" : reroll ? "reroll" : refit ? "refit" : "kept_changed",
+          // A finished session changes only when a stored part stopped being kept: its band moved (a late
+          // import, a grown baseline or a rule change), a line or trigger gone, or a pinned trigger
+          // displacing the quip (`pinned` says which).
+          reason: stored === null ? "first" : reroll ? "reroll" : refit ? "refit" : stored.moodBand !== mood.band ? "band_changed" : "kept_changed",
+          storedBand: stored?.moodBand,
           band: p.moodBand,
           computedBand: mood.band,
           z: mood.z,
           n: mood.n,
-          // Under BASELINE_MIN_N the mood compared with 50 %, not the baseline.
+          // Under BASELINE_MIN_N decided matches the mood is the fresh set (too little history).
           baseMatches: detail.baseline.matches,
+          baseDecided: (detail.baseline.wins ?? 0) + (detail.baseline.losses ?? 0),
           fired: fired.map((t) => t.id),
           pinned: fired.filter((t) => t.pinned).map((t) => t.id),
           tier: p.tier,

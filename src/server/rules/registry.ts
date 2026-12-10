@@ -24,6 +24,7 @@ import { ORPHAN_TIMEOUT_MS } from "../recorder/lifecycle";
 import { UPDATE_STATE_INTERVAL_MS } from "../recorder/sampler";
 import { REPLAY_PLAYBACK_SHARE } from "../recorder/checks";
 import { CAMERA_SHARE, REPLAY_MIN_STATES } from "../recorder/summary";
+import { THRESHOLDS } from "../remarks/triggers";
 
 /**
  * When a rule takes effect. "stored": while recording, into raw.db, so recompute can't change it.
@@ -91,6 +92,7 @@ const PLAN_LATE_GOALS = "docs/plans/2026-11-25-late-goals.md";
 const PLAN_DEMO_STATS = "docs/plans/2026-12-07-demo-stats.md";
 const PLAN_HONESTY_AUDIT = "docs/plans/2026-12-09-stats-honesty-audit.md";
 const PLAN_WP1_NOISE = "docs/plans/2026-12-09-wp1-noise-module.md";
+const PLAN_WP2_RECAP = "docs/plans/2026-12-10-wp2-recap-tiers.md";
 
 const p = (column: string) => `match_players.${column}`;
 const m = (column: string) => `matches.${column}`;
@@ -859,14 +861,14 @@ export const RULES: readonly Rule[] = [
   {
     id: "baseline_30_day",
     area: "queries",
-    rule: "A session's baseline is your matches under the same filters from the same local time BASELINE_DAYS days before the session's start, up to that start. Comparisons with it need BASELINE_MIN_N of its matches; under that, the recap compares nothing and says how many there were, and the mood line compares with 50%.",
+    rule: "A session's baseline is your matches under the same filters from the same local time BASELINE_DAYS days before the session's start, up to that start. Comparisons with it need BASELINE_MIN_N of its matches; under that, the recap compares nothing and says how many there were. The mood line (mood_band) needs BASELINE_MIN_N decided matches in it, and under that is the fresh set.",
     constants: { BASELINE_DAYS, BASELINE_MIN_N },
     checks: [],
     evidence:
-      "The session isn't compared with itself, and an old session is compared with its own era (user's choice). Under BASELINE_MIN_N matches a 30-day average swings too much to compare with (user's choice).",
-    version: 2,
+      "The session isn't compared with itself, and an old session is compared with its own era (user's choice). Under BASELINE_MIN_N matches a 30-day average swings too much to compare with (user's choice). The mood's 50% stand-in went in WP2 of the stats honesty audit: it was a made-up baseline (user's choice, 2026-12-10).",
+    version: 3,
     applied: "read",
-    refs: [MAP, PLAN_WP5AA, PLAYLIST_SCOPE_MAP],
+    refs: [MAP, PLAN_WP5AA, PLAYLIST_SCOPE_MAP, PLAN_WP2_RECAP],
   },
   {
     id: "streaks",
@@ -987,13 +989,35 @@ export const RULES: readonly Rule[] = [
   {
     id: "stood_out",
     area: "queries",
-    rule: "A per-game stat stands out on Recap when its two-sample tier (noise_tier) is higher or lower than usual against a compared baseline (BASELINE_MIN_N matches; Demos taken needs that many matches with taken in the baseline, and is compared over each side's own matches with taken). At most STOOD_OUT_MAX are marked, clearest (largest |z|) first; a stat with a zero average, or whose move rounds under 3% (shown as about the same), is skipped. The share card headlines the first where a rise is good, else the hardest shot.",
+    rule: "Each Recap per-game card shows its two-sample tier (noise_tier) against a compared baseline, with no cap (BASELINE_MIN_N matches; Demos taken needs that many matches with taken in the baseline, else too few, and is compared over each side's own matches with taken). A move past the bar that rounds under 3% reads about your usual. The stats past the bar, at most STOOD_OUT_MAX, clearest (largest |z|) first, skipping a zero average, feed only the share card, which headlines the first where a rise is good, else the hardest shot.",
     constants: { STOOD_OUT_MAX, NOISE_Z, SESSION_MIN_N, BASELINE_MIN_N },
     checks: [],
-    evidence: "The stats honesty audit (2026-12-09): the old flat ±10% on the rounded percent marked 2.98 stats per session on shuffled noise against 3.00 on real sessions, so its marks were noise; this rule marks 0.11 against 0.67 (measured before the small-baseline guard, which only removes marks; see noise_tier).",
+    evidence: "The stats honesty audit (2026-12-09): the old flat ±10% on the rounded percent marked 2.98 stats per session on shuffled noise against 3.00 on real sessions, so its marks were noise; this rule marks 0.11 against 0.67 (measured before the small-baseline guard, which only removes marks; see noise_tier). WP2: each card is its own claim, so the cards show every tier and the cap stays on the share card's list (user's choice, 2026-12-10).",
+    version: 2,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP1_NOISE, PLAN_WP2_RECAP],
+  },
+  {
+    id: "recap_rates",
+    area: "queries",
+    rule: "Recap's Win % (over decided matches) and Shooting % (your goals over your shots, n = shots) show their noise_tier against the compared baseline by the two-proportion z; under MIN_N on either side, or both sides at 0% or both at 100%, is too few to tell. A side past 100% (goals not counted as shots) is judged at 100%, and a gap past the bar that rounds to 0 shown points reads about your usual.",
+    constants: { MIN_N, NOISE_Z },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09), rows 2–3: the old flat arrows showed on a 1-match session and on a handful of shots. On its seeded permutation null the two-proportion z at 2.5 with MIN_N flags about 1% (Win %) and 2% (Shooting %) of shuffled-noise sessions. The floor is the house MIN_N on each side (user's choice, 2026-12-10).",
     version: 1,
     applied: "read",
-    refs: [PLAN_HONESTY_AUDIT, PLAN_WP1_NOISE],
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP2_RECAP],
+  },
+  {
+    id: "mood_band",
+    area: "queries",
+    rule: "The recap mood line's band: the short set under shortUnder decided matches; the fresh set when the baseline has under BASELINE_MIN_N decided matches; else the session's win % against the baseline's by the two-proportion z over decided matches, usual under usualBelowZ, good or rough up to NOISE_Z, great or disaster from it (usual when neither side varies at all). Every band is open from shortUnder matches. A finished session whose stored band no longer fits re-picks its mood line and keeps its quip.",
+    constants: { shortUnder: THRESHOLDS.shortUnder, usualBelowZ: THRESHOLDS.usualBelowZ, NOISE_Z, BASELINE_MIN_N },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09), row 5: the old bands (z 0.5 and 1.5 against 50 points / √n) put 51% of shuffled-noise sessions in a non-usual band. Retuned by the user (2026-12-10) to z 1 and 2.5 on the same z as the Win % pill. The ruled playful exception to noise_tier: every band stays open from shortUnder matches, so on 4–9 matches the mood can say great or disaster (a 4–0 against a 100-match 20% baseline is z ≈ 3.7) while the Win % pill says too few (user's choice, asked twice). A thin baseline was to get the short set; its lines are all about a short session, so it got its own fresh set (user's choice, 2026-12-10).",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP2_RECAP],
   },
 ];
 

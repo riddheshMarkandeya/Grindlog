@@ -58,11 +58,17 @@ describe("pick: repeat avoidance", () => {
 });
 
 describe("pick: a stored pick", () => {
-  test("a finished session keeps it, even when its band or the winning tier changed", () => {
+  test("a finished session keeps it, even when the winning tier changed", () => {
     const s = stored({ moodBand: "good", moodLine: "good-4", quipTrigger: "marathon", quipLine: "marathon-2" });
-    expect(pick(input({ mood: "rough", fired: [on("savior"), on("marathon")], stored: s }))).toMatchObject(s);
-    expect(pick(input({ mood: "rough", stored: stored() }))).toMatchObject(stored());
+    expect(pick(input({ mood: "good", fired: [on("savior"), on("marathon")], stored: s }))).toMatchObject(s);
     expect(pick(input({ fired: [on("savior")], stored: stored() })).quipTrigger).toBeNull();
+  });
+
+  test("a finished session whose band moved re-picks the mood line from the new band and keeps the quip", () => {
+    const s = stored({ moodBand: "good", moodLine: "good-4", quipTrigger: "marathon", quipLine: "marathon-2" });
+    const p = pick(input({ mood: "rough", fired: [on("marathon")], stored: s }));
+    expect(p).toMatchObject({ moodBand: "rough", quipTrigger: "marathon", quipLine: "marathon-2" });
+    expect(p.moodLine.startsWith("rough-")).toBe(true);
   });
 
   test("a finished session re-picks a quip whose trigger stopped firing, since its numbers are gone", () => {

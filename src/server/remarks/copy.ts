@@ -2,7 +2,7 @@
 // id, so cutting a line only re-picks the sessions that showed it. The text is the agreed copy,
 // except that the hard-shot lines leave the speed unit to the renderer (it follows the units).
 
-export const BANDS = ["short", "disaster", "rough", "usual", "good", "great"] as const;
+export const BANDS = ["short", "fresh", "disaster", "rough", "usual", "good", "great"] as const;
 export type Band = (typeof BANDS)[number];
 
 /** Rarest first: the rarest tier with a trigger that fired supplies the quip. */
@@ -86,6 +86,14 @@ export const MOOD_LINES: Record<Band, readonly Line[]> = {
     l("short-3", "Too short to judge. I'm judging anyway, quietly."),
     l("short-4", "Just a taste."),
     l("short-5", "Blink and you'd miss it."),
+  ],
+  /** A real session, but too little history before it to say whether it was good or bad for you. */
+  fresh: [
+    l("fresh-1", "New here? I'm still learning your normal."),
+    l("fresh-2", "Not enough history to judge you yet. Give it a few weeks."),
+    l("fresh-3", "I'd roast you, but I don't know you well enough yet."),
+    l("fresh-4", "Still building your file. Keep playing."),
+    l("fresh-5", "Was that good for you? Ask me again in a month."),
   ],
 };
 

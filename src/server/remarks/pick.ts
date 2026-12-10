@@ -16,7 +16,7 @@ export interface PickInput {
   mood: Band;
   fired: readonly Fired[];
   stored: StoredPick | null;
-  /** The session is still going on: a stored part that no longer fits is re-picked. */
+  /** The session is still going on: a stored quip that no longer fits is re-picked. The mood re-picks whenever its band moved. */
   refit: boolean;
   /** ↻: re-pick both parts, avoiding the lines shown now. */
   reroll: boolean;
@@ -56,11 +56,14 @@ function choose<T>(pool: readonly T[], idOf: (x: T) => string, { recent, rng }: 
   return { chosen: oldest, exhausted: from.length > 0 };
 }
 
-/** The stored mood line's band if it's still kept, else null. */
-function keptMood({ stored, mood, refit }: PickInput): Band | null {
+/**
+ * The stored mood line's band if it's still kept, else null. A band that no longer fits is re-picked, finished
+ * session or not: a late import, matches added to the baseline, or a rule change all move it.
+ */
+function keptMood({ stored, mood }: PickInput): Band | null {
   const band = stored === null ? undefined : MOOD_BAND_OF.get(stored.moodLine);
   if (band === undefined || band !== stored?.moodBand) return null;
-  return refit && band !== mood ? null : band;
+  return band !== mood ? null : band;
 }
 
 /**

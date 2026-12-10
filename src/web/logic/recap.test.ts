@@ -2,7 +2,6 @@ import { describe, expect, test } from "vitest";
 import type { MatchClutch } from "../../shared/clutch";
 import type { AggregateWire, MatchDetail, MyMatchWire } from "../../shared/schemas/responses";
 import { BASELINE_MIN_N } from "../../shared/constants";
-import { STOOD_OUT_MAX } from "../../shared/noise";
 import type { PlaylistFilter } from "../../shared/playlist-filter";
 import {
   comparedBaseline,
@@ -33,16 +32,11 @@ import {
   resultWord,
   scoreboardTeams,
   scoreFor,
+  shootingJudged,
   stoodOut,
-  stoodOutEmptyNote,
-  stoodOutNote,
   thinBaselineNote,
   tilesFor,
-  toneOf,
-  vsAverage,
-  vsAvgText,
-  winPctDelta,
-  winPctVs,
+  winJudged,
 } from "./recap";
 
 const KMH = { clock: "24h", speed: "kmh" } as const;
@@ -73,15 +67,16 @@ describe("thin baseline gate", () => {
   });
   test("every comparison reads a thin baseline as none", () => {
     const b = comparedBaseline(thin);
-    expect(winPctVs(agg({}), b)).toBeNull();
-    expect(tilesFor(agg({}), b).find((t) => t.id === "shooting")?.vs).toBeUndefined();
-    expect(perGameCards(agg({}), b).every((c) => c.avg === null && c.vs === null)).toBe(true);
+    expect(winJudged(agg({}), b)).toBeNull();
+    expect(shootingJudged(agg({}), b)).toBeNull();
+    expect(tilesFor(agg({}), b).find((t) => t.id === "shooting")?.judged).toBeUndefined();
+    expect(perGameCards(agg({}), b).every((c) => c.judged === null)).toBe(true);
     expect(stoodOut(agg({}), b)).toBeNull();
   });
   test("at 10 the comparisons come back", () => {
     const b = comparedBaseline(enough);
-    expect(winPctVs(agg({}), b)).toEqual({ dir: "up", amount: "35 pts", rest: "vs 30-day avg (40%)" });
-    expect(tilesFor(agg({}), b).find((t) => t.id === "shooting")?.vs).toEqual({ avg: "20%", dir: "up", points: 20 });
+    expect(winJudged(agg({}), b)).not.toBeNull();
+    expect(tilesFor(agg({}), b).find((t) => t.id === "shooting")?.judged).toBeDefined();
     expect(stoodOut(agg({}), b)).toEqual([]);
   });
   test("the quiet line: only from 1 to 9 matches", () => {
@@ -92,39 +87,30 @@ describe("thin baseline gate", () => {
   });
 });
 
-describe("vsAvgText", () => {
-  test("up or down: the amount, then the average it's against", () => {
-    expect(vsAvgText("up", "5 pts", "52%")).toEqual({ dir: "up", amount: "5 pts", rest: "vs 30-day avg (52%)" });
-    expect(vsAvgText("down", "12%", "3.2")).toEqual({ dir: "down", amount: "12%", rest: "vs 30-day avg (3.2)" });
+describe("winJudged", () => {
+  const base = agg({ matches: 100, wins: 50, losses: 50, winPct: 0.5 });
+  test("decided matches on both sides, against the 30-day win %", () => {
+    expect(winJudged(agg({ matches: 10, wins: 10, losses: 0, winPct: 1 }), base)).toMatchObject({ tier: "higher", n: 10, value: 1, avg: 0.5, unit: "match", rate: true, against: "30-day avg" });
   });
-  test("same: no amount; the ≈ is drawn by the caller", () => {
-    expect(vsAvgText("same", "0 pts", "40%")).toEqual({ dir: "same", amount: null, rest: "30-day avg (40%)" });
-    // A per-game stat under 3% off is "same", so it shows no amount either.
-    const vs = vsAverage(1.024, 1);
-    expect(vs && vsAvgText(vs.dir, `${String(Math.abs(vs.pct))}%`, "1").amount).toBeNull();
+  test("too few under 10 decided matches, however many were played", () => {
+    expect(winJudged(agg({ matches: 12, wins: 5, losses: 4, noResult: 3 }), base)).toMatchObject({ tier: "few", few: "n", n: 9 });
+    expect(winJudged(agg({ matches: 10, wins: 7, losses: 3 }), agg({ matches: 12, wins: 5, losses: 4, noResult: 3 }))).toMatchObject({ tier: "few", few: "baseline" });
   });
-});
-
-describe("winPctVs", () => {
-  test("points against the 30-day win %, either way, or level with it", () => {
-    expect(winPctVs(agg({ winPct: 0.57 }), agg({ winPct: 0.52 }))).toEqual({ dir: "up", amount: "5 pts", rest: "vs 30-day avg (52%)" });
-    expect(winPctVs(agg({ winPct: 0.4 }), agg({ winPct: 0.523 }))).toEqual({ dir: "down", amount: "12 pts", rest: "vs 30-day avg (52%)" });
-    expect(winPctVs(agg({ winPct: 0.52 }), agg({ winPct: 0.521 }))).toEqual({ dir: "same", amount: null, rest: "30-day avg (52%)" });
-  });
-  test("nothing to compare: null", () => {
-    expect(winPctVs(agg({}), none)).toBeNull();
+  test("nothing to compare: no compared baseline, or no decided match in the session", () => {
+    expect(winJudged(agg({}), none)).toBeNull();
+    expect(winJudged(agg({ wins: 0, losses: 0, noResult: 4, winPct: null }), base)).toBeNull();
   });
 });
 
-describe("winPctDelta", () => {
-  test("points against the 30-day win %", () => {
-    expect(winPctDelta(agg({}), agg({ winPct: 0.5 }))).toEqual({ points: 25, avg: 50 });
-    expect(winPctDelta(agg({ winPct: 0.4 }), agg({ winPct: 0.523 }))).toEqual({ points: -12, avg: 52 });
+describe("shootingJudged", () => {
+  const base = agg({ matches: 30, totals: { ...agg({}).totals, goals: 30, shots: 100 } });
+  test("your goals over your shots, n = shots", () => {
+    expect(shootingJudged(agg({}), base)).toMatchObject({ tier: "usual", n: 10, value: 0.4, avg: 0.3, unit: "shot" });
+    expect(shootingJudged(agg({ totals: { ...agg({}).totals, goals: 2, shots: 9 } }), base)).toMatchObject({ tier: "few", few: "n", n: 9 });
   });
-
-  test("nothing to compare: no baseline matches, or no decided match", () => {
-    expect(winPctDelta(agg({}), none)).toBeNull();
-    expect(winPctDelta(agg({ winPct: null }), agg({}))).toBeNull();
+  test("nothing to compare: no compared baseline, or no shots", () => {
+    expect(shootingJudged(agg({}), none)).toBeNull();
+    expect(shootingJudged(agg({ totals: { ...agg({}).totals, goals: 0, shots: 0 }, shootingPct: null }), base)).toBeNull();
   });
 });
 
@@ -135,10 +121,11 @@ test("a result's letter and word, a dash for no result", () => {
 
 describe("tilesFor", () => {
   test("streak, finished on, shooting against the average, your MVPs", () => {
-    expect(tilesFor(agg({}), agg({ shootingPct: 0.3 }))).toEqual([
+    const base = agg({ matches: 30, totals: { ...agg({}).totals, goals: 30, shots: 100 } });
+    expect(tilesFor(agg({}), base)).toMatchObject([
       { id: "streak", label: "Best win streak", value: "3", icon: "streak" },
       { id: "ended", label: "Finished on", value: "2 wins" },
-      { id: "shooting", label: "Shooting %", value: "40%", icon: "shooting", vs: { avg: "30%", dir: "up", points: 10 } },
+      { id: "shooting", label: "Shooting %", value: "40%", icon: "shooting", judged: { tier: "usual", n: 10 } },
       { id: "mvps", label: "MVPs", value: "×2", icon: "mvp" },
     ]);
   });
@@ -150,10 +137,8 @@ describe("tilesFor", () => {
     expect(tilesFor(none, none)).toEqual([]);
   });
 
-  test("shooting without a baseline has no comparison; level with it is 'same'", () => {
+  test("shooting without a baseline has no comparison", () => {
     expect(tilesFor(agg({}), none).find((t) => t.id === "shooting")).toEqual({ id: "shooting", label: "Shooting %", value: "40%", icon: "shooting" });
-    expect(tilesFor(agg({}), agg({ shootingPct: 0.401 })).find((t) => t.id === "shooting")?.vs).toEqual({ avg: "40%", dir: "same", points: 0 });
-    expect(tilesFor(agg({}), agg({ shootingPct: 0.45 })).find((t) => t.id === "shooting")?.vs).toEqual({ avg: "45%", dir: "down", points: -5 });
   });
 });
 
@@ -322,73 +307,53 @@ describe("scoreboardTeams", () => {
   });
 });
 
-describe("vsAverage", () => {
-  test("whole-percent change with its direction", () => {
-    expect(vsAverage(1.4, 1.04)).toEqual({ pct: 35, dir: "up" });
-    expect(vsAverage(0.72, 1)).toEqual({ pct: -28, dir: "down" });
-  });
-  test("under 3% either way is 'same'; 3% is not", () => {
-    expect(vsAverage(1.029, 1)).toEqual({ pct: 3, dir: "up" });
-    expect(vsAverage(1.024, 1)).toEqual({ pct: 2, dir: "same" });
-    expect(vsAverage(0.976, 1)).toEqual({ pct: -2, dir: "same" });
-  });
-  test("no fair ratio without an average or with a zero one", () => {
-    expect(vsAverage(1, null)).toBeNull();
-    expect(vsAverage(1, 0)).toBeNull();
-  });
-});
-
 describe("perGameCards", () => {
-  const base = agg({ perGame: { goals: 0.8, assists: 0.25, saves: 1.5, shots: 2.5, demos: 0, score: 400 } });
+  const base = agg({ matches: 200, perGame: { goals: 0.8, assists: 0.25, saves: 1.5, shots: 2.5, demos: 0, score: 400 } });
   const plain = { lowerIsBetter: false, note: null };
-  test("the six stats in order, per game and total, against the average", () => {
-    expect(perGameCards(agg({}), base)).toEqual([
-      { id: "score", label: "Score", icon: "score", perGame: 400, total: 1600, avg: 400, vs: { pct: 0, dir: "same" }, ...plain },
-      { id: "goals", label: "Goals", icon: "goal", perGame: 1, total: 4, avg: 0.8, vs: { pct: 25, dir: "up" }, ...plain },
-      { id: "assists", label: "Assists", icon: "assist", perGame: 0.25, total: 1, avg: 0.25, vs: { pct: 0, dir: "same" }, ...plain },
-      { id: "saves", label: "Saves", icon: "save", perGame: 0.75, total: 3, avg: 1.5, vs: { pct: -50, dir: "down" }, ...plain },
-      { id: "shots", label: "Shots", icon: "shot", perGame: 2.5, total: 10, avg: 2.5, vs: { pct: 0, dir: "same" }, ...plain },
-      { id: "demos", label: "Demos", icon: "demo", perGame: 0, total: 0, avg: 0, vs: null, ...plain },
+  test("the six stats in order, per game and total", () => {
+    expect(perGameCards(agg({}), base)).toMatchObject([
+      { id: "score", label: "Score", icon: "score", perGame: 400, total: 1600, ...plain },
+      { id: "goals", label: "Goals", icon: "goal", perGame: 1, total: 4, ...plain },
+      { id: "assists", label: "Assists", icon: "assist", perGame: 0.25, total: 1, ...plain },
+      { id: "saves", label: "Saves", icon: "save", perGame: 0.75, total: 3, ...plain },
+      { id: "shots", label: "Shots", icon: "shot", perGame: 2.5, total: 10, ...plain },
+      { id: "demos", label: "Demos", icon: "demo", perGame: 0, total: 0, ...plain },
     ]);
   });
   test("no baseline: no comparison; a stat with no value is left out", () => {
-    expect(perGameCards(agg({}), none).every((c) => c.vs === null)).toBe(true);
+    expect(perGameCards(agg({}), none).every((c) => c.judged === null)).toBe(true);
     const nulls = { goals: null, assists: null, saves: null, shots: null, demos: null, score: null };
     expect(perGameCards(agg({ perGame: nulls, totals: nulls }), base)).toEqual([]);
   });
+  test("each card judged against the 30-day avg over the session's matches; under 5 is too few", () => {
+    expect(perGameCards(agg({}), base).every((c) => c.judged?.tier === "few" && c.judged.few === "n" && c.judged.n === 4)).toBe(true);
+    expect(perGameCards(agg({ matches: 12 }), base).find((c) => c.id === "goals")?.judged).toMatchObject({ tier: "usual", n: 12, avg: 0.8, against: "30-day avg" });
+  });
+  test("every card shows its own tier: no cap, unlike stoodOut", () => {
+    // The stoodOut fixture below: five stats past the bar, of which stoodOut lists three.
+    const b = agg({ matches: 200, perGame: { goals: 1, assists: 1, saves: 1, shots: 1, demos: 0, score: 400 }, sd: { goals: 1, assists: 1, saves: 0.15, shots: 1, demos: 0, score: 100 } });
+    const a = agg({ matches: 12, perGame: { goals: 2, assists: 2.2, saves: 0.8, shots: 1.9, demos: 0, score: 550 } });
+    const tiers = Object.fromEntries(perGameCards(a, b).map((c) => [c.id, c.judged?.tier]));
+    expect(tiers).toEqual({ score: "higher", goals: "higher", assists: "higher", saves: "lower", shots: "higher", demos: "few" });
+    expect(stoodOut(a, b)).toHaveLength(3);
+  });
   test("with demos taken: a seventh card where lower is better, and the Demos card notes the net", () => {
-    const session = agg({ demosTaken: { matches: 4, total: 6, perGame: 1.5, netPerGame: -1.5, sd: null } });
+    const session = agg({ matches: 12, demosTaken: { matches: 12, total: 18, perGame: 1.5, netPerGame: -1.5, sd: null } });
     const cards = perGameCards(session, agg({ ...base, demosTaken: { matches: 20, total: 20, perGame: 1, netPerGame: 0.25, sd: 1 } }));
     expect(cards.map((c) => c.id)).toEqual(["score", "goals", "assists", "saves", "shots", "demos", "demosTaken"]);
     expect(cards.find((c) => c.id === "demos")?.note).toBe("−1.5 net");
-    expect(cards.find((c) => c.id === "demosTaken")).toEqual({
-      id: "demosTaken", label: "Demos taken", icon: "demo", perGame: 1.5, total: 6, avg: 1, vs: { pct: 50, dir: "up" }, lowerIsBetter: true, note: null,
-    });
+    expect(cards.find((c) => c.id === "demosTaken")).toMatchObject({ id: "demosTaken", label: "Demos taken", perGame: 1.5, total: 18, lowerIsBetter: true, judged: { n: 12, avg: 1, lowerIsBetter: true } });
   });
   test("the net is signed, and a net that rounds to zero reads 0", () => {
     const net = (netPerGame: number) => perGameCards(agg({ demosTaken: { matches: 1, total: 1, perGame: 1, netPerGame, sd: null } }), none).find((c) => c.id === "demos")?.note;
     expect(net(0.4)).toBe("+0.4 net");
     expect(net(0.001)).toBe("0 net");
   });
-  test("a baseline without demos taken: the card shows with no comparison", () => {
-    const card = perGameCards(agg({ demosTaken: { matches: 4, total: 6, perGame: 1.5, netPerGame: 0, sd: null } }), base).find((c) => c.id === "demosTaken");
-    expect(card).toMatchObject({ avg: null, vs: null });
-  });
-});
-
-describe("vsAvgText where lower is better", () => {
-  test("the change carries the flipped colour; same has none to flip", () => {
-    expect(vsAvgText("up", "50%", "1", true)).toEqual({ dir: "up", amount: "50%", rest: "vs 30-day avg (1)", tone: "down" });
-    expect(vsAvgText("same", "1%", "1", true)).toEqual({ dir: "same", amount: null, rest: "30-day avg (1)" });
-  });
-});
-
-describe("toneOf", () => {
-  test("the colour follows the arrow, flipped where lower is better; same stays same", () => {
-    expect(toneOf("up", false)).toBe("up");
-    expect(toneOf("up", true)).toBe("down");
-    expect(toneOf("down", true)).toBe("up");
-    expect(toneOf("same", true)).toBe("same");
+  test("demos taken's baseline side counts its own matches: under 10, or none, is too few in the baseline", () => {
+    const session = agg({ matches: 12, demosTaken: { matches: 12, total: 18, perGame: 1.5, netPerGame: 0, sd: null } });
+    const card = (b: AggregateWire) => perGameCards(session, b).find((c) => c.id === "demosTaken")?.judged;
+    expect(card(base)).toMatchObject({ tier: "few", few: "baseline" });
+    expect(card(agg({ ...base, demosTaken: { matches: 9, total: 9, perGame: 1, netPerGame: 0, sd: 1 } }))).toMatchObject({ few: "baseline" });
   });
 });
 
@@ -435,40 +400,6 @@ describe("stoodOut", () => {
   test("demos taken isn't compared with under 5 taken matches in the session, or under 10 in the baseline", () => {
     expect(stoodOut(agg({ ...at({}), demosTaken: taken(4, 3, 0.5) }), agg({ ...base, demosTaken: taken(20, 1, 0.5) }))).toEqual([]);
     expect(stoodOut(agg({ ...at({}), demosTaken: taken(12, 3, 0.5) }), agg({ ...base, demosTaken: taken(9, 1, 0.5) }))).toEqual([]);
-  });
-});
-
-describe("stoodOutNote", () => {
-  test("a distinct rank word for every mark the cap allows", () => {
-    const words = Array.from({ length: STOOD_OUT_MAX }, (_, i) => /this is the (\S+)\.$/.exec(stoodOutNote(i, { pct: 20, dir: "up" }, 12))?.[1]);
-    expect(new Set(words).size).toBe(STOOD_OUT_MAX);
-  });
-  test("the tier with n, the change, the rule, and its rank by clearness", () => {
-    expect(stoodOutNote(0, { pct: 79, dir: "up" }, 12)).toBe(
-      "Higher than usual over 12 matches: up 79% on your 30-day average, more than the everyday swing. Up to 3 stats past that bar are marked; this is the clearest.",
-    );
-    expect(stoodOutNote(1, { pct: -12, dir: "down" }, 5)).toBe(
-      "Lower than usual over 5 matches: down 12% on your 30-day average, more than the everyday swing. Up to 3 stats past that bar are marked; this is the 2nd-clearest.",
-    );
-    expect(stoodOutNote(2, { pct: 10, dir: "up" }, 12)).toMatch(/this is the 3rd-clearest.$/);
-  });
-});
-
-describe("stoodOutEmptyNote", () => {
-  const base = agg({ matches: 200 });
-  test("nothing past the bar: says so", () => {
-    expect(stoodOutEmptyNote(agg({ matches: 12 }), base)).toBe("Nothing stood out from your 30-day average this session.");
-  });
-  test("no stat can be tested (baseline without spread): can't tell, not 'nothing stood out'", () => {
-    const flat = agg({ matches: 200, sd: { goals: 0, assists: 0, saves: 0, shots: 0, demos: 0, score: 0 } });
-    expect(stoodOutEmptyNote(agg({ matches: 12 }), flat)).toBe("Can't tell what stood out: your 30-day average doesn't vary enough to compare with.");
-  });
-  test("under 5 matches: too few to tell", () => {
-    expect(stoodOutEmptyNote(agg({ matches: 4 }), base)).toBe("Too few matches to tell what stood out (5 needed)");
-  });
-  test("no line with a mark to show, or with no compared baseline", () => {
-    expect(stoodOutEmptyNote(agg({ matches: 12, perGame: { ...agg({}).perGame, goals: 3 } }), agg({ matches: 200, sd: { ...agg({}).sd, goals: 0.5 }, perGame: { ...agg({}).perGame, goals: 1 } }))).toBeNull();
-    expect(stoodOutEmptyNote(agg({ matches: 12 }), none)).toBeNull();
   });
 });
 
