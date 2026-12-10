@@ -149,5 +149,23 @@
       "FIRM_N": 60,
       "MIN_N": 10
     }
+  },
+  "noise_tier": {
+    "version": 1,
+    "constants": {
+      "NOISE_Z": 2.5,
+      "SESSION_MIN_N": 5,
+      "MIN_N": 10,
+      "FIRM_N": 60
+    }
+  },
+  "stood_out": {
+    "version": 1,
+    "constants": {
+      "STOOD_OUT_MAX": 3,
+      "NOISE_Z": 2.5,
+      "SESSION_MIN_N": 5,
+      "BASELINE_MIN_N": 10
+    }
   }
 }

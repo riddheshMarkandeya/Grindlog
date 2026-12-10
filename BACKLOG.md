@@ -122,13 +122,12 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   ±10% "What stood out" flags as much on shuffled noise as on real sessions. House method: two-proportion z for rates and
   two-sample z for per-match stats, both at 2.5, with 5+ matches; three wording tiers. Build these in order, each with its own short plan. Record (findings table,
   verdicts, work packages): `docs/plans/2026-12-09-stats-honesty-audit.md`.
-  - **[refactor + feature, Med, Substantial]** WP1: `src/shared/noise.ts` (Wilson moves from Tilt; the two z tests
-    with a small-baseline guard; tiers), with registry rules. "What stood out" and the share card headline move onto it.
-    Also update the `stat-honesty` skill (Until WP1 lines, the small-baseline guard) to point at `noise.ts`.
   - **[feature, Med, Standard]** Prototype: how "too few", "about your usual" and "higher/lower" look on the Recap,
     Trends and Clutch tiles. It comes before WP2–WP4.
   - **[feature, Med, Standard]** WP2 Recap: win % and Shooting % on the two-proportion tier, per-game arrows on the tiers,
-    mood bands retuned and the 50% fallback dropped.
+    mood bands retuned and the 50% fallback dropped. `twoProportionZ` has no min-N inside: WP2 rules on the rates' floor
+    (Shooting %'s n is shots). `tier(null)` is "few" also when a big baseline has no spread (SD 0), so a "Too few to
+    tell" wording branches on n, as Recap's `stoodOutEmptyNote` does.
   - **[feature, Low, Standard]** WP3 Trends: tile deltas on the tiers (replacing `FEW`), a swing band on the
     rolling win % line, and a team-size note on the per-game lines.
   - **[feature, Med, Standard]** WP4 Clutch, Demos, Tilt and Friends: tiles under 10 greyed with n shown; "your

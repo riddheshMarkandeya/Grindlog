@@ -81,8 +81,9 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   minisign trusted comment and its parser, the update repo URLs, `update-key.ts` the baked `GRINDLOG_UPDATE_KEY`, `constants.ts`, `result.ts` your W/L, `lobby.ts` a match's lines and `Thirds`, `contribution.ts`
   the carry and per-session contribution (shares and touch thirds per mode), `playlists.ts` ID map, `goal-range.ts`
   close/mid/long, `clutch.ts` Clutch's counted matches, goal order, comebacks, the goal clock (late goals, goals answered,
-  late winners) and the period's stats (Trends, the recap's match cards and the remarks share it), `tilt.ts` Tilt's session game number and streak buckets,
-  Wilson ranges and verdict (the server counts, the web reads the verdict), `periods.ts` local days and periods, `playlist-filter.ts` filter values and scope predicates, `accounts.ts` which account the dashboard shows (server and picker share
+  late winners) and the period's stats (Trends, the recap's match cards and the remarks share it), `tilt.ts` Tilt's session game number and streak buckets
+  and verdict (the server counts, the web reads the verdict), `noise.ts` the house noise method (Wilson, the two z tests
+  with the small-baseline guard, tiers and their constants; Recap's "What stood out" and Tilt read it), `periods.ts` local days and periods, `playlist-filter.ts` filter values and scope predicates, `accounts.ts` which account the dashboard shows (server and picker share
   it), `schemas/` API params
   and response shapes),
   `scripts/` (standalone `capture.ts`; `make-icons.ts` packs `src/web/assets/icon.svg` and
@@ -188,6 +189,8 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/plans/2026-12-09-wp1-noise-module.md`: stats honesty WP1, `src/shared/noise.ts` (house method, small-baseline
+  guard picked in TDD, calibration as unit tests), the baseline SD on the wire, "What stood out" and the share card on it.
 - `docs/plans/2026-12-09-stats-honesty-audit.md`: BACKLOG "Next up" step 5, the stats honesty audit: every
   dashboard stat measured for noise on real data (permutation nulls on `prototype/honesty-audit`), a findings
   table with the user's verdicts (z ≥ 2.5, three wording tiers, mood retuned, demo-difference win % not built),

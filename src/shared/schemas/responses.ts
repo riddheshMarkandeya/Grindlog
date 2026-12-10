@@ -34,6 +34,7 @@ export const aggregateSchema = z.object({
   mvps: z.number().nullable(),
   totals: countedOrNull,
   perGame: countedOrNull,
+  sd: countedOrNull,
   shootingPct: z.number().nullable(),
   bestWinStreak: z.number().nullable(),
   bestLossStreak: z.number().nullable(),
@@ -46,7 +47,7 @@ export const aggregateSchema = z.object({
   boostAvg: z.number().nullable(),
   supersonicShare: z.number().nullable(),
   emptyBoostShare: z.number().nullable(),
-  demosTaken: z.object({ matches: z.number(), total: z.number(), perGame: z.number(), netPerGame: z.number() }).nullable(),
+  demosTaken: z.object({ matches: z.number(), total: z.number(), perGame: z.number(), netPerGame: z.number(), sd: z.number().nullable() }).nullable(),
   statfeed: z.record(z.string(), z.number()),
 });
 

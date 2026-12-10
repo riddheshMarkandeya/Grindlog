@@ -20,8 +20,6 @@ Answer each item in the stat's plan, under a `Noise:` line.
    - two-sample z for per-match means, (m_S − m_B) / (sd_B · √(1/n_S + 1/n_B));
    - session n ≥ 5;
    - never a flat % threshold.
-
-   Until WP1 picks the small-baseline guard, flag any baseline under 30 matches in the plan.
 4. **Many stats scanned at once:** the 2.5 bar plus a top-3 cap.
 5. **Wording:** claims on tiles and cards use three tiers: "Too few to tell", "About your usual", "Higher (Lower)
    than usual".
@@ -50,9 +48,16 @@ unit does:
 
 ## Where the method lives
 
-Until WP1 lands: Wilson is `wilson` in `src/shared/tilt.ts`, and the formulas are the audit doc's "House method
-(fixed)" (`docs/plans/2026-12-09-stats-honesty-audit.md`). After WP1, use `src/shared/noise.ts` (WP1 rewrites this
-section).
+`src/shared/noise.ts`, pure and shared by the server and the web:
+
+- `wilson(w, n)`, the floor constants `MIN_N` and `FIRM_N`;
+- `twoProportionZ(k1, n1, k2, n2)` for rates (no min-N inside: the caller gates);
+- `twoSampleZ(session, baseline)` for per-match means, with the small-baseline guard `tToZ` (t on n_B − 1 degrees
+  of freedom mapped to z) and `SESSION_MIN_N`;
+- `tier(z)` at `NOISE_Z`, and `STOOD_OUT_MAX` for highlight lists.
+
+A null z (too few matches, or a baseline with no spread) is tier "few"; word it by n. The baseline's per-match SD is
+on every aggregate (`sd`, and `demosTaken.sd` over its own matches). Registry rules: `noise_tier`, `stood_out`.
 
 ## Review
 

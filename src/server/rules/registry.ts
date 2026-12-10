@@ -15,7 +15,8 @@ import {
 } from "../../shared/constants";
 import { ANSWER_SECONDS, LATE_SECONDS, SWING_MIN_GOALS } from "../../shared/clutch";
 import { DEMO_NEAR_SECONDS, REVENGE_MAX_SECONDS, REVENGE_MIN_SECONDS } from "../../shared/demos";
-import { FIRM_N, MIN_N, TILT_Z } from "../../shared/tilt";
+import { FIRM_N, MIN_N, NOISE_Z, SESSION_MIN_N, STOOD_OUT_MAX } from "../../shared/noise";
+import { TILT_Z } from "../../shared/tilt";
 import { CLOSE_UNDER, LONG_FROM } from "../../shared/goal-range";
 import { AERIAL_MIN_Z, CORNER_MAX_XY_SUM, HARDEST_SHOT_MAX_KMH, THIRD_Y, WALL_MARGIN } from "../recorder/extras";
 import { CAR_SAMPLE_CAP_MS, TOUCH_MERGE_MS, WOODWORK_WINDOW_MS } from "../recorder/play";
@@ -88,6 +89,8 @@ const PLAN_GOAL_CLOCK = "docs/plans/2026-11-24-goal-clock.md";
 const PLAN_GOAL_TIMELINE = "docs/plans/2026-11-24-goal-timeline.md";
 const PLAN_LATE_GOALS = "docs/plans/2026-11-25-late-goals.md";
 const PLAN_DEMO_STATS = "docs/plans/2026-12-07-demo-stats.md";
+const PLAN_HONESTY_AUDIT = "docs/plans/2026-12-09-stats-honesty-audit.md";
+const PLAN_WP1_NOISE = "docs/plans/2026-12-09-wp1-noise-module.md";
 
 const p = (column: string) => `match_players.${column}`;
 const m = (column: string) => `matches.${column}`;
@@ -969,6 +972,28 @@ export const RULES: readonly Rule[] = [
     version: 1,
     applied: "read",
     refs: [ANALYTICS_MAP],
+  },
+  {
+    id: "noise_tier",
+    area: "queries",
+    rule: "The house method for whether a number differs from its baseline by more than chance. A rate shows \"too few to tell\" under MIN_N matches (Wilson 95% interval) and needs FIRM_N for a firm \"no sign\". A rate against its baseline is compared by the two-proportion z on the pooled rate; a per-match stat by the two-sample z, (session mean − baseline mean) / (baseline SD · √(1/n_session + 1/n_baseline)), read as t on n_baseline − 1 degrees of freedom and mapped to the normal scale, and only with SESSION_MIN_N session matches. |z| under NOISE_Z is about your usual; past it, higher or lower than usual; no z (too few matches, or a baseline with no spread) is too few to tell.",
+    constants: { NOISE_Z, SESSION_MIN_N, MIN_N, FIRM_N },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09), on a seeded permutation null over 422 played matches in 41 finished sessions: z 2.5 with 5+ session matches flagged 0.11 times per session on shuffled noise against 0.67 on real sessions (measured before the small-baseline guard, which only removes flags, and only on baselines under ~30). WP1's synthetic checks with the guard, 20,000 draws each, Poisson(1.2) per match: 1.35% flagged at 12 vs 200 matches, 1.35% at 12 vs 30, 1.63% at 5 vs 30, 1.69% at 12 vs 13, 1.67% at 5 vs 10 (3.5% and 3.9% at the last two without the guard; the normal tail is 1.24%). Coin flips, two-proportion: 1.03% at 12 vs 210, 1.46% at 12 vs 13, 0.17% at 5 vs 210.",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP1_NOISE],
+  },
+  {
+    id: "stood_out",
+    area: "queries",
+    rule: "A per-game stat stands out on Recap when its two-sample tier (noise_tier) is higher or lower than usual against a compared baseline (BASELINE_MIN_N matches; Demos taken needs that many matches with taken in the baseline, and is compared over each side's own matches with taken). At most STOOD_OUT_MAX are marked, clearest (largest |z|) first; a stat with a zero average, or whose move rounds under 3% (shown as about the same), is skipped. The share card headlines the first where a rise is good, else the hardest shot.",
+    constants: { STOOD_OUT_MAX, NOISE_Z, SESSION_MIN_N, BASELINE_MIN_N },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09): the old flat ±10% on the rounded percent marked 2.98 stats per session on shuffled noise against 3.00 on real sessions, so its marks were noise; this rule marks 0.11 against 0.67 (measured before the small-baseline guard, which only removes marks; see noise_tier).",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP1_NOISE],
   },
 ];
 

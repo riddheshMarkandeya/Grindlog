@@ -67,6 +67,8 @@ export interface Aggregate {
   mvps: number | null;
   totals: Record<Counted, number | null>;
   perGame: Record<Counted, number | null>;
+  /** Sample SD (n − 1) of each stat per match, for noise tests against this aggregate; null under 2 matches. */
+  sd: Record<Counted, number | null>;
   shootingPct: number | null;
   bestWinStreak: number | null;
   bestLossStreak: number | null;
@@ -85,9 +87,9 @@ export interface Aggregate {
   emptyBoostShare: number | null;
   /**
    * Demos you took, over the matches that have them; `netPerGame` is demos given minus taken per game over
-   * those same matches. Null when none has them.
+   * those same matches, and `sd` is taken's sample SD over them (null under 2). Null when none has them.
    */
-  demosTaken: { matches: number; total: number; perGame: number; netPerGame: number } | null;
+  demosTaken: { matches: number; total: number; perGame: number; netPerGame: number; sd: number | null } | null;
   statfeed: Record<string, number>;
 }
 
@@ -98,6 +100,12 @@ export const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 // A loop, not Math.max(...xs): a long history passes more values than a call takes as arguments.
 export const maxOrNull = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => Math.max(a, b)) : null);
 const nullCounts = () => Object.fromEntries(COUNTED.map((k) => [k, null])) as Record<Counted, null>;
+/** Sample SD (n − 1); null under 2 values. */
+function sampleSd(xs: readonly number[]): number | null {
+  if (xs.length < 2) return null;
+  const mean = sum(xs) / xs.length;
+  return Math.sqrt(sum(xs.map((x) => (x - mean) ** 2)) / (xs.length - 1));
+}
 
 /** The run at the latest decided match, and the longest runs of wins and of losses. */
 export function streaks(played: readonly { startedAt: number; result: Result | null }[]) {
@@ -142,7 +150,13 @@ function demosTaken(played: readonly Played[]): Aggregate["demosTaken"] {
   const rows = played.flatMap((m) => (m.me.demosTaken === null ? [] : [{ given: m.me.demos, taken: m.me.demosTaken }]));
   if (!rows.length) return null;
   const total = sum(rows.map((r) => r.taken));
-  return { matches: rows.length, total, perGame: total / rows.length, netPerGame: (sum(rows.map((r) => r.given)) - total) / rows.length };
+  return {
+    matches: rows.length,
+    total,
+    perGame: total / rows.length,
+    netPerGame: (sum(rows.map((r) => r.given)) - total) / rows.length,
+    sd: sampleSd(rows.map((r) => r.taken)),
+  };
 }
 
 /** Over the matches you played; spectated ones are skipped. */
@@ -160,6 +174,7 @@ export function aggregate(rows: readonly MyMatch[]): Aggregate {
       mvps: null,
       totals: nullCounts(),
       perGame: nullCounts(),
+      sd: nullCounts(),
       shootingPct: null,
       bestWinStreak: null,
       bestLossStreak: null,
@@ -184,6 +199,7 @@ export function aggregate(rows: readonly MyMatch[]): Aggregate {
     mvps: played.filter((m) => m.mvpKey === m.me.playerKey).length,
     totals,
     perGame: Object.fromEntries(COUNTED.map((k) => [k, totals[k] / n])) as Record<Counted, number>,
+    sd: Object.fromEntries(COUNTED.map((k) => [k, sampleSd(played.map((m) => m.me[k]))])) as Record<Counted, number | null>,
     shootingPct: ratio(totals.goals, totals.shots),
     ...streaks(played),
     ...extras(played),

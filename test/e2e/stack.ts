@@ -98,9 +98,9 @@ const FIRST_A: Parameters<typeof record>[2] = {
 
 /**
  * Your 4 goals and a hat trick: 3 more than the usual 1, so goals per game are 12% over the
- * baseline's and stand out. The goal you concede is aerial and deflected (your team touched it last).
- * Your touches lean defensive (6/2/1 by third against everyone's usual 2/2/1), so the touch rows'
- * percentages and order are checkable.
+ * baseline's, not marked: the baseline has no spread in goals, so it's too few to tell. The goal you
+ * concede is aerial and deflected (your team touched it last). Your touches lean defensive (6/2/1
+ * by third against everyone's usual 2/2/1), so the touch rows' percentages and order are checkable.
  */
 const HAT_TRICK: Parameters<typeof record>[2] = {
   players: [player(ME, 0, { goals: 4, extras: { ...player(ME, 0).extras, touches_defence: 6, touches_midfield: 2, touches_attack: 1 } }), player(THEM, 1)],
@@ -126,7 +126,8 @@ const HAT_TRICK: Parameters<typeof record>[2] = {
  * 0–2 down and its first loss 2–3 after leading 2–0, with goals that add up to the score, so
  * Clutch has a goal order, a comeback and a blown lead. Of the rest, only HAT_TRICK's 4–1 has goals
  * that add up; the others' one goal a side never matches their 2–1. The month before: one session of
- * BASELINE_MIN_N identical matches (e2e-old, then e2e-old-1 to -9), the 26-match session's baseline.
+ * BASELINE_MIN_N matches (e2e-old, then e2e-old-1 to -9), the 26-match session's baseline, identical but for
+ * score (75 and 85 in turn) and shots (1 and 3 in turn).
  * In the 26-match session, match 2 is HAT_TRICK and match 3 is on Ranked Doubles. The current
  * session's baseline depends on the run date (anything from none to a thin one with its quiet line
  * to 31 matches), so no test asserts on its comparisons.
@@ -156,8 +157,9 @@ const HAT_TRICK: Parameters<typeof record>[2] = {
  * Heatseeker and id 81 (e2e-h-only-a, -b) with FRIEND on your team in the first, so only hidden matches have them.
  * `hidden-all`: only that hidden-only session, so no playlist can be picked anywhere.
  * `share`: the share card's worst case. The current session is 48 matches of mixed results, one
- * left early, under a 32-character name; your saves stand out against three days ago, and you
- * hit no woodwork but had aerial touches, so the 8th tile is the two-line "Aerial touches".
+ * left early, under a 32-character name; your saves (3 a match) stand out against three days ago's
+ * (0 and 2 in turn), and you hit no woodwork but had aerial touches, so the 8th tile is the two-line
+ * "Aerial touches".
  * A friend with a 32-character nickname is on your team in every match, baseline too, for the
  * longest label.
  */
@@ -269,8 +271,13 @@ function seed(dir: string, mode: Seed): void {
       for (const [i, id] of [KIM, LEE, MAX].entries()) storage.tracker.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, NULL, ?)", id, now + i);
       return;
     }
-    // Identical, so the 26-match session's per-game averages are e2e-old's own.
-    for (let i = 0; i < BASELINE_MIN_N; i++) writer.save(match(i === 0 ? "e2e-old" : `e2e-old-${String(i)}`, day(2, 15), 14 * HOUR + i * 6 * MIN, true));
+    // Identical but for score and shots, so the 26-match session's per-game averages are e2e-old's own but for
+    // score: its steady 100 against the baseline's 80 (75 and 85 in turn) is the one stat past the noise bar, while
+    // shots swing (1 and 3) around the session's 2 and stay usual.
+    for (let i = 0; i < BASELINE_MIN_N; i++) {
+      const me = player(ME, 0, { score: i % 2 ? 85 : 75, shots: i % 2 ? 3 : 1 });
+      writer.save(match(i === 0 ? "e2e-old" : `e2e-old-${String(i)}`, day(2, 15), 14 * HOUR + i * 6 * MIN, true, {}, { players: [me, player(THEM, 1)] }));
+    }
     for (let i = 0; i < 26; i++) {
       writer.save(match(`e2e-long-${String(i).padStart(2, "0")}`, day(1, 5), 10 * HOUR + i * 6 * MIN, i % 3 !== 0, i === 2 ? { playlistId: 11 } : i === 1 ? { scoreTeam0: 4 } : {}, i === 1 ? HAT_TRICK : i === 3 ? DEMOS : {}));
     }
@@ -328,7 +335,7 @@ const OTHER = "Epic|e2e-other|0";
 
 function seedShare(storage: ReturnType<typeof openStorage>, logger: ReturnType<typeof createLogger>, now: number): void {
   const writer = createRecordWriter({ tracker: storage.tracker, logger });
-  for (let i = 0; i < BASELINE_MIN_N; i++) writer.save(record(`e2e-base-${String(i)}`, now - 3 * 24 * HOUR + i * 6 * MIN, { players: [player(ME, 0, { saves: 1 }), player(FRIEND, 0, { saves: 0 }), player(THEM, 1)] }, { endedAt: now - 3 * 24 * HOUR + i * 6 * MIN + 5 * MIN }));
+  for (let i = 0; i < BASELINE_MIN_N; i++) writer.save(record(`e2e-base-${String(i)}`, now - 3 * 24 * HOUR + i * 6 * MIN, { players: [player(ME, 0, { saves: i % 2 ? 2 : 0 }), player(FRIEND, 0, { saves: 0 }), player(THEM, 1)] }, { endedAt: now - 3 * 24 * HOUR + i * 6 * MIN + 5 * MIN }));
   const me = player(ME, 0, { name: SHARE_NAME, saves: 3, extras: { ...player(ME, 0).extras, woodwork_hits: 0, aerial_touches: 4 } });
   const friend = player(FRIEND, 0, { saves: 0 });
   const start = now - (47 * 6 + 10) * MIN;

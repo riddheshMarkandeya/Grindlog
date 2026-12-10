@@ -8,6 +8,7 @@ const agg = (over: Partial<AggregateWire>): AggregateWire => ({
   matches: 4, wins: 3, losses: 1, noResult: 0, winPct: 0.75, leftEarly: 0, mvps: 2,
   totals: { goals: 4, assists: 1, saves: 3, shots: 10, demos: 2, score: 1600 },
   perGame: { goals: 1, assists: 0.25, saves: 0.75, shots: 2.5, demos: 0.5, score: 400 },
+  sd: { goals: 1, assists: 0.5, saves: 1, shots: 1.5, demos: 0.5, score: 150 },
   shootingPct: 0.4, bestWinStreak: 3, bestLossStreak: 1, endedOn: { result: "win", length: 2 },
   extrasMatches: 0, hardestShotKmh: null, fastestGoalKmh: null, woodworkHits: null, aerialTouches: null, boostAvg: null, supersonicShare: null, emptyBoostShare: null, demosTaken: null,
   statfeed: {},
@@ -90,19 +91,29 @@ describe("shareCard tiles", () => {
 });
 
 describe("shareCard stood out", () => {
-  const base = agg({ matches: BASELINE_MIN_N, perGame: { goals: 1, assists: 0.25, saves: 0.5, shots: 2.5, demos: 0.5, score: 400 } });
+  // Saves are steady in the baseline (SD 0.1), so the session's 0.75 against 0.5 over 12 matches is past the bar.
+  const steady = { ...agg({}).sd, saves: 0.1 };
+  const base = agg({ matches: BASELINE_MIN_N, perGame: { goals: 1, assists: 0.25, saves: 0.5, shots: 2.5, demos: 0.5, score: 400 }, sd: steady });
+  const session = { matches: 12 };
 
-  test("the stat furthest from the 30-day average, in words", () => {
-    // saves 0.75 against 0.5 is +50%.
-    expect(shareCard(input({ baseline: base })).stood).toEqual({ label: "Saves", text: "0.75 per game, 50% above 30-day avg", dir: "up" });
-    const low = agg({ matches: BASELINE_MIN_N, perGame: { goals: 1, assists: 0.25, saves: 1.5, shots: 2.5, demos: 0.5, score: 400 } });
-    expect(shareCard(input({ baseline: low })).stood).toEqual({ label: "Saves", text: "0.75 per game, 50% below 30-day avg", dir: "down" });
+  test("the stat past the noise bar, in words", () => {
+    expect(shareCard(input({ baseline: base, aggregate: session })).stood).toEqual({ label: "Saves", text: "0.75 per game, 50% above 30-day avg", dir: "up" });
+    const low = agg({ matches: BASELINE_MIN_N, perGame: { goals: 1, assists: 0.25, saves: 1.5, shots: 2.5, demos: 0.5, score: 400 }, sd: { ...steady, saves: 0.3 } });
+    expect(shareCard(input({ baseline: low, aggregate: session })).stood).toEqual({ label: "Saves", text: "0.75 per game, 50% below 30-day avg", dir: "down" });
   });
 
-  test("demos taken never headlines the card, even as the biggest move: the next stat that stood out does", () => {
-    // Taken 2 against 1 is +100%, above saves' +50%.
-    const taken = (perGame: number) => ({ matches: 4, total: 4 * perGame, perGame, netPerGame: 0 });
-    const stood = shareCard(input({ baseline: { ...base, demosTaken: taken(1) }, aggregate: { demosTaken: taken(2) } })).stood;
+  test("a big move within the everyday swing doesn't headline: the hardest shot does", () => {
+    const noisy = { ...base, sd: { ...steady, saves: 1 } };
+    expect(shareCard(input({ baseline: noisy, aggregate: { ...session, hardestShotKmh: 134.24 } })).stood).toEqual({ label: "Hardest shot", text: "134 km/h", dir: null });
+  });
+
+  test("a session under 5 matches headlines nothing that stood out", () => {
+    expect(shareCard(input({ baseline: base, aggregate: { matches: 4, hardestShotKmh: 134.24 } })).stood).toEqual({ label: "Hardest shot", text: "134 km/h", dir: null });
+  });
+
+  test("demos taken never headlines the card, even as the clearest: the next stat that stood out does", () => {
+    const taken = (matches: number, perGame: number) => ({ matches, total: matches * perGame, perGame, netPerGame: 0, sd: 0.2 });
+    const stood = shareCard(input({ baseline: { ...base, demosTaken: taken(BASELINE_MIN_N, 1) }, aggregate: { ...session, demosTaken: taken(12, 2) } })).stood;
     expect(stood).toEqual({ label: "Saves", text: "0.75 per game, 50% above 30-day avg", dir: "up" });
   });
 

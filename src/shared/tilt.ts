@@ -3,17 +3,13 @@
 // passes, whatever the page's filters; only the matches `counts` keeps land in buckets. The server
 // sends the counts; the bucket maths and the verdict are shared so the web reads them the same way.
 import { sum } from "./aggregate";
+import { FIRM_N, MIN_N, twoProportionZ, wilson } from "./noise";
 import type { WL } from "./clutch";
 import type { Result } from "./result";
 
 /** Standard errors below the rest of your matches for a tilt bucket to count as a drop. Four buckets
  *  are checked per view: at 2 a view with no real tilt would cry tilt ~1 time in 11, at 2.5 ~1 in 40. */
 export const TILT_Z = 2.5;
-/** Matches every tilt bucket needs before a firm "no sign": at 60 a ~18-point drop would show, at 30
- *  only a ~24-point one. Also the fewest matches in all before any verdict past "too few". */
-export const FIRM_N = 60;
-/** Below this many matches a bucket can't say anything, and is never coloured. */
-export const MIN_N = 10;
 
 export const GAME_KEYS = ["g1", "g4", "g7", "g10"] as const;
 export const STREAK_KEYS = ["w", "l1", "l2", "l3"] as const;
@@ -94,17 +90,6 @@ export function tiltCounts<M extends { result: Result | null }>(
   return { counts: { games: [by.g1, by.g4, by.g7, by.g10], streaks: [by.w, by.l1, by.l2, by.l3], sessions: ended, endedOnLoss }, noResult };
 }
 
-/** Wilson 95% interval as [lo, hi]: sane for small counts and at 0% or 100%; the whole range with no matches. */
-export function wilson(w: number, n: number): [number, number] {
-  if (n === 0) return [0, 1];
-  const z = 1.96;
-  const p = w / n;
-  const d = 1 + (z * z) / n;
-  const c = p + (z * z) / (2 * n);
-  const h = z * Math.sqrt((p * (1 - p)) / n + (z * z) / (4 * n * n));
-  return [Math.max(0, (c - h) / d), Math.min(1, (c + h) / d)];
-}
-
 export interface TiltBucket {
   key: BucketKey;
   w: number;
@@ -114,7 +99,7 @@ export interface TiltBucket {
   hi: number;
   /** Win rate of the other matches in the same chart. */
   restRate: number;
-  /** Standard errors from the rest, on the pooled rate; 0 when either side is empty. */
+  /** Standard errors from the rest, on the pooled rate; 0 when either side is empty or nothing varies. */
   z: number;
 }
 
@@ -131,16 +116,14 @@ const played = (r: WL) => r.w + r.l;
 function bucketsOf(keys: readonly BucketKey[], rows: readonly WL[]): TiltBucket[] {
   const totalW = sum(rows.map((r) => r.w));
   const totalN = sum(rows.map(played));
-  const pool = totalN ? totalW / totalN : 0;
   return rows.map((r, i) => {
     const key = keys[i] ?? GAME_KEYS[0]; // never the fallback: keys and rows are both four long
     const n = played(r);
     const rn = totalN - n;
     const rate = n ? r.w / n : 0;
     const restRate = rn ? (totalW - r.w) / rn : rate;
-    const se = Math.sqrt(pool * (1 - pool) * (1 / Math.max(1, n) + 1 / Math.max(1, rn)));
     const [lo, hi] = wilson(r.w, n);
-    return { key, w: r.w, n, rate, lo, hi, restRate, z: n && rn && se ? (rate - restRate) / se : 0 };
+    return { key, w: r.w, n, rate, lo, hi, restRate, z: twoProportionZ(r.w, n, totalW - r.w, rn) ?? 0 };
   });
 }
 

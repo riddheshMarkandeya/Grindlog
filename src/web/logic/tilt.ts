@@ -2,7 +2,8 @@
 // its tone (grey within chance, red or green past it), stripes and outline, the legend rows the chart
 // needs, and the note. The counts come from the server; the maths is shared (shared/tilt.ts).
 import type { TiltView } from "../../shared/schemas/responses";
-import { FIRM_N, MIN_N, TILT_Z, tiltBuckets, tiltVerdict, type BucketKey, type TiltBucket, type TiltState, type TiltVerdict } from "../../shared/tilt";
+import { FIRM_N, MIN_N } from "../../shared/noise";
+import { TILT_Z, tiltBuckets, tiltVerdict, type BucketKey, type TiltBucket, type TiltState, type TiltVerdict } from "../../shared/tilt";
 import { pctText, plural, whole } from "./format";
 import { pct } from "./recap";
 

@@ -689,3 +689,19 @@ Each bucket's win rate is compared with the rest of its chart (game buckets with
 - **Constants**: `TILT_Z` = 2.5, `FIRM_N` = 60, `MIN_N` = 10
 - **Evidence**: The Tilt prototype (2026-11-24): with four buckets checked per view, 2 standard errors would false-alarm in ~1 view in 11 with no real tilt, 2.5 in ~1 in 40; at 30 matches a bucket could show only a ~24-point drop, at 60 ~18. FIRM_N also gates "too few" overall (user's choice, 2026-11-24). Real data: no drop in any view.
 - **Decided in**: `docs/plans/2026-11-23-analytics-map.md`
+
+### `noise_tier` · v1 · read
+
+The house method for whether a number differs from its baseline by more than chance. A rate shows "too few to tell" under MIN_N matches (Wilson 95% interval) and needs FIRM_N for a firm "no sign". A rate against its baseline is compared by the two-proportion z on the pooled rate; a per-match stat by the two-sample z, (session mean − baseline mean) / (baseline SD · √(1/n_session + 1/n_baseline)), read as t on n_baseline − 1 degrees of freedom and mapped to the normal scale, and only with SESSION_MIN_N session matches. |z| under NOISE_Z is about your usual; past it, higher or lower than usual; no z (too few matches, or a baseline with no spread) is too few to tell.
+
+- **Constants**: `NOISE_Z` = 2.5, `SESSION_MIN_N` = 5, `MIN_N` = 10, `FIRM_N` = 60
+- **Evidence**: The stats honesty audit (2026-12-09), on a seeded permutation null over 422 played matches in 41 finished sessions: z 2.5 with 5+ session matches flagged 0.11 times per session on shuffled noise against 0.67 on real sessions (measured before the small-baseline guard, which only removes flags, and only on baselines under ~30). WP1's synthetic checks with the guard, 20,000 draws each, Poisson(1.2) per match: 1.35% flagged at 12 vs 200 matches, 1.35% at 12 vs 30, 1.63% at 5 vs 30, 1.69% at 12 vs 13, 1.67% at 5 vs 10 (3.5% and 3.9% at the last two without the guard; the normal tail is 1.24%). Coin flips, two-proportion: 1.03% at 12 vs 210, 1.46% at 12 vs 13, 0.17% at 5 vs 210.
+- **Decided in**: `docs/plans/2026-12-09-stats-honesty-audit.md`, `docs/plans/2026-12-09-wp1-noise-module.md`
+
+### `stood_out` · v1 · read
+
+A per-game stat stands out on Recap when its two-sample tier (noise_tier) is higher or lower than usual against a compared baseline (BASELINE_MIN_N matches; Demos taken needs that many matches with taken in the baseline, and is compared over each side's own matches with taken). At most STOOD_OUT_MAX are marked, clearest (largest |z|) first; a stat with a zero average, or whose move rounds under 3% (shown as about the same), is skipped. The share card headlines the first where a rise is good, else the hardest shot.
+
+- **Constants**: `STOOD_OUT_MAX` = 3, `NOISE_Z` = 2.5, `SESSION_MIN_N` = 5, `BASELINE_MIN_N` = 10
+- **Evidence**: The stats honesty audit (2026-12-09): the old flat ±10% on the rounded percent marked 2.98 stats per session on shuffled noise against 3.00 on real sessions, so its marks were noise; this rule marks 0.11 against 0.67 (measured before the small-baseline guard, which only removes marks; see noise_tier).
+- **Decided in**: `docs/plans/2026-12-09-stats-honesty-audit.md`, `docs/plans/2026-12-09-wp1-noise-module.md`

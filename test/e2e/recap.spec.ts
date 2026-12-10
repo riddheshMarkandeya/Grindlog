@@ -126,15 +126,18 @@ test("the long session's Overview: per game with what stood out marked, by playl
   const shooting = page.getByRole("listitem").filter({ has: page.getByText("Shooting %", { exact: true }) });
   await expect(shooting).toContainText(/(up|down) \d+ pts vs 30-day avg \(\d+%\)/);
   await expect(shooting.locator("[aria-hidden=true]:not(svg)")).toHaveText(/^[▲▼]$/);
-  await expect(perGame.getByRole("listitem").filter({ hasText: "Score" })).toContainText(/about the same as\s*30-day avg/);
+  await expect(perGame.getByRole("listitem").filter({ hasText: "Score" })).toContainText("up 25% vs 30-day avg (80)");
+  await expect(perGame.getByRole("listitem").filter({ hasText: "Shots" })).toContainText(/about the same as\s*30-day avg \(2\)/);
   // A zero average has no fair ratio, so saves (none, then and now) show no comparison.
   await expect(perGame.getByRole("listitem").filter({ hasText: "Saves" })).not.toContainText("avg");
 
-  // Every other stat matches the baseline's identical matches, so only goals stood out: its card has the "!".
+  // Score is far past the baseline's small swing, so only it stood out: its card has the "!". Goals' 12% rise
+  // isn't marked (the baseline has no spread in goals, so too few to tell), and nor is shots' usual swing.
   await expect(perGame.getByRole("button", { name: "Stood out" })).toHaveCount(1);
-  await expect(perGame.getByRole("listitem").filter({ hasText: "Goals" }).getByRole("button", { name: "Stood out" })).toHaveAccessibleDescription(
-    "Your biggest change from your 30-day average this session: up 12%. Up to 3 stats 10% or more off average are marked.",
+  await expect(perGame.getByRole("listitem").filter({ hasText: "Score" }).getByRole("button", { name: "Stood out" })).toHaveAccessibleDescription(
+    "Higher than usual over 26 matches: up 25% on your 30-day average, more than the everyday swing. Up to 3 stats past that bar are marked; this is the clearest.",
   );
+  await expect(perGame.getByText(/^(Nothing stood out|Too few matches to tell)/)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "What stood out" })).toHaveCount(0);
 
   const byPlaylist = section("By playlist");
@@ -184,17 +187,22 @@ test("one playlist: no By playlist, Per game alone; no baseline: no card marked 
   await page.goto("/recap/e2e-first-a");
   await expect(page.getByRole("heading", { name: "Per game vs your 30-day average" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "By playlist" })).toHaveCount(0);
+  // 4 matches against a compared baseline: nothing marked, and the quiet line says why.
+  await expect(page.getByRole("button", { name: "Stood out" })).toHaveCount(0);
+  await expect(page.getByText("Too few matches to tell what stood out (5 needed)")).toBeVisible();
 
   await page.goto("/recap/e2e-old");
   await expect(page.getByRole("heading", { name: "Per game", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Stood out" })).toHaveCount(0);
   await expect(page.getByText(/30-day avg/)).toHaveCount(0);
+  // No baseline: no quiet line either.
+  await expect(page.getByText(/^(Nothing stood out|Too few matches to tell)/)).toHaveCount(0);
 });
 
 test("a stood-out card's ! opens its note on a click or hover; Escape, leaving it and a click elsewhere close it", async ({ page }) => {
   await page.goto("/recap/e2e-long-00");
   const mark = page.getByRole("button", { name: "Stood out" });
-  const tip = page.getByText(/^Your biggest change/);
+  const tip = page.getByText(/^Higher than usual over/);
   await expect(tip).toBeHidden();
   await mark.click();
   // Off the glyph, so only the click holds it open, not the hover.
@@ -223,7 +231,7 @@ test("on a touchscreen a tap on the ! opens its note and a tap elsewhere closes 
   const context = await browser.newContext({ baseURL, hasTouch: true });
   const page = await context.newPage();
   await page.goto("/recap/e2e-long-00");
-  const tip = page.getByText(/^Your biggest change/);
+  const tip = page.getByText(/^Higher than usual over/);
   await page.getByRole("button", { name: "Stood out" }).tap();
   await expect(tip).toBeVisible();
   await page.getByRole("heading", { level: 1 }).tap();

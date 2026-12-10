@@ -362,7 +362,8 @@ and match length is flat (7.0–7.7 min). **Nothing to show yet.**
 - No practical-size floor beside the z for now (see the open questions under Results).
 
 ## Part 2: work packages (each gets its own short plan before it's built)
-- **WP1, shared noise module and "What stood out"** (Substantial: a new module and rule changes).
+- **WP1, shared noise module and "What stood out"** (Substantial: a new module and rule changes). **Done** 2026-12-09:
+  `docs/plans/2026-12-09-wp1-noise-module.md` (the guard picked is t → z on n_B − 1 degrees of freedom).
    - `src/shared/noise.ts`: Wilson moves here from `tilt.ts` (Tilt re-imports it), plus the two-sample and
      two-proportion z with the small-baseline guard, `tier()` → `"few" | "usual" | "higher" | "lower"`, and the constants.
    - Rules registry entries with versions (`noise_tier`, `stood_out`), following the `CONTRIBUTING.md` sequence.

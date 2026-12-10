@@ -59,12 +59,24 @@ describe("aggregate", () => {
     expect(a.winPct).toBeNull();
     expect(a.totals.goals).toBeNull();
     expect(a.perGame.goals).toBeNull();
+    expect(a.sd.goals).toBeNull();
     expect(a.shootingPct).toBeNull();
     expect(a.bestWinStreak).toBeNull();
     expect(a.endedOn).toBeNull();
     expect(a.extrasMatches).toBe(0);
     expect(a.boostAvg).toBeNull();
     expect(a.statfeed).toEqual({});
+  });
+
+  test("the per-match SD of each counted stat is the sample SD (n − 1)", () => {
+    // goals 1, 2, 4: mean 7/3, squared deviations 16/9 + 1/9 + 25/9 = 42/9, over 2 → 7/3, SD 1.5275
+    const a = aggregate([win({ me: me({ goals: 1 }) }), win({ me: me({ goals: 2 }) }), loss({ me: me({ goals: 4 }) })]);
+    expect(a.sd.goals).toBeCloseTo(1.5275, 4);
+    expect(a.sd.saves).toBe(0);
+  });
+
+  test("one match has no SD", () => {
+    expect(aggregate([win({ me: me({ goals: 3 }) })]).sd.goals).toBeNull();
   });
 
   test("spectated matches don't count", () => {
@@ -199,11 +211,13 @@ describe("aggregate demos taken", () => {
     // Given 2 and 1 where taken is 3 and 0; the third match (given 4) has no taken yet and is left out of both.
     const a = aggregate([win({ me: me({ demos: 2, demosTaken: 3 }) }), win({ me: me({ demos: 1, demosTaken: 0 }) }), win({ me: me({ demos: 4, demosTaken: null }) })]);
     expect(a.totals.demos).toBe(7);
-    expect(a.demosTaken).toEqual({ matches: 2, total: 3, perGame: 1.5, netPerGame: 0 });
+    // taken 3 and 0: mean 1.5, SD sqrt(4.5 / 1) = 2.1213, over those two only
+    expect(a.demosTaken).toMatchObject({ matches: 2, total: 3, perGame: 1.5, netPerGame: 0 });
+    expect(a.demosTaken?.sd).toBeCloseTo(2.1213, 4);
   });
 
   test("a negative net: taken more than given", () => {
-    expect(aggregate([loss({ me: me({ demos: 1, demosTaken: 4 }) })]).demosTaken).toEqual({ matches: 1, total: 4, perGame: 4, netPerGame: -3 });
+    expect(aggregate([loss({ me: me({ demos: 1, demosTaken: 4 }) })]).demosTaken).toEqual({ matches: 1, total: 4, perGame: 4, netPerGame: -3, sd: null });
   });
 
   test("no match has taken: null, never a fake 0", () => {

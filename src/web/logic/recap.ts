@@ -4,12 +4,13 @@ import type { PlaylistFilter } from "../../shared/playlist-filter";
 import { isMapped, playlistInfo } from "../../shared/playlists";
 import { aggregate } from "../../shared/aggregate";
 import { BASELINE_DAYS, BASELINE_MIN_N } from "../../shared/constants";
+import { SESSION_MIN_N, STOOD_OUT_MAX, tier, twoSampleZ } from "../../shared/noise";
 import type { MatchClutch } from "../../shared/clutch";
 import type { FlagReason } from "../../shared/flags";
 import type { AggregateWire, MatchDetail, MyMatchWire, SessionDetail } from "../../shared/schemas/responses";
 import { filterValue, inFilter, matchFilter } from "../../shared/playlist-filter";
 import { teammateValue, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
-import { clock, dayLabel, decimal, mmss, netText, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
+import { clock, dayLabel, decimal, mmss, netText, ordinal, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
 import { filterLabel } from "./filter-options";
 import type { IconKey } from "./icons";
 
@@ -133,29 +134,66 @@ export function perGameCards(a: AggregateWire, base: AggregateWire): PerGameCard
   });
 }
 
-/** How far a per-game stat must move from the 30-day average, either way, to stand out. */
-export const STOOD_OUT_MIN_PCT = 10;
-
-export interface StoodOut { id: StatId; label: string; icon: IconKey; perGame: number; avg: number; vs: Vs; lowerIsBetter: boolean }
-
-// One per rank; also the cap on how many stats stand out.
-const RANK = ["biggest", "2nd-biggest", "3rd-biggest"] as const;
-
-/** Up to three stats furthest from the average, biggest first; null with no baseline, [] when none moved enough. */
-export function stoodOut(a: AggregateWire, base: AggregateWire): StoodOut[] | null {
-  if (base.matches === 0) return null;
-  return perGameCards(a, base)
-    .flatMap(({ id, label, icon, perGame, avg, vs, lowerIsBetter }) => {
-      // Compared on the rounded percent, as shown, so "▲ 10%" never reads as close to average.
-      return vs === null || avg === null || Math.abs(vs.pct) < STOOD_OUT_MIN_PCT ? [] : [{ id, label, icon, perGame, avg, vs, lowerIsBetter }];
-    })
-    .sort((x, y) => Math.abs(y.vs.pct) - Math.abs(x.vs.pct))
-    .slice(0, RANK.length);
+/** A stat's per-match mean, SD and match count; Demos taken over only the matches that have it. */
+function sampleOf(a: AggregateWire, id: StatId): { mean: number; sd: number | null; n: number } | null {
+  if (id === "demosTaken") return a.demosTaken && { mean: a.demosTaken.perGame, sd: a.demosTaken.sd, n: a.demosTaken.matches };
+  const mean = a.perGame[id];
+  return mean === null ? null : { mean, sd: a.sd[id], n: a.matches };
 }
 
-/** What a stood-out card's mark explains: its place in `stoodOut()`'s order (0–2), the change, and the rule. */
-export function stoodOutNote(rank: number, vs: Vs): string {
-  return `Your ${RANK[rank] ?? RANK[2]} change from your 30-day average this session: ${vs.pct < 0 ? "down" : "up"} ${String(Math.abs(vs.pct))}%. Up to ${String(RANK.length)} stats ${String(STOOD_OUT_MIN_PCT)}% or more off average are marked.`;
+/** `n` is the session matches the stat is over (Demos taken: those that have it). */
+export interface StoodOut { id: StatId; label: string; icon: IconKey; perGame: number; avg: number; vs: Vs; lowerIsBetter: boolean; z: number; n: number }
+
+/**
+ * Every per-game stat the noise test can judge against the average, with its z; null with no baseline. Each side's
+ * own matches count: a baseline with plenty of matches can still hold only a few with demos taken, so that side
+ * needs BASELINE_MIN_N of its own too.
+ */
+function tested(a: AggregateWire, base: AggregateWire): StoodOut[] | null {
+  if (base.matches === 0) return null;
+  return perGameCards(a, base).flatMap(({ id, label, icon, perGame, avg, vs, lowerIsBetter }) => {
+    const s = sampleOf(a, id);
+    const b = sampleOf(base, id);
+    if (vs === null || avg === null || s === null || b === null || b.n < BASELINE_MIN_N) return [];
+    const z = twoSampleZ(s, b);
+    return z === null ? [] : [{ id, label, icon, perGame, avg, vs, lowerIsBetter, z, n: s.n }];
+  });
+}
+
+/**
+ * Up to STOOD_OUT_MAX stats past the noise bar against the average, clearest (largest |z|) first; null with no
+ * baseline, [] when none is. A very steady stat can pass the bar on a move that rounds under 3%; it's left out, so
+ * no mark sits beside "about the same" and the mark's direction always matches the shown %.
+ */
+export function stoodOut(a: AggregateWire, base: AggregateWire): StoodOut[] | null {
+  const t = tested(a, base);
+  return t && marksOf(t);
+}
+
+function marksOf(scored: StoodOut[]): StoodOut[] {
+  return scored
+    .filter((x) => tier(x.z) !== "usual" && x.vs.dir !== "same")
+    .sort((x, y) => Math.abs(y.z) - Math.abs(x.z))
+    .slice(0, STOOD_OUT_MAX);
+}
+
+/** What a stood-out card's mark explains: its place in `stoodOut()`'s order (0 to STOOD_OUT_MAX − 1), the change over n matches, and the rule. */
+export function stoodOutNote(rank: number, vs: Vs, n: number): string {
+  const down = vs.pct < 0;
+  return `${down ? "Lower" : "Higher"} than usual over ${plural(n, "match", "matches")}: ${down ? "down" : "up"} ${String(Math.abs(vs.pct))}% on your ${String(BASELINE_DAYS)}-day average, more than the everyday swing. Up to ${String(STOOD_OUT_MAX)} stats past that bar are marked; this is the ${rank === 0 ? "clearest" : `${ordinal(rank + 1)}-clearest`}.`;
+}
+
+/**
+ * The quiet line where nothing is marked against a compared baseline; null with a mark or no compared baseline.
+ * "Nothing stood out" only when some stat was actually tested: a baseline without spread can't tell.
+ */
+export function stoodOutEmptyNote(a: AggregateWire, base: AggregateWire): string | null {
+  const t = tested(a, base);
+  if (t === null || marksOf(t).length) return null;
+  if (a.matches < SESSION_MIN_N) return `Too few matches to tell what stood out (${String(SESSION_MIN_N)} needed)`;
+  return t.length
+    ? `Nothing stood out from your ${String(BASELINE_DAYS)}-day average this session.`
+    : `Can't tell what stood out: your ${String(BASELINE_DAYS)}-day average doesn't vary enough to compare with.`;
 }
 
 export interface PlaylistRow { playlistId: number | null; name: string; wins: number | null; losses: number | null; winPct: number | null }

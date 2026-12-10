@@ -33,6 +33,7 @@ import {
   recapPath,
   scoreFor,
   stoodOut,
+  stoodOutEmptyNote,
   stoodOutNote,
   thinBaselineNote,
   mixedModesNote,
@@ -228,8 +229,8 @@ function StoodOutMark({ tone, note }: { tone: Dir; note: string }) {
 }
 
 function PerGameCards({ cards, aggregate, base }: { cards: ReturnType<typeof perGameCards>; aggregate: AggregateWire; base: AggregateWire }) {
-  // Their rank in stoodOut()'s order, biggest first; none without a baseline or when nothing moved 10%.
-  const rank = new Map((stoodOut(aggregate, base) ?? []).map((s, i) => [s.id, i]));
+  // Their rank in stoodOut()'s order, clearest first; none without a baseline or when nothing is past the noise bar.
+  const rank = new Map((stoodOut(aggregate, base) ?? []).map((s, i) => [s.id, { i, n: s.n }]));
   return (
     <StatCards>
       {cards.map((c) => {
@@ -238,7 +239,7 @@ function PerGameCards({ cards, aggregate, base }: { cards: ReturnType<typeof per
           <StatCard
             key={c.id} label={c.label} icon={c.icon} value={decimal(c.perGame)} unit=" /game" sub={[`${whole(c.total)} total`, c.note].filter(Boolean).join(" · ")}
             vs={c.vs && c.avg !== null && <VsText vs={vsAvgText(c.vs.dir, `${String(Math.abs(c.vs.pct))}%`, decimal(c.avg), c.lowerIsBetter)} />}
-            mark={r !== undefined && c.vs && <StoodOutMark tone={toneOf(c.vs.pct < 0 ? "down" : "up", c.lowerIsBetter)} note={stoodOutNote(r, c.vs)} />}
+            mark={r !== undefined && c.vs && <StoodOutMark tone={toneOf(c.vs.pct < 0 ? "down" : "up", c.lowerIsBetter)} note={stoodOutNote(r.i, c.vs, r.n)} />}
           />
         );
       })}
@@ -250,8 +251,10 @@ function PerGame({ detail }: { detail: SessionDetail }) {
   const base = comparedBaseline(detail.baseline);
   const cards = perGameCards(detail.aggregate, base);
   if (!cards.length) return null;
+  const empty = stoodOutEmptyNote(detail.aggregate, base);
   return (
     <Section title={base.matches > 0 ? "Per game vs your 30-day average" : "Per game"}>
+      {empty && <p className={cx("muted", styles.small)}>{empty}</p>}
       <PerGameCards cards={cards} aggregate={detail.aggregate} base={base} />
     </Section>
   );

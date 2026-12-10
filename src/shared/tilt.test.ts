@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Result } from "./result";
-import { gameBucket, streakBucket, tiltBuckets, tiltCounts, tiltVerdict, wilson, type TiltCounts } from "./tilt";
+import { gameBucket, streakBucket, tiltBuckets, tiltCounts, tiltVerdict, type TiltCounts } from "./tilt";
 
 describe("gameBucket", () => {
   test("1–3, 4–6, 7–9, then 10 and up", () => {
@@ -71,25 +71,6 @@ describe("tiltCounts", () => {
     ]);
     expect(counts.sessions).toBe(2);
     expect(counts.endedOnLoss).toBe(1);
-  });
-});
-
-describe("wilson", () => {
-  test("no matches gives the whole range", () => {
-    expect(wilson(0, 0)).toEqual([0, 1]);
-  });
-  test("0 of 10 and 10 of 10 stay inside 0–100% and aren't zero-width", () => {
-    const [lo0, hi0] = wilson(0, 10);
-    expect(lo0).toBe(0);
-    expect(hi0).toBeCloseTo(0.2775, 3);
-    const [lo1, hi1] = wilson(10, 10);
-    expect(lo1).toBeCloseTo(0.7225, 3);
-    expect(hi1).toBe(1);
-  });
-  test("5 of 10 is about 24–76%", () => {
-    const [lo, hi] = wilson(5, 10);
-    expect(lo).toBeCloseTo(0.2366, 3);
-    expect(hi).toBeCloseTo(0.7634, 3);
   });
 });
 

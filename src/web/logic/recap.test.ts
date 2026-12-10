@@ -2,6 +2,7 @@ import { describe, expect, test } from "vitest";
 import type { MatchClutch } from "../../shared/clutch";
 import type { AggregateWire, MatchDetail, MyMatchWire } from "../../shared/schemas/responses";
 import { BASELINE_MIN_N } from "../../shared/constants";
+import { STOOD_OUT_MAX } from "../../shared/noise";
 import type { PlaylistFilter } from "../../shared/playlist-filter";
 import {
   comparedBaseline,
@@ -33,6 +34,7 @@ import {
   scoreboardTeams,
   scoreFor,
   stoodOut,
+  stoodOutEmptyNote,
   stoodOutNote,
   thinBaselineNote,
   tilesFor,
@@ -50,6 +52,7 @@ const agg = (over: Partial<AggregateWire>): AggregateWire => ({
   matches: 4, wins: 3, losses: 1, noResult: 0, winPct: 0.75, leftEarly: 0, mvps: 2,
   totals: { goals: 4, assists: 1, saves: 3, shots: 10, demos: 0, score: 1600 },
   perGame: { goals: 1, assists: 0.25, saves: 0.75, shots: 2.5, demos: 0, score: 400 },
+  sd: { goals: 1, assists: 0.5, saves: 1, shots: 1.5, demos: 0.5, score: 150 },
   shootingPct: 0.4, bestWinStreak: 3, bestLossStreak: 1, endedOn: { result: "win", length: 2 },
   extrasMatches: 0, hardestShotKmh: null, fastestGoalKmh: null, woodworkHits: null, aerialTouches: null, boostAvg: null, supersonicShare: null, emptyBoostShare: null, demosTaken: null,
   statfeed: {},
@@ -79,7 +82,7 @@ describe("thin baseline gate", () => {
     const b = comparedBaseline(enough);
     expect(winPctVs(agg({}), b)).toEqual({ dir: "up", amount: "35 pts", rest: "vs 30-day avg (40%)" });
     expect(tilesFor(agg({}), b).find((t) => t.id === "shooting")?.vs).toEqual({ avg: "20%", dir: "up", points: 20 });
-    expect(stoodOut(agg({}), b)?.map((s) => s.id)).toEqual(["goals", "saves", "score"]);
+    expect(stoodOut(agg({}), b)).toEqual([]);
   });
   test("the quiet line: only from 1 to 9 matches", () => {
     expect(thinBaselineNote(none)).toBeNull();
@@ -354,8 +357,8 @@ describe("perGameCards", () => {
     expect(perGameCards(agg({ perGame: nulls, totals: nulls }), base)).toEqual([]);
   });
   test("with demos taken: a seventh card where lower is better, and the Demos card notes the net", () => {
-    const session = agg({ demosTaken: { matches: 4, total: 6, perGame: 1.5, netPerGame: -1.5 } });
-    const cards = perGameCards(session, agg({ ...base, demosTaken: { matches: 20, total: 20, perGame: 1, netPerGame: 0.25 } }));
+    const session = agg({ demosTaken: { matches: 4, total: 6, perGame: 1.5, netPerGame: -1.5, sd: null } });
+    const cards = perGameCards(session, agg({ ...base, demosTaken: { matches: 20, total: 20, perGame: 1, netPerGame: 0.25, sd: 1 } }));
     expect(cards.map((c) => c.id)).toEqual(["score", "goals", "assists", "saves", "shots", "demos", "demosTaken"]);
     expect(cards.find((c) => c.id === "demos")?.note).toBe("−1.5 net");
     expect(cards.find((c) => c.id === "demosTaken")).toEqual({
@@ -363,12 +366,12 @@ describe("perGameCards", () => {
     });
   });
   test("the net is signed, and a net that rounds to zero reads 0", () => {
-    const net = (netPerGame: number) => perGameCards(agg({ demosTaken: { matches: 1, total: 1, perGame: 1, netPerGame } }), none).find((c) => c.id === "demos")?.note;
+    const net = (netPerGame: number) => perGameCards(agg({ demosTaken: { matches: 1, total: 1, perGame: 1, netPerGame, sd: null } }), none).find((c) => c.id === "demos")?.note;
     expect(net(0.4)).toBe("+0.4 net");
     expect(net(0.001)).toBe("0 net");
   });
   test("a baseline without demos taken: the card shows with no comparison", () => {
-    const card = perGameCards(agg({ demosTaken: { matches: 4, total: 6, perGame: 1.5, netPerGame: 0 } }), base).find((c) => c.id === "demosTaken");
+    const card = perGameCards(agg({ demosTaken: { matches: 4, total: 6, perGame: 1.5, netPerGame: 0, sd: null } }), base).find((c) => c.id === "demosTaken");
     expect(card).toMatchObject({ avg: null, vs: null });
   });
 });
@@ -390,31 +393,82 @@ describe("toneOf", () => {
 });
 
 describe("stoodOut", () => {
-  const base = agg({ perGame: { goals: 1, assists: 1, saves: 1, shots: 1, demos: 0, score: 400 } });
-  const at = (over: Partial<AggregateWire["perGame"]>) => agg({ perGame: { goals: 1, assists: 1, saves: 1, shots: 1, demos: 2, score: 400, ...over } });
+  // A 200-match baseline averaging 1 of each (score 400); saves are steady (SD 0.15), the rest swing more.
+  const base = agg({
+    matches: 200,
+    perGame: { goals: 1, assists: 1, saves: 1, shots: 1, demos: 0, score: 400 },
+    sd: { goals: 1, assists: 1, saves: 0.15, shots: 1, demos: 1, score: 100 },
+  });
+  const at = (over: Partial<AggregateWire["perGame"]>, matches = 12) =>
+    agg({ matches, perGame: { goals: 1, assists: 1, saves: 1, shots: 1, demos: 2, score: 400, ...over } });
+  const taken = (matches: number, perGame: number, sd: number | null) => ({ matches, total: matches * perGame, perGame, netPerGame: 0, sd });
   test("no baseline: the panel is hidden", () => {
     expect(stoodOut(agg({}), none)).toBeNull();
   });
-  test("10% either way on the shown percent; 9% is close to average", () => {
-    expect(stoodOut(at({ goals: 1.096, saves: 0.904 }), base)?.map((s) => [s.id, s.vs.pct])).toEqual([["goals", 10], ["saves", -10]]);
-    expect(stoodOut(at({ goals: 1.094, saves: 0.906 }), base)).toEqual([]);
+  test("past the bar but under a 3% move: not marked, so no mark sits beside 'about the same'", () => {
+    const steady = agg({ ...base, sd: { ...base.sd, score: 5 } });
+    // 395 vs 400 on SD 5 over 12 and 200: z ≈ −3.36, but the move rounds to −1%.
+    expect(stoodOut(at({ score: 395 }), steady)?.map((x) => x.id)).not.toContain("score");
   });
-  test("biggest first, at most three; a zero average is skipped", () => {
-    const out = stoodOut(at({ goals: 1.2, assists: 0.5, saves: 1.3, shots: 1.15, score: 500 }), base);
-    expect(out?.map((s) => s.id)).toEqual(["assists", "saves", "score"]);
-    expect(out?.[0]).toEqual({ id: "assists", label: "Assists", icon: "assist", perGame: 0.5, avg: 1, vs: { pct: -50, dir: "down" }, lowerIsBetter: false });
+  test("by the noise bar, not the size: 15% on a noisy stat isn't marked, 15% on a steady one is", () => {
+    // goals: 0.15 / (1 · sqrt(1/12 + 1/200)) = 0.50; saves: −0.15 / (0.15 · 0.2972) = −3.36 before the guard
+    expect(stoodOut(at({ goals: 1.15 }), base)).toEqual([]);
+    const out = stoodOut(at({ saves: 0.85 }), base);
+    expect(out).toMatchObject([{ id: "saves", label: "Saves", icon: "save", perGame: 0.85, avg: 1, vs: { pct: -15, dir: "down" }, lowerIsBetter: false, n: 12 }]);
+    expect(out?.[0]?.z).toBeCloseTo(-3.34, 1);
   });
-  test("demos taken can stand out, marked lower-is-better", () => {
-    const out = stoodOut(agg({ ...at({}), demosTaken: { matches: 4, total: 8, perGame: 2, netPerGame: 0 } }), agg({ ...base, demosTaken: { matches: 20, total: 20, perGame: 1, netPerGame: 0 } }));
+  test("clearest first, at most three; a zero average is skipped", () => {
+    // z (before the guard): score 5.05, saves −4.49, assists 4.04, goals 3.36, shots 3.03. By size it would be assists, goals, shots.
+    const out = stoodOut(at({ goals: 2, assists: 2.2, saves: 0.8, shots: 1.9, score: 550 }), base);
+    expect(out?.map((s) => s.id)).toEqual(["score", "saves", "assists"]);
+  });
+  test("a session of 4 matches marks nothing, however far off", () => {
+    expect(stoodOut(at({ goals: 3, saves: 0.2 }, 4), base)).toEqual([]);
+  });
+  test("demos taken can stand out, marked lower-is-better, over its own matches", () => {
+    const out = stoodOut(agg({ ...at({}), demosTaken: taken(12, 2, 0.5) }), agg({ ...base, demosTaken: taken(20, 1, 0.5) }));
     expect(out?.[0]).toMatchObject({ id: "demosTaken", vs: { pct: 100, dir: "up" }, lowerIsBetter: true });
+    // n is the session's taken matches, not all of them
+    const own = stoodOut(agg({ ...at({}), demosTaken: taken(6, 3, 0.5) }), agg({ ...base, demosTaken: taken(20, 1, 0.5) }));
+    expect(own?.[0]).toMatchObject({ id: "demosTaken", n: 6 });
+  });
+  test("demos taken isn't compared with under 5 taken matches in the session, or under 10 in the baseline", () => {
+    expect(stoodOut(agg({ ...at({}), demosTaken: taken(4, 3, 0.5) }), agg({ ...base, demosTaken: taken(20, 1, 0.5) }))).toEqual([]);
+    expect(stoodOut(agg({ ...at({}), demosTaken: taken(12, 3, 0.5) }), agg({ ...base, demosTaken: taken(9, 1, 0.5) }))).toEqual([]);
   });
 });
 
 describe("stoodOutNote", () => {
-  test("its rank by size, the change, and the rule", () => {
-    expect(stoodOutNote(0, { pct: 79, dir: "up" })).toBe("Your biggest change from your 30-day average this session: up 79%. Up to 3 stats 10% or more off average are marked.");
-    expect(stoodOutNote(1, { pct: -12, dir: "down" })).toBe("Your 2nd-biggest change from your 30-day average this session: down 12%. Up to 3 stats 10% or more off average are marked.");
-    expect(stoodOutNote(2, { pct: 10, dir: "up" })).toMatch(/^Your 3rd-biggest change .*: up 10%\./);
+  test("a distinct rank word for every mark the cap allows", () => {
+    const words = Array.from({ length: STOOD_OUT_MAX }, (_, i) => /this is the (\S+)\.$/.exec(stoodOutNote(i, { pct: 20, dir: "up" }, 12))?.[1]);
+    expect(new Set(words).size).toBe(STOOD_OUT_MAX);
+  });
+  test("the tier with n, the change, the rule, and its rank by clearness", () => {
+    expect(stoodOutNote(0, { pct: 79, dir: "up" }, 12)).toBe(
+      "Higher than usual over 12 matches: up 79% on your 30-day average, more than the everyday swing. Up to 3 stats past that bar are marked; this is the clearest.",
+    );
+    expect(stoodOutNote(1, { pct: -12, dir: "down" }, 5)).toBe(
+      "Lower than usual over 5 matches: down 12% on your 30-day average, more than the everyday swing. Up to 3 stats past that bar are marked; this is the 2nd-clearest.",
+    );
+    expect(stoodOutNote(2, { pct: 10, dir: "up" }, 12)).toMatch(/this is the 3rd-clearest.$/);
+  });
+});
+
+describe("stoodOutEmptyNote", () => {
+  const base = agg({ matches: 200 });
+  test("nothing past the bar: says so", () => {
+    expect(stoodOutEmptyNote(agg({ matches: 12 }), base)).toBe("Nothing stood out from your 30-day average this session.");
+  });
+  test("no stat can be tested (baseline without spread): can't tell, not 'nothing stood out'", () => {
+    const flat = agg({ matches: 200, sd: { goals: 0, assists: 0, saves: 0, shots: 0, demos: 0, score: 0 } });
+    expect(stoodOutEmptyNote(agg({ matches: 12 }), flat)).toBe("Can't tell what stood out: your 30-day average doesn't vary enough to compare with.");
+  });
+  test("under 5 matches: too few to tell", () => {
+    expect(stoodOutEmptyNote(agg({ matches: 4 }), base)).toBe("Too few matches to tell what stood out (5 needed)");
+  });
+  test("no line with a mark to show, or with no compared baseline", () => {
+    expect(stoodOutEmptyNote(agg({ matches: 12, perGame: { ...agg({}).perGame, goals: 3 } }), agg({ matches: 200, sd: { ...agg({}).sd, goals: 0.5 }, perGame: { ...agg({}).perGame, goals: 1 } }))).toBeNull();
+    expect(stoodOutEmptyNote(agg({ matches: 12 }), none)).toBeNull();
   });
 });
 

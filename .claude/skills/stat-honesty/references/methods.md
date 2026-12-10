@@ -65,4 +65,7 @@ Flag rate at |z| ≥ 2 on synthetic data; theory says 4.6%.
 | 5 / 30 | 7.2% | 10.5% | 5.3% |
 | 12 / 13 | 18.4% | 6.3% | 8.3% |
 
-What's left at 13 baseline matches comes from estimating the SD on so few; WP1's small-baseline guard covers it.
+What's left at 13 baseline matches comes from estimating the SD on so few. The small-baseline guard (`tToZ` in
+`src/shared/noise.ts`) reads the statistic as t on n_B − 1 degrees of freedom and maps it to the normal scale; with it,
+the flag rate at |z| ≥ 2.5 on Poisson(1.2) is 1.35–1.69% from 12 / 200 down to 5 / 10 (3.5–3.9% without it at 12 / 13
+and 5 / 10; the normal tail is 1.24%). A baseline under 5 matches can't reach 2.5 at all.
