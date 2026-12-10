@@ -373,6 +373,21 @@ and match length is flat (7.0–7.7 min). **Nothing to show yet.**
 - **Prototype: how the tiers look** (runs `prototype` and `ui-implementation-guidelines`). Throwaway, on real
    data: "too few", "about your usual" and "higher/lower" on Recap tiles, per-game cards, Trends tiles and Clutch
    tiles. The user picks the look. It comes before any UI package.
+   - **Verdict (user, 2026-12-10, three rounds on real data):** **CE, the tier pill on the tile's top edge.** The
+     pill (`FEW` dashed outline, `USUAL` grey, `▲ HIGHER`/`▼ LOWER` filled in the tone colour) straddles the top
+     border of the tile or card at the right, like a notch, so it adds no height. Under the value, the card or tile
+     keeps the plain average (`30-day avg (48%)`, `previous period (49%)`) and n. On the Recap win % line the pill
+     sits inline: `Win % [USUAL] · 30-day avg (48%) · 9 matches`, with tight spacing. The pill's hover title (and its
+     screen-reader text) is the full sentence: "Higher than usual · up 52 pts from 30-day avg (48%) · 9 matches".
+     That comparison wording is standard everywhere: `up/down X from <against> (<avg>)`, with X in pts for rates
+     (win %, Shooting %; a relative % would read "up 108%") and in relative % for per-match means. The Recap "!"
+     stood-out mark goes, as the pill makes it redundant. Clutch tiles and ladder rungs show `FEW` only.
+   - Rejected: A, the tier in words on the comparison line (liked, but busier than a pill); E, the pill leading the
+     coloured sentence (long text stretches small tiles); C, the pill top right in its own band (the band makes a
+     whole row of Recap tiles taller); C2, bottom right (same height cost); CL, the pill on the label line (fine on
+     big tiles, cramped on the small Recap ones); CV, beside the value (wraps under long values on narrow cards);
+     B (stripes, dropping the round 1 wording) and D (a usual-range strip) in round 1.
+   - Branch `prototype/noise-tiers`, commit `59a65c8`, never merged. WP2–WP4 rebuild CE under normal rules.
 - **WP2, Recap.**
    - The win % and Shooting % comparisons move to the two-proportion tier (rows 2 and 3).
    - The per-game card arrows use the tiers (row 4).

@@ -14,7 +14,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
    the official doc and is in only 4 of 473 stored matches (spectating or replay playback). Next: the stats
    honesty audit.
 5. The stats honesty audit. The audit is done (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`). Next:
-   its work packages WP1–WP5 and the prototype, in the order of the audit item below.
+   its work packages, in the order of the audit item below. WP1 and the prototype are done; next is WP2.
 6. Season recap (`/wayfinder`). S25 starts 2026-12-09, so S24's recap is the first; landing near then is nice,
    not required.
 7. Release v0.1.8.
@@ -122,8 +122,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   ±10% "What stood out" flags as much on shuffled noise as on real sessions. House method: two-proportion z for rates and
   two-sample z for per-match stats, both at 2.5, with 5+ matches; three wording tiers. Build these in order, each with its own short plan. Record (findings table,
   verdicts, work packages): `docs/plans/2026-12-09-stats-honesty-audit.md`.
-  - **[feature, Med, Standard]** Prototype: how "too few", "about your usual" and "higher/lower" look on the Recap,
-    Trends and Clutch tiles. It comes before WP2–WP4.
+  - ~~Prototype: how the tiers look~~ Done 2026-12-10: CE, the tier pill on the tile's top edge, with the full
+    sentence on hover (verdict in the audit plan; branch `prototype/noise-tiers` 59a65c8).
   - **[feature, Med, Standard]** WP2 Recap: win % and Shooting % on the two-proportion tier, per-game arrows on the tiers,
     mood bands retuned and the 50% fallback dropped. `twoProportionZ` has no min-N inside: WP2 rules on the rates' floor
     (Shooting %'s n is shots). `tier(null)` is "few" also when a big baseline has no spread (SD 0), so a "Too few to
