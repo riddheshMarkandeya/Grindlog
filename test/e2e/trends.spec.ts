@@ -5,6 +5,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test, waitLive } from "./fixtures";
+import { pillClashes } from "./pills";
 
 const THEMES = ["carbon", "slate", "oled"] as const;
 const title = (page: Page) => page.getByRole("heading", { level: 2 });
@@ -32,8 +33,14 @@ async function lastMonth(page: Page) {
   await loaded(page);
 }
 
-test.afterEach(({ consoleErrors }) => {
-  expect(consoleErrors).toEqual([]);
+// The failed requests tests bring about on purpose.
+const MEANT_TO_FAIL = /^Failed to load resource: .* 500 .*\/api\/(settings|range)/;
+
+test.afterEach(async ({ consoleErrors, request }) => {
+  expect(consoleErrors.filter((e) => !MEANT_TO_FAIL.test(e))).toEqual([]);
+  // A window picked on the chart is a saved setting: put it back for the next test on this stack.
+  const res = await request.post("/api/settings?trendsWindow=auto", { headers: { "X-Grindlog-Request": "1" } });
+  expect(res.ok()).toBe(true);
 });
 
 test("every quick pick shows its title line, pressed, then its stats or the empty-period note", async ({ page }) => {
@@ -200,6 +207,59 @@ test("a tile selects the metric in the URL", async ({ page }) => {
   await expect(tiles(page).getByRole("button", { name: /^Win %/ })).toHaveAttribute("aria-pressed", "false");
 });
 
+test("last month's tiles carry tier pills against the month before; on a button the sentence is the description", async ({ page }) => {
+  await lastMonth(page);
+  const tile = (name: RegExp) => tiles(page).getByRole("button", { name });
+  const pill = (name: RegExp) => tile(name).locator("[aria-hidden=true][title]");
+  // The month before is 10 matches identical but for score (75 and 85 in turn): score has no tile, goals don't vary.
+  await expect(pill(/^Goals \/ game/)).toHaveText("few");
+  await expect(pill(/^Goals \/ game/)).toHaveAttribute("title", /^Too few to tell · your previous period doesn't vary enough · \d+ matches$/);
+  await expect(tile(/^Goals \/ game/)).toContainText(/\d+ matches/);
+  const buttons = await tiles(page).getByRole("button").all();
+  expect(buttons).toHaveLength(8);
+  for (const b of buttons) {
+    const sentence = await b.locator("[aria-hidden=true][title]").getAttribute("title");
+    expect(sentence).not.toBeNull();
+    await expect(b).toHaveAccessibleDescription(sentence ?? "");
+    // The name is the visible text (label, value, average, n), never the sentence a second time.
+    await expect(b).not.toHaveAccessibleName(/Too few to tell|About your usual|than usual/);
+    await expect(b.locator(".visually-hidden")).toHaveCount(0);
+  }
+});
+
+test("all time has nothing earlier: no pill and an empty comparison line", async ({ page }) => {
+  await page.goto("/trends?kind=all");
+  await expect(tiles(page).getByRole("button")).toHaveCount(8);
+  await expect(tiles(page).locator("[aria-hidden=true][title]")).toHaveCount(0);
+  await expect(tiles(page).getByRole("button", { name: /^Win %/ })).not.toHaveAttribute("aria-describedby");
+});
+
+test("at 320px each tile's pill sits on its border, clear of every word in the tile", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 900 });
+  await lastMonth(page);
+  await expect(tiles(page).locator("[aria-hidden=true][title]").first()).toBeVisible();
+  const clashes = await pillClashes(page);
+  expect(clashes.n).toBe(8);
+  expect(clashes.out).toEqual([]);
+});
+
+test("the team-size note: on a per-game line over Doubles and Standard, gone on Win % and on one playlist", async ({ page }) => {
+  const note = page.getByText(/^These matches mix 2v2 and 3v3, which run different per-game numbers/);
+  await lastMonth(page);
+  await expect(bigChart(page)).toBeVisible();
+  await expect(note).toHaveCount(0);
+  await tiles(page).getByRole("button", { name: /^Goals \/ game/ }).click();
+  await expect(note).toBeVisible();
+  await page.getByRole("button", { name: "By date" }).click();
+  await expect(note).toBeVisible();
+  const url = new URL(page.url());
+  url.searchParams.set("filter", "11");
+  await page.goto(url.toString());
+  await loaded(page);
+  await expect(page.getByRole("heading", { level: 3, name: /^Goals \/ game · / })).toBeVisible();
+  await expect(note).toHaveCount(0);
+});
+
 test("the demos tiles: given with the net in its note, taken charts like any metric", async ({ page }) => {
   await page.goto("/trends?kind=all");
   const taken = tiles(page).getByRole("button", { name: /^Demos taken \/ game/ });
@@ -232,4 +292,89 @@ test("axe: Trends in every theme has no violations", async ({ page }) => {
       expect(violations.map((v) => `${path} ${theme}: ${v.id} (${v.nodes.map((n) => n.target.join(" ")).join(", ")})`)).toEqual([]);
     }
   }
+});
+
+const chanceKey = (page: Page) => page.getByText(/^chance range /);
+const band = (page: Page) => page.locator("svg[role=img] rect[class*=bandFill]");
+const windowGroup = (page: Page) => page.getByRole("group", { name: "Window" });
+
+test("the chance range: on By match Win % a band, a key entry with its meaning, and the summary; none By date", async ({ page }) => {
+  await page.goto("/trends?kind=all&x=match");
+  await expect(chanceKey(page)).toHaveText(/^chance range \d+–\d+%$/);
+  await expect(chanceKey(page)).toHaveAttribute("title", /^Chance range: if these \d+ matches came in a random order, the line would stay between \d+% and \d+% 99 times in 100\. A rise or dip inside it may be chance alone; one past it likely means something changed\.$/);
+  await expect(band(page)).toHaveCount(1);
+  await expect(page.getByRole("img", { name: /^Win % rolling 20 matches over \d+ matches; period average \d+%; chance range \d+–\d+% over \d+ matches$/ })).toBeVisible();
+  await page.getByRole("group", { name: "X axis" }).getByRole("button", { name: "By date" }).click();
+  await expect(chanceKey(page)).toHaveCount(0);
+  await expect(band(page)).toHaveCount(0);
+});
+
+test("a per-game line gets its range over one team size; over Doubles and Standard the note says why it has none", async ({ page }) => {
+  await page.goto("/trends?kind=all&x=match&metric=goals");
+  await expect(page.getByRole("heading", { level: 3, name: /^Goals \/ game · / })).toBeVisible();
+  await expect(page.getByText(/Pick one playlist to compare like with like and to see the line's chance range\.$/)).toBeVisible();
+  await expect(chanceKey(page)).toHaveCount(0);
+  await page.goto("/trends?kind=all&x=match&metric=goals&filter=13");
+  await expect(chanceKey(page)).toHaveText(/^chance range \d+(\.\d+)?–\d+(\.\d+)?$/);
+  await expect(band(page)).toHaveCount(1);
+});
+
+test("switching tiles never shows the last metric's range: it goes, then the new one fades in", async ({ page }) => {
+  await page.goto("/trends?kind=all&x=match&filter=13");
+  await expect(chanceKey(page)).toHaveText(/%$/);
+  const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+  await page.route("**/api/range?*metric=goals*", async (route) => { await held; await route.continue(); }, { times: 1 });
+  await tiles(page).getByRole("button", { name: /^Goals \/ game/ }).click();
+  await expect(page.getByRole("heading", { level: 3, name: /^Goals \/ game · / })).toBeVisible();
+  await expect(chanceKey(page)).toHaveCount(0);
+  await expect(band(page)).toHaveCount(0);
+  release(undefined);
+  await expect(chanceKey(page)).toHaveText(/^chance range [\d.]+–[\d.]+$/);
+});
+
+test("a failed range request leaves the line without a range and logs a warning", async ({ page }) => {
+  const warned = page.waitForEvent("console", (m) => m.type() === "warning" && m.text().includes("[grindlog] trends/range_failed"));
+  await page.route("**/api/range?*", (route) => route.fulfill({ status: 500, json: { error: "internal" } }));
+  await page.goto("/trends?kind=all&x=match");
+  await warned;
+  await expect(bigChart(page)).toBeVisible();
+  await expect(page.getByText(/^each point = your last 20 matches$/)).toBeVisible();
+  await expect(chanceKey(page)).toHaveCount(0);
+  await expect(band(page)).toHaveCount(0);
+});
+
+test("the window: Auto shows the window it resolved to; a pick by keyboard redraws, and holds across a reload", async ({ page }) => {
+  await page.goto("/trends?kind=all&x=match");
+  const auto = windowGroup(page).getByRole("button", { name: "Auto (20)" });
+  await expect(auto).toHaveAttribute("aria-pressed", "true");
+  await expect(bigChart(page)).toHaveText("Win % · rolling 20 matches");
+  // By date's toggle follows the window choices (… 30, 50, 100), so three Shift+Tabs back reach 30.
+  await page.getByRole("group", { name: "X axis" }).getByRole("button", { name: "By date" }).focus();
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  await page.keyboard.press("Shift+Tab");
+  const thirty = windowGroup(page).getByRole("button", { name: "30", exact: true });
+  await expect(thirty).toBeFocused();
+  await page.keyboard.press("Space");
+  await expect(thirty).toHaveAttribute("aria-pressed", "true");
+  await expect(bigChart(page)).toHaveText("Win % · rolling 30 matches");
+  await expect(page.getByText(/^each point = your last 30 matches$/)).toBeVisible();
+  await expect(thirty).toBeFocused();
+  await page.reload();
+  await expect(windowGroup(page).getByRole("button", { name: "30", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expect(bigChart(page)).toHaveText("Win % · rolling 30 matches");
+  // By date has no window.
+  await page.getByRole("group", { name: "X axis" }).getByRole("button", { name: "By date" }).click();
+  await expect(windowGroup(page)).toHaveCount(0);
+});
+
+test("a failed window save keeps the stored choice and logs a warning", async ({ page }) => {
+  await page.goto("/trends?kind=all&x=match");
+  await page.route("**/api/settings?*", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 500, json: { error: "internal" } }) : route.continue()));
+  const warned = page.waitForEvent("console", (m) => m.type() === "warning" && m.text().includes("[grindlog] trends/window_save_failed"));
+  await windowGroup(page).getByRole("button", { name: "30", exact: true }).click();
+  await warned;
+  await expect(windowGroup(page).getByRole("button", { name: "Auto (20)" })).toHaveAttribute("aria-pressed", "true");
+  await expect(windowGroup(page).getByRole("button", { name: "30", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await expect(bigChart(page)).toHaveText("Win % · rolling 20 matches");
 });

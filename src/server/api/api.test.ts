@@ -19,6 +19,7 @@ import {
   matchDetailResponse,
   monthsResponse,
   periodResponse,
+  rangeResponse,
   playedDaysResponse,
   remarksResponse,
   seasonConflict,
@@ -307,16 +308,16 @@ describe("settings", () => {
 
   test("GET gives the defaults; a POST saves its keys only and answers with all of them", async () => {
     expect(await get(settingsSchema, "/api/settings")).toEqual(DEFAULT_SETTINGS);
-    const res = await save("theme=slate&rollingWindow=35&moodLine=false");
+    const res = await save("theme=slate&trendsWindow=50&moodLine=false");
     expect(res.status).toBe(200);
-    const saved = { ...DEFAULT_SETTINGS, theme: "slate", rollingWindow: 35, moodLine: false };
+    const saved = { ...DEFAULT_SETTINGS, theme: "slate", trendsWindow: 50, moodLine: false };
     expect(settingsSchema.parse(await res.json())).toEqual(saved);
     expect(await get(settingsSchema, "/api/settings")).toEqual(saved);
     expect(logger.events()).toContain("settings/saved");
   });
 
   test("400 for a bad value, an unknown key or nothing to save; 403 without the header", async () => {
-    for (const q of ["rollingWindow=4", "theme=midnight", "colour=red", ""]) expect((await save(q)).status, q).toBe(400);
+    for (const q of ["trendsWindow=35", "rollingWindow=20", "theme=midnight", "colour=red", ""]) expect((await save(q)).status, q).toBe(400);
     expect((await save("theme=slate", {})).status).toBe(403);
     expect(await get(settingsSchema, "/api/settings")).toEqual(DEFAULT_SETTINGS);
   });
@@ -326,10 +327,18 @@ describe("settings", () => {
     expect(await get(currentResponse, "/api/sessions/current")).toEqual({ running: true, session: null });
   });
 
-  test("a period takes the rolling window", async () => {
+  test("a period takes the window and says which it used", async () => {
     const at = (window: string) => get(periodResponse, `/api/period?kind=all&window=${window}`);
-    expect((await at("5")).rolling).toEqual([]);
-    expect((await fetch(url("/api/period?kind=all&window=4"))).status).toBe(400);
+    expect((await at("50")).window).toBe(50);
+    expect((await at("auto")).window).toBe(20);
+    expect((await fetch(url("/api/period?kind=all&window=35"))).status).toBe(400);
+  });
+
+  test("a chance range takes the period's params, a resolved window and a metric", async () => {
+    expect(await get(rangeResponse, "/api/range?kind=all&window=20&metric=goals")).toBeNull();
+    for (const q of ["kind=all&window=20&metric=mvps", "kind=all&window=auto&metric=win", "kind=all&window=35&metric=win", "kind=all&metric=win", "kind=all&window=20", "window=20&metric=win"]) {
+      expect((await fetch(url(`/api/range?${q}`))).status, q).toBe(400);
+    }
   });
 });
 

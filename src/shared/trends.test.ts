@@ -1,7 +1,8 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { aggregate } from "./aggregate";
+import { aggregate, type MyMatch, type MyRow } from "./aggregate";
 import { dayStart, periodRange, type PeriodSpec, type Season } from "./periods";
-import { bucketKind, buckets, nextSpec, previousRange, previousSpec, rollingWindows, trendStats } from "./trends";
+import { autoWindow, bucketKind, buckets, chanceRange, insideRange, METRIC_IDS, nextSpec, previousRange, previousSpec, rangePair, rangeShown, resolveWindow, rollingWindows, trendStats } from "./trends";
+import type { RangePair } from "./trends";
 
 function inZone(zone: string) {
   const before = process.env.TZ;
@@ -213,5 +214,155 @@ describe("rollingWindows", () => {
   test("fewer than size matches in all gives no points", () => {
     expect(rollingWindows(range(1, 10), range(100, 9), 20)).toEqual([]);
     expect(rollingWindows([], [], 20)).toEqual([]);
+  });
+});
+
+describe("rangePair", () => {
+  const played = (result: MyMatch["result"], me: Partial<MyRow>, i: number): MyMatch & { me: MyRow } => ({
+    guid: `G${String(i)}`, startedAt: i, endedAt: i + 1, playlistId: 13, arena: null, endKind: "completed", closedVia: "destroyed",
+    overtime: false, scoreTeam0: 1, scoreTeam1: 0, winnerTeamNum: 0, mvpKey: null, flags: [], friends: [], result, goals: [], statfeed: {},
+    me: { playerKey: "me", teamNum: 0, score: 0, goals: 0, shots: 0, assists: 0, saves: 0, demos: 0, demosTaken: null, touches: 0, hardestShotKmh: null,
+      woodworkHits: null, aerialTouches: null, carMs: null, boostAvg: null, supersonicMs: null, emptyBoostMs: null, ...me },
+  });
+  // A no-result, a match with no shot, and matches with and without demos taken measured.
+  const window = [
+    played("win", { goals: 2, shots: 3, assists: 1, saves: 0, demos: 1, demosTaken: 2 }, 1),
+    played("loss", { goals: 0, shots: 0, assists: 0, saves: 3, demos: 0, demosTaken: null }, 2),
+    played(null, { goals: 1, shots: 4, assists: 2, saves: 1, demos: 3, demosTaken: 0 }, 3),
+    played("win", { goals: 1, shots: 1, assists: 0, saves: 2, demos: 0, demosTaken: null }, 4),
+  ];
+
+  test.each(METRIC_IDS)("%s: Σnum/Σden is the line's own value over the same window", (id) => {
+    const s = trendStats(aggregate(window));
+    const line = id === "win" ? s.winPct : id === "shooting" ? s.shootingPct : s.perGame[id];
+    const pairs = window.map((m) => rangePair(id, m));
+    const num = pairs.reduce((a, [n]) => a + n, 0);
+    const den = pairs.reduce((a, [, d]) => a + d, 0);
+    expect(line).not.toBeNull();
+    expect(num / den).toBeCloseTo(line ?? NaN, 12);
+  });
+
+  test("an unmeasured or undecided match weighs nothing", () => {
+    expect(rangePair("win", must(window[2]))).toEqual([0, 0]);
+    expect(rangePair("shooting", must(window[1]))).toEqual([0, 0]);
+    expect(rangePair("demosTaken", must(window[1]))).toEqual([0, 0]);
+    expect(rangePair("saves", must(window[1]))).toEqual([3, 1]);
+  });
+});
+
+describe("chanceRange", () => {
+  const opts = { shuffles: 1000, coverage: 0.99, seed: 1, rate: true };
+  // Win % pairs: a win [1, 1], a loss [0, 1], a no-result [0, 0].
+  const seq = (s: string): RangePair[] => Array.from(s, (c): RangePair => (c === "W" ? [1, 1] : c === "L" ? [0, 1] : [0, 0]));
+  const alternating = seq("WL".repeat(30));
+  const full = (rate: boolean) => ({ shuffles: 2000, coverage: 1, seed: 1, rate });
+
+  test("the pooled win % ± a half-width, the same on every call with one seed", () => {
+    const b = chanceRange([], alternating, 20, opts);
+    expect(b).not.toBeNull();
+    expect(b?.centre).toBe(0.5);
+    expect(b?.n).toBe(60);
+    expect(b?.points).toBe(41);
+    expect(b?.lo).toBeCloseTo(0.5 - (b?.halfWidth ?? 0), 12);
+    expect(b?.hi).toBeCloseTo(0.5 + (b?.halfWidth ?? 0), 12);
+    expect(chanceRange([], alternating, 20, opts)).toEqual(b);
+  });
+
+  test("the reach-back counts in the pool and the windows, as the line's do", () => {
+    const b = chanceRange(seq("W".repeat(30)), seq("L".repeat(10)), 20, opts);
+    // Only the last 19 of `before` reach a window: 19 wins and 10 losses.
+    expect(b?.n).toBe(29);
+    expect(b?.centre).toBeCloseTo(19 / 29, 12);
+    expect(b?.points).toBe(10);
+  });
+
+  test("only the counts matter: alternating and streaky with the same counts give the same band", () => {
+    const streaky = seq("W".repeat(30) + "L".repeat(30));
+    expect(chanceRange([], streaky, 20, opts)).toEqual(chanceRange([], alternating, 20, opts));
+  });
+
+  test("a longer line strays further on chance alone, so its band is wider", () => {
+    const short = chanceRange([], seq("WL".repeat(22)), 20, opts);
+    const long = chanceRange([], seq("WL".repeat(210)), 20, opts);
+    expect(short?.points).toBe(25);
+    expect(long?.points).toBe(401);
+    expect(long?.halfWidth ?? 0).toBeGreaterThan(short?.halfWidth ?? 1);
+  });
+
+  test("no band without a full window, a decided match, or with every decided match the same", () => {
+    expect(chanceRange([], seq("WL".repeat(9) + "W"), 20, opts)).toBeNull();
+    expect(chanceRange([], seq("-".repeat(25)), 20, opts)).toBeNull();
+    expect(chanceRange([], seq("W".repeat(25)), 20, opts)).toBeNull();
+    expect(chanceRange([], seq("L".repeat(20) + "--"), 20, opts)).toBeNull();
+  });
+
+  test("at full coverage the half-width is the widest any order can stray (brute force on a tiny pool)", () => {
+    // 3 wins, 3 losses, windows of 3: some order puts three wins together, 100% against 50%.
+    expect(chanceRange([], seq("WLWLWL"), 3, full(true))?.halfWidth).toBe(0.5);
+    // A no-result is skipped: W– reads 100% and –L 0% over a window of 2.
+    expect(chanceRange([], seq("WWLL-"), 2, full(true))?.halfWidth).toBe(0.5);
+    // 4 wins, 2 losses, windows of 5: the worst order leaves a loss out of one window, 4/5 against 2/3.
+    expect(chanceRange([], seq("WWWWLL"), 5, full(true))?.halfWidth).toBeCloseTo(4 / 5 - 2 / 3, 12);
+  });
+
+  test("n counts only the matches that weigh in: the decided ones for win %", () => {
+    expect(chanceRange([], seq("WL".repeat(10) + "--"), 20, opts)?.n).toBe(20);
+  });
+
+  test("a per-game line: the range runs past 1, since only rates stop there, and stops at 0", () => {
+    // 3, 0, 0, 0 goals over windows of 2: a window holding the 3 reads 1.5 against 0.75, one without it 0.
+    const r = chanceRange([], [[3, 1], [0, 1], [0, 1], [0, 1]], 2, full(false));
+    expect(r).toMatchObject({ centre: 0.75, halfWidth: 0.75, lo: 0, hi: 1.5, n: 4, points: 3 });
+  });
+
+  test("demos taken: unmeasured matches sit in the windows but weigh nothing", () => {
+    // Taken 2 and 0 over two measured matches; a window may hold one measured match, or none (skipped).
+    const r = chanceRange([], [[2, 1], [0, 0], [0, 1], [0, 0]], 2, full(false));
+    expect(r).toMatchObject({ centre: 1, halfWidth: 1, lo: 0, hi: 2, n: 2 });
+  });
+
+  test("shooting %: a match with no shot weighs nothing, and the range stops at 100%", () => {
+    // 1 of 2, no shots, 0 of 2: 25% pooled; a window reads 50%, 0% or 25%.
+    expect(chanceRange([], [[1, 2], [0, 0], [0, 2]], 2, full(true))).toMatchObject({ centre: 0.25, halfWidth: 0.25, lo: 0, hi: 0.5, n: 2 });
+    // 3 of 4, then 1 of 2 twice: a window of two 1-of-2s reads 50%, of 3-of-4 and 1-of-2 about 67%.
+    expect(chanceRange([], [[3, 4], [1, 2], [1, 2]], 2, full(true))?.hi).toBeLessThanOrEqual(1);
+  });
+
+  test("no range when every match that weighs in has the same ratio", () => {
+    expect(chanceRange([], Array.from({ length: 25 }, (): RangePair => [2, 1]), 20, { ...opts, rate: false })).toBeNull();
+    expect(chanceRange([], [[1, 2], [2, 4], [0, 0], [3, 6]], 2, full(true))).toBeNull();
+    expect(chanceRange([], Array.from({ length: 25 }, (): RangePair => [0, 0]), 20, { ...opts, rate: false })).toBeNull();
+  });
+
+  test("an edge point is inside: points land exactly on k/d, so the bound must hold through float error", () => {
+    expect(0.55 - 0.4).toBeGreaterThan(0.15);
+    expect(insideRange(0.4, 0.55, 0.15)).toBe(true);
+    expect(insideRange(0.7, 0.55, 0.15)).toBe(true);
+    expect(insideRange(0.39, 0.55, 0.15)).toBe(false);
+    expect(insideRange(0.71, 0.55, 0.15)).toBe(false);
+  });
+});
+
+describe("autoWindow", () => {
+  test("the largest window the period's matches hold AUTO_FITS times over, else the smallest", () => {
+    expect([0, 149, 150, 249, 250, 499, 500, 5000].map(autoWindow)).toEqual([20, 20, 30, 30, 50, 50, 100, 100]);
+  });
+
+  test("a picked window stands; auto resolves by the count", () => {
+    expect(resolveWindow(30, 1000)).toBe(30);
+    expect(resolveWindow("auto", 260)).toBe(50);
+  });
+});
+
+describe("rangeShown", () => {
+  test("always on a rate; on a per-game stat only over one team size, since a mix moves the line past chance", () => {
+    expect(rangeShown("win", [11, 13])).toBe(true);
+    expect(rangeShown("shooting", [])).toBe(true);
+    expect(rangeShown("goals", [11, 2])).toBe(true);
+    expect(rangeShown("goals", [10, 1])).toBe(true);
+    expect(rangeShown("goals", [11, 13])).toBe(false);
+    expect(rangeShown("demosTaken", [4, 15])).toBe(false);
+    // No playlist with a known size (private matches): the mix can't be told, so none.
+    expect(rangeShown("saves", [6])).toBe(false);
   });
 });

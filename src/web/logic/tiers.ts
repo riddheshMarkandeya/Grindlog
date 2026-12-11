@@ -1,7 +1,9 @@
 // A shown number judged against a baseline on the house noise tiers, and the words
 // for it: the pill's tier, the average and n under the value, and the full sentence for hover and screen
 // readers. Pure, so Recap, Trends and Friends share one wording.
+import { BASELINE_MIN_N } from "../../shared/constants";
 import { MIN_N, SESSION_MIN_N, tier, twoProportionZ, twoSampleZ, type Tier } from "../../shared/noise";
+import type { AggregateWire } from "../../shared/schemas/responses";
 import { decimal, plural } from "./format";
 
 /** A share as whole percent. */
@@ -119,4 +121,33 @@ export function pillTone(j: Judged): "up" | "down" | null {
   if (d === null) return null;
   const tone = toneOf(d, j.lowerIsBetter);
   return tone === "same" ? null : tone;
+}
+
+/** The per-match stats Recap and Trends judge as means; Trends' per-game metrics are a subset. */
+export type StatId = "score" | "goals" | "assists" | "saves" | "shots" | "demos" | "demosTaken";
+
+interface Sample { mean: number; sd: number | null; n: number }
+
+/** A stat's per-match mean, SD and match count; Demos taken over only the matches that have it. */
+export function sampleOf(a: AggregateWire, id: StatId): Sample | null {
+  if (id === "demosTaken") return a.demosTaken && { mean: a.demosTaken.perGame, sd: a.demosTaken.sd, n: a.demosTaken.matches };
+  const mean = a.perGame[id];
+  return mean === null ? null : { mean, sd: a.sd[id], n: a.matches };
+}
+
+/** The baseline side of a mean comparison: null under BASELINE_MIN_N of its own matches, so it reads too few in the baseline. */
+export const comparedSample = (b: Sample | null): Sample | null => (b !== null && b.n >= BASELINE_MIN_N ? b : null);
+
+/** Win % over decided matches on both sides; null when the baseline has no matches or this side no decided one. */
+export function winJudged(a: AggregateWire, base: AggregateWire, against: string): Judged | null {
+  const n = (a.wins ?? 0) + (a.losses ?? 0);
+  if (base.matches === 0 || n === 0) return null;
+  return rateJudged(a.wins ?? 0, n, base.wins ?? 0, (base.wins ?? 0) + (base.losses ?? 0), { unit: "match", against });
+}
+
+/** Your goals over your shots, n = shots; null when the baseline has no matches or this side no shots. */
+export function shootingJudged(a: AggregateWire, base: AggregateWire, against: string): Judged | null {
+  const shots = a.totals.shots ?? 0;
+  if (base.matches === 0 || shots === 0) return null;
+  return rateJudged(a.totals.goals ?? 0, shots, base.totals.goals ?? 0, base.totals.shots ?? 0, { unit: "shot", against });
 }

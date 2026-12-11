@@ -17,6 +17,7 @@ import { StatCard, StatCards } from "../../components/StatCard";
 import { TierNote, TierPill } from "../../components/TierPill";
 import { Tile, Tiles } from "../../components/Tile";
 import { clock, dayLabel, decimal, durationText, plural, whole } from "../../logic/format";
+import { winJudged } from "../../logic/tiers";
 import {
   clutchStory,
   comparedBaseline,
@@ -37,7 +38,7 @@ import {
   contributionNote,
   tilesFor,
   uncountedLine,
-  winJudged,
+  AGAINST,
 } from "../../logic/recap";
 import { fillRemark } from "../../logic/remarks";
 import { useRemarks, useRerollRemarks, useSettings } from "../../queries";
@@ -116,7 +117,7 @@ function Headline({ detail, filter, teammate }: { detail: SessionDetail; filter:
   // Off, the lines aren't fetched either, so no pick is stored for a headline nobody saw.
   const { remarks } = useSettings();
   const base = comparedBaseline(detail.baseline);
-  const win = winJudged(detail.aggregate, base);
+  const win = winJudged(detail.aggregate, base, AGAINST);
   const tiles = tilesFor(detail.aggregate, base);
   const thin = thinBaselineNote(detail.baseline);
   const mixed = mixedModesNote(filter, detail.byPlaylist);
@@ -192,7 +193,7 @@ function PerGameCards({ cards }: { cards: ReturnType<typeof perGameCards> }) {
         <StatCard
           key={c.id} label={c.label} icon={c.icon} value={decimal(c.perGame)} unit=" /game" sub={[`${whole(c.total)} total`, c.note].filter(Boolean).join(" · ")}
           vs={c.judged && <TierNote j={c.judged} />}
-          pill={c.judged && <TierPill j={c.judged} placement="edge" />}
+          pill={c.judged}
         />
       ))}
     </StatCards>

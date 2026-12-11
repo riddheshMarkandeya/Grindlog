@@ -338,6 +338,8 @@ export const periodResponse = z.object({
   range: rangeSchema,
   aggregate: aggregateSchema,
   playlistsPresent: z.array(z.number()),
+  /** The playlists of the period's matches under both the playlist and teammate filters (`playlistsPresent`, for the picker, ignores the teammate filter). */
+  playlistsShown: z.array(z.number()),
   /** Sessions with a match of yours under the filter in the range; one across an edge counts in both periods. */
   sessions: z.number(),
   /** The period compared with, under the same filter; null where there's none (this year, all time, day, year, the first season). */
@@ -347,7 +349,9 @@ export const periodResponse = z.object({
   bucket: z.enum(["day", "week", "month"]),
   /** `session`: for a day bucket with matches, the session its recap opens on; null otherwise. */
   buckets: z.array(z.object({ from: z.number(), to: z.number(), day: z.string(), stats: trendStatsSchema, session: z.string().nullable() })),
-  /** One point per period match `n` (from 1) that ends a full rolling window (the request's `window`); the window reaches back before the period. */
+  /** The By match window used: the request's, or under auto the one the period's matches fit (`autoWindow`). */
+  window: z.number(),
+  /** One point per period match `n` (from 1) that ends a full rolling window (`window`); the window reaches back before the period. */
   rolling: z.array(z.object({ n: z.number(), startedAt: z.number(), stats: trendStatsSchema })),
   /** Clutch over the period's counted matches; null when none counts. */
   clutch: clutchSchema.nullable(),
@@ -570,6 +574,10 @@ export type LatestSession = z.infer<typeof latestResponse>;
 export type CurrentSession = z.infer<typeof currentResponse>;
 export type MonthFolds = z.infer<typeof monthsResponse>;
 export type PeriodView = z.infer<typeof periodResponse>;
+
+/** The chance range of one metric's By match line (`GET /api/range`): its edges, and `n` the matches that weigh in. Null with none to draw. */
+export const rangeResponse = z.object({ lo: z.number(), hi: z.number(), n: z.number() }).nullable();
+export type RangeView = z.infer<typeof rangeResponse>;
 export type ClutchView = z.infer<typeof clutchSchema>;
 export type NearCountsView = z.infer<typeof nearCountsSchema>;
 export type TiltView = z.infer<typeof tiltSchema>;

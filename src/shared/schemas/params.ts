@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { PeriodSpec } from "../periods";
 import { isHidden, type PlaylistFilter } from "../playlist-filter";
 import { pairKey, type TeammateFilter } from "../teammate-filter";
-import { ROLLING_WINDOW } from "../trends";
+import { METRIC_IDS, WINDOWS, type WindowChoice } from "../trends";
 import { boolParam, pageFilter, windowParam } from "./settings";
 
 export const wholeId = z.string().regex(/^\d{1,9}$/).transform(Number);
@@ -58,8 +58,8 @@ export const sessionsParams = z
 
 export const monthsParams = z.object({ filter: filterParam, with: teammateParam, before: dayParam });
 
-// The Trends rolling window: the page sends its setting, so the cached period is keyed by it.
-const common = { filter: filterParam, with: teammateParam, window: windowParam.default(ROLLING_WINDOW) };
+// The Trends By match window: the page sends its setting ("auto" or a window), so the cached period is keyed by it.
+const common = { filter: filterParam, with: teammateParam, window: windowParam.default("auto") };
 
 export const periodParams = z
   .discriminatedUnion("kind", [
@@ -67,7 +67,7 @@ export const periodParams = z
     z.object({ kind: z.literal("season"), season: wholeId, ...common }),
     z.object({ kind: z.enum(["last7", "last30", "this_year", "all"]), ...common }),
   ])
-  .transform((p): { spec: PeriodSpec; filter: PlaylistFilter; with: TeammateFilter; window: number } => {
+  .transform((p): { spec: PeriodSpec; filter: PlaylistFilter; with: TeammateFilter; window: WindowChoice } => {
     const rest = { filter: p.filter, with: p.with, window: p.window };
     switch (p.kind) {
       case "season":
@@ -81,6 +81,15 @@ export const periodParams = z
         return { spec: { kind: p.kind }, ...rest };
     }
   });
+
+/**
+ * `GET /api/range`'s own params, beside the period's (parsed by `periodParams`): the charted metric, and the window
+ * the period resolved to (never "auto", so the range can't fit a different window than the line).
+ */
+export const rangeParams = z.object({
+  metric: z.enum(METRIC_IDS),
+  window: windowParam.pipe(z.literal(WINDOWS)),
+});
 
 /** `POST /api/autostart?on=true|false`: switch the logon task on or off. */
 export const autostartParams = z.object({ on: boolParam }).strict();

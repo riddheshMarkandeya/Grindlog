@@ -29,10 +29,10 @@ describe("settings store", () => {
   });
 
   test("a save comes back from get, and from a new store on the same db", () => {
-    const saved = settings().save({ theme: "slate", rollingWindow: 35, remarks: false });
-    expect(saved).toEqual({ ...DEFAULT_SETTINGS, theme: "slate", rollingWindow: 35, remarks: false });
+    const saved = settings().save({ theme: "slate", trendsWindow: 50, remarks: false });
+    expect(saved).toEqual({ ...DEFAULT_SETTINGS, theme: "slate", trendsWindow: 50, remarks: false });
     expect(settings().get()).toEqual(saved);
-    expect(logger.lines.find((l) => l.event === "saved")?.fields).toEqual({ changes: { theme: "slate", rollingWindow: 35, remarks: false } });
+    expect(logger.lines.find((l) => l.event === "saved")?.fields).toEqual({ changes: { theme: "slate", trendsWindow: 50, remarks: false } });
   });
 
   test("saving one key leaves the others as they were", () => {
@@ -44,7 +44,7 @@ describe("settings store", () => {
   test("a bad JSON value, a value the schema refuses and an unknown key fall back to the defaults and are logged once per run", () => {
     const put = (key: string, value: string) => storage.tracker.run("INSERT INTO settings (key, value) VALUES (?, ?)", key, value);
     put("theme", "{not json");
-    put("rollingWindow", "500");
+    put("trendsWindow", "35");
     put("colour", '"red"');
     put("speed", '"mph"');
     put("recapFilter", '"ltm"');
@@ -54,8 +54,8 @@ describe("settings store", () => {
     expect(logger.lines.filter((l) => l.event === "bad_stored").map((l) => [l.level, l.fields.key, l.fields.reason])).toEqual([
       ["warn", "colour", "unknown_key"],
       ["warn", "recapFilter", "rejected"],
-      ["warn", "rollingWindow", "rejected"],
       ["warn", "theme", "bad_json"],
+      ["warn", "trendsWindow", "rejected"],
     ]);
   });
 
@@ -109,6 +109,34 @@ describe("settings store", () => {
       const failed = logger.lines.filter((l) => l.event === "convert_failed");
       expect(failed.map((l) => [l.level, l.fields.key, l.fields.from, l.fields.to])).toEqual([["warn", "recapFilter", "ranked", "classic-ranked"]]);
       expect(String(failed[0]?.fields.err)).toContain("nope");
+    });
+  });
+
+  describe("the rollingWindow row saved before the window moved onto the chart", () => {
+    const put = (key: string, value: string) => storage.tracker.run("INSERT INTO settings (key, value) VALUES (?, ?)", key, value);
+    const keys = () => storage.tracker.all<{ key: string }>("SELECT key FROM settings ORDER BY key").map((r) => r.key);
+
+    test("is deleted on the first read, its window served as Auto, logged once, and never as an unknown key", () => {
+      put("rollingWindow", "20");
+      put("theme", '"oled"');
+      expect(settings().get()).toEqual({ ...DEFAULT_SETTINGS, theme: "oled", trendsWindow: "auto" });
+      expect(keys()).toEqual(["theme"]);
+      expect(logger.lines.filter((l) => l.event === "converted").map((l) => [l.level, l.fields])).toEqual([["info", { key: "rollingWindow", from: 20, to: "auto", as: "trendsWindow" }]]);
+      settings().get();
+      expect(logger.lines.filter((l) => l.event === "converted")).toHaveLength(1);
+      expect(logger.lines.filter((l) => l.event === "bad_stored")).toEqual([]);
+    });
+
+    test("a failed delete still serves the defaults, logs once, and claims no conversion", () => {
+      put("rollingWindow", "35");
+      storage.tracker.exec("CREATE TRIGGER no_delete BEFORE DELETE ON settings BEGIN SELECT RAISE(ABORT, 'nope'); END");
+      const s = settings();
+      expect(s.get()).toEqual(DEFAULT_SETTINGS);
+      s.get();
+      expect(keys()).toEqual(["rollingWindow"]);
+      expect(logger.lines.filter((l) => l.event === "converted")).toEqual([]);
+      expect(logger.lines.filter((l) => l.event === "convert_failed").map((l) => [l.level, l.fields.key])).toEqual([["warn", "rollingWindow"]]);
+      expect(logger.lines.filter((l) => l.event === "bad_stored")).toEqual([]);
     });
   });
 

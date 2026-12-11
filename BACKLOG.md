@@ -14,7 +14,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
    the official doc and is in only 4 of 473 stored matches (spectating or replay playback). Next: the stats
    honesty audit.
 5. The stats honesty audit. The audit is done (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`). Next:
-   its work packages, in the order of the audit item below. WP1, the prototype and WP2 are done; next is WP3.
+   its work packages, in the order of the audit item below. WP1, the prototype, WP2 and WP3 are done; next is WP4.
 6. Season recap (`/wayfinder`). S25 starts 2026-12-09, so S24's recap is the first; landing near then is nice,
    not required.
 7. Release v0.1.8.
@@ -127,11 +127,9 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   - ~~WP2 Recap~~ Done 2026-12-10: Win % and Shooting % on the two-proportion tier, every per-game card on its own tier
     (no cap), the CE pill, mood bands at z 1 and 2.5 plus a `fresh` set for a thin baseline
     (`docs/plans/2026-12-10-wp2-recap-tiers.md`). The shared `src/web/logic/tiers.ts` and `TierPill` are for WP3 and WP4.
-  - **[a11y, Low, Standard]** Before WP3 passes a `pill` to a button `StatCard` (the onClick branch): the pill's
-    visually-hidden sentence becomes part of the button's accessible name there. Move it to `aria-describedby` on the
-    button. (WP2 review, arch 4.)
-  - **[feature, Low, Standard]** WP3 Trends: tile deltas on the tiers (replacing `FEW`), a swing band on the
-    rolling win % line, and a team-size note on the per-game lines.
+  - ~~WP3 Trends~~ Done 2026-12-10: tiles on the tiers against the previous period (the pill sentence is a button
+    card's `aria-describedby`), a team-size note on per-game lines, a chance range on every By match line (per-game
+    over one team size only), and the Auto window picked on the chart (`docs/plans/2026-12-10-wp3-trends-tiers.md`).
   - **[feature, Med, Standard]** WP4 Clutch, Demos, Tilt and Friends: tiles under 10 greyed with n shown; "your
     team"; "Comeback wins" and "Leads held"; a left-match intro line; Tilt's streak chart says it leaves out each
     session's first match; Friends "against" n, and best/worst playlist only when the ranges don't overlap.
@@ -144,6 +142,11 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   of played modes on Recap) — costs n per filter, so more "too few". Option B: keep Classic and compare each match
   with its own mode's baseline. Revisits the playlist scope map (`docs/plans/2026-11-27-playlist-scope-map.md`).
   Audit record: `docs/plans/2026-12-09-stats-honesty-audit.md`.
+  - **Also in scope (WP3):** the Trends chance range on per-game lines. Under a mixed team-size filter (Classic by
+    default), per-game charts show no range, only the team-size note. The way to try: a stratified shuffle that
+    permutes each match only among its own team size, so a run of one mode can't push the line out. It's a new
+    method, so it needs a re-measure and a `chance_range` rule change. Record:
+    `docs/plans/2026-12-10-wp3-trends-tiers.md` (A5).
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
 - [ ] **[feature, Med, Substantial]** Season recap (user, 2026-11-26): a recap of a finished season that
@@ -198,6 +201,16 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   `docs/plans/2026-12-07-demo-stats.md`.
 
 ## Watch list
+- [ ] **[performance, Low, Standard]** Trigger: a `range` log line with `ms` over 50 (about 30 at 422 matches on
+  2026-12-10). The chance range is 1,000 shuffles per request, synchronous and linear in history: reuse one shuffle
+  buffer, or cache by period, filter, window, metric and latest match. Record:
+  `docs/plans/2026-12-10-wp3-trends-tiers.md` (Review log).
+- [ ] **[bug, Low, Standard]** Trigger: a By match Shooting % window with more goals than shots (none seen). The range
+  stops at 100% but the line wouldn't, so a point there reads as past the range. Fit by dropping the cap for shooting.
+  Record: `docs/plans/2026-12-10-wp3-trends-tiers.md` (Review log).
+- [ ] **[design, Low, Standard]** Trigger: a report, or By match vanishing after a window pick. Under x=auto, a bigger
+  window on a short history can drop the line under the By match minimum, so the chart turns to By date and the
+  window picker goes with it. Record: `docs/plans/2026-12-10-wp3-trends-tiers.md` (Review log).
 - [ ] **[misc, Low, Standard]** Trigger: about 1,000 Classic matches or 100 finished sessions (422 / 41 on
   2026-12-09), or the first friend install that shares its data. Re-run the honesty audit script
   (`prototype/honesty-audit` 7cb996f, `--data` for another install) and check the verdicts still hold: real vs noise

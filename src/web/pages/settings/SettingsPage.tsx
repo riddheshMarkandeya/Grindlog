@@ -11,7 +11,6 @@ import { useIndicator } from "../../components/useIndicator";
 import { useNow } from "../../components/useNow";
 import { filterLabel } from "../../logic/filter-options";
 import { clockOrDay, SPEED_LABEL } from "../../logic/format";
-import { parseWindow } from "../../logic/settings";
 import { WHAT_COUNTS } from "../../logic/recap";
 import type { UpdateResponse } from "../../../shared/schemas/responses";
 import { lastApplyLink, lastApplyText } from "../../../shared/update-text";
@@ -97,60 +96,6 @@ function Segments({ labelId, value, children }: GroupProps) {
 function Switch({ labelId, checked, disabled = false, onToggle }: { labelId: string; checked: boolean; disabled?: boolean; onToggle: (on: boolean) => void }) {
   return <input type="checkbox" role="switch" className={styles.switch} aria-labelledby={labelId} checked={checked} disabled={disabled} onChange={(e) => { onToggle(e.target.checked); }} />;
 }
-
-/**
- * Typed, then saved on Enter or leaving the field; Esc puts the stored value back. Any settings write
- * that changes them (a save or a reset: `from` is a new object; a refetch with nothing new keeps it)
- * puts the draft back to the stored value too, and so does a failed save.
- * Not remounted on a save, so focus stays in the field.
- */
-function WindowInput({ id, stored, from, onSave }: { id: string; stored: number; from: Settings; onSave: (n: number, onFailed: () => void) => void }) {
-  const [draft, setDraft] = useState(String(stored));
-  const [error, setError] = useState<string | null>(null);
-  const [synced, setSynced] = useState(from);
-  const revert = () => {
-    setDraft(String(stored));
-    setError(null);
-  };
-  if (synced !== from) {
-    setSynced(from);
-    revert();
-  }
-  const errId = `${id}-err`;
-  const commit = () => {
-    const parsed = parseWindow(draft);
-    if (!parsed.ok) {
-      setError(parsed.error);
-      return;
-    }
-    setError(null);
-    if (parsed.value !== stored) onSave(parsed.value, revert);
-  };
-  return (
-    <div>
-      <input
-        id={id}
-        className={styles.number}
-        type="number"
-        min={5}
-        max={100}
-        step={1}
-        value={draft}
-        aria-invalid={error !== null}
-        aria-describedby={error === null ? undefined : errId}
-        onChange={(e) => { setDraft(e.target.value); }}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") commit();
-          if (e.key === "Escape") revert();
-        }}
-      />{" "}
-      <span className={cx("muted", styles.small)}>matches</span>
-      {error && <div id={errId} className={styles.error}>{error}</div>}
-    </div>
-  );
-}
-
 const FILTER_OPTIONS = [{ label: null, options: pageFilter.options.map((f) => ({ value: f, label: filterLabel(f) })) }];
 
 function FilterSelect({ labelId, value, onPick }: { labelId: string; value: Settings["recapFilter"]; onPick: (f: Settings["recapFilter"]) => void }) {
@@ -187,9 +132,6 @@ function Form({ s }: { s: Settings }) {
         </Row>
         {/* What either playlist pick can count, under both rows. */}
         <div className={styles.counts}><p className={styles.help}>{WHAT_COUNTS}</p></div>
-        <Row label="Trends rolling window" help="Matches per point when Trends is “By match”. 5–100." htmlFor={id("window")} labelId={id("windowL")}>
-          {(save) => <WindowInput id={id("window")} stored={s.rollingWindow} from={s} onSave={(rollingWindow, onFailed) => { save({ rollingWindow }, onFailed); }} />}
-        </Row>
       </Section>
       <Section anchor="remarks" title="Remarks" reset={{ id: "remarks", s }}>
         <Row label="Show remarks" help="The mood line and quip, on the recap and the share card." labelId={id("remarks")}>

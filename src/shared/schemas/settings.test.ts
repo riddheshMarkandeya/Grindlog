@@ -1,14 +1,14 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_SETTINGS, HEADER_SETTINGS, pageFilter, SETTINGS_SECTIONS, settingsPatch, settingsSchema, windowParam } from "./settings";
+import { DEFAULT_SETTINGS, OUTSIDE_SETTINGS, pageFilter, SETTINGS_SECTIONS, settingsPatch, settingsSchema, windowParam } from "./settings";
 
 describe("settings", () => {
-  test("the defaults are a valid settings object, and every key is in one section or the header", () => {
+  test("the defaults are a valid settings object, and every key is in one section or set outside the Settings page", () => {
     expect(settingsSchema.parse(DEFAULT_SETTINGS)).toEqual(DEFAULT_SETTINGS);
-    const keys = [...Object.values(SETTINGS_SECTIONS).flat(), ...HEADER_SETTINGS].sort();
+    const keys = [...Object.values(SETTINGS_SECTIONS).flat(), ...OUTSIDE_SETTINGS].sort();
     expect(keys).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
   });
 
-  test("the defaults: carbon, 24h, km/h, recap, Classic on both pages, 20, remarks and mood on, seasons automatic, all accounts", () => {
+  test("the defaults: carbon, 24h, km/h, recap, Classic on both pages, Auto window, remarks and mood on, seasons automatic, all accounts", () => {
     expect(DEFAULT_SETTINGS).toEqual({
       theme: "carbon",
       clock: "24h",
@@ -16,7 +16,7 @@ describe("settings", () => {
       startPage: "recap",
       recapFilter: "classic",
       trendsFilter: "classic",
-      rollingWindow: 20,
+      trendsWindow: "auto",
       remarks: true,
       moodLine: true,
       autoSeasons: true,
@@ -36,8 +36,8 @@ describe("settingsPatch", () => {
   });
 
   test("query strings become typed values", () => {
-    expect(settingsPatch.parse({ rollingWindow: "35", remarks: "false", moodLine: "true", autoSeasons: "false", trendsFilter: "duel" })).toEqual({
-      rollingWindow: 35,
+    expect(settingsPatch.parse({ trendsWindow: "50", remarks: "false", moodLine: "true", autoSeasons: "false", trendsFilter: "duel" })).toEqual({
+      trendsWindow: 50,
       remarks: false,
       moodLine: true,
       autoSeasons: false,
@@ -47,11 +47,12 @@ describe("settingsPatch", () => {
 
   test("bad values, an unknown key and an empty patch are refused", () => {
     const bad: Record<string, string>[] = [
-      { rollingWindow: "4" },
-      { rollingWindow: "101" },
-      { rollingWindow: "2.5" },
-      { rollingWindow: "x" },
-      { rollingWindow: "" },
+      { trendsWindow: "40" },
+      { trendsWindow: "10" },
+      { trendsWindow: "Auto" },
+      { trendsWindow: "020" },
+      { trendsWindow: "" },
+      { rollingWindow: "20" },
       { remarks: "yes" },
       { autoSeasons: "1" },
       { theme: "midnight" },
@@ -74,9 +75,8 @@ describe("pageFilter", () => {
 });
 
 describe("windowParam", () => {
-  test("a whole number from 5 to 100", () => {
-    expect(windowParam.parse("5")).toBe(5);
-    expect(windowParam.parse("100")).toBe(100);
-    for (const bad of ["4", "101", "007x", "1e2", "-5", " 20"]) expect(windowParam.safeParse(bad).success, bad).toBe(false);
+  test("auto or one of the windows", () => {
+    expect(["auto", "20", "30", "50", "100"].map((v) => windowParam.parse(v))).toEqual(["auto", 20, 30, 50, 100]);
+    for (const bad of ["5", "35", "101", "Auto", "020", "1e2", " 20", ""]) expect(windowParam.safeParse(bad).success, bad).toBe(false);
   });
 });

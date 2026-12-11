@@ -1,9 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { Season } from "../../shared/periods";
 import type { TrendStats } from "../../shared/trends";
+import { pillTone } from "./tiers";
+import { agg } from "./test-aggregate";
 import {
   comparedText,
-  metricDelta,
+  metricJudged,
   metricNote,
   metricValue,
   parseTrends,
@@ -168,30 +170,8 @@ describe("tiles", () => {
     expect(metricValue("saves", stats({ matches: 0, perGame: { saves: null } }))).toBe("–");
   });
 
-  test("rates move in points, ≈ under 1; per game in percent, ≈ under 3%", () => {
-    expect(metricDelta("win", stats({ winPct: 0.65 }), stats({ winPct: 0.6 }))).toEqual({ dir: "up", text: "5 pts" });
-    expect(metricDelta("win", stats({ winPct: 0.604 }), stats({ winPct: 0.6 }))).toEqual({ dir: "same", text: "≈" });
-    expect(metricDelta("goals", stats({ perGame: { goals: 0.9 } }), stats({}))).toEqual({ dir: "down", text: "10%" });
-    expect(metricDelta("goals", stats({ perGame: { goals: 1.02 } }), stats({}))).toEqual({ dir: "same", text: "≈" });
-  });
-
-  test("demos taken: the arrow says which way, the colour says a rise is bad", () => {
-    expect(metricDelta("demosTaken", stats({ perGame: { demosTaken: 1.5 } }), stats({}))).toEqual({ dir: "up", text: "50%", tone: "down" });
-    expect(metricDelta("demosTaken", stats({ perGame: { demosTaken: 0.5 } }), stats({}))).toEqual({ dir: "down", text: "50%", tone: "up" });
-    expect(metricDelta("demosTaken", stats({ perGame: { demosTaken: 1.01 } }), stats({}))).toEqual({ dir: "same", text: "≈" });
-    expect(metricDelta("demos", stats({ perGame: { demos: 1.5 } }), stats({}))).toEqual({ dir: "up", text: "50%" });
-  });
-
-  test("demos taken counts only its own matches toward the under-3 rule", () => {
-    // 5 matches each, but taken was measured in only 2 of the current ones.
-    expect(metricDelta("demosTaken", stats({ demosTakenMatches: 2, perGame: { demosTaken: 3 } }), stats({}))).toBeNull();
-    expect(metricDelta("demosTaken", stats({ perGame: { demosTaken: 3 } }), stats({ demosTakenMatches: 2 }))).toBeNull();
-    expect(metricDelta("demos", stats({ demosTakenMatches: 0, perGame: { demos: 3 } }), stats({}))).toEqual({ dir: "up", text: "200%" });
-  });
-
-  test("demos taken not measured: no value and no delta", () => {
+  test("demos taken not measured: no value", () => {
     expect(metricValue("demosTaken", stats({ perGame: { demosTaken: null } }))).toBe("–");
-    expect(metricDelta("demosTaken", stats({}), stats({ perGame: { demosTaken: null } }))).toBeNull();
   });
 
   test("the demos tile's note is the signed net; no other tile has one", () => {
@@ -199,19 +179,6 @@ describe("tiles", () => {
     expect(metricNote("demos", stats({ demoNet: -1.25 }))).toBe("−1.25 net");
     expect(metricNote("demos", stats({ demoNet: null }))).toBeNull();
     expect(metricNote("goals", stats({ demoNet: 0.4 }))).toBeNull();
-  });
-
-  test("no delta without a previous period, an empty one, or a 0 to compare with", () => {
-    expect(metricDelta("win", stats({}), null)).toBeNull();
-    expect(metricDelta("win", stats({}), stats({ matches: 0, winPct: null }))).toBeNull();
-    expect(metricDelta("assists", stats({}), stats({ perGame: { assists: 0 } }))).toBeNull();
-    expect(metricDelta("win", stats({ matches: 0, winPct: null }), stats({}))).toBeNull();
-  });
-
-  test("no delta when either period has under 3 matches: one game swings it", () => {
-    expect(metricDelta("win", stats({ matches: 2, winPct: 1 }), stats({}))).toBeNull();
-    expect(metricDelta("goals", stats({}), stats({ matches: 2 }))).toBeNull();
-    expect(metricDelta("win", stats({ matches: 3, winPct: 0.67 }), stats({ matches: 3 }))).toEqual({ dir: "up", text: "7 pts" });
   });
 
   test("the sparkline skips empty buckets rather than plotting 0", () => {
@@ -274,5 +241,46 @@ describe("the year strip", () => {
     expect(s.today).toBeCloseTo((100 * 300) / 365);
     expect(strip({ year: 2025 }).today).toBeNull();
     expect(strip({ year: 2025 }).selected).toBeNull();
+  });
+});
+
+describe("metricJudged: each tile against the previous period on the noise tiers", () => {
+  const prev = agg({ matches: 40, wins: 20, losses: 20, winPct: 0.5, totals: { goals: 30, assists: 10, saves: 40, shots: 100, demos: 20, score: 16000 }, perGame: { goals: 0.75, assists: 0.25, saves: 1, shots: 2.5, demos: 0.5, score: 400 } });
+
+  test("win %: decided matches, the two-proportion z, named against the previous period", () => {
+    expect(metricJudged("win", agg({ matches: 12, wins: 12, losses: 0, winPct: 1 }), prev)).toMatchObject({ tier: "higher", n: 12, avg: 0.5, against: "previous period" });
+    expect(metricJudged("win", agg({ matches: 12, wins: 7, losses: 5 }), prev)).toMatchObject({ tier: "usual" });
+  });
+
+  test("2–1 against 1–2 is too few, not ▲ 33 pts", () => {
+    expect(metricJudged("win", agg({ matches: 3, wins: 2, losses: 1 }), agg({ matches: 3, wins: 1, losses: 2 }))).toMatchObject({ tier: "few", few: "n", n: 3 });
+  });
+
+  test("shooting %: n = shots", () => {
+    expect(metricJudged("shooting", agg({ matches: 10, totals: { goals: 3, assists: 0, saves: 0, shots: 12, demos: 0, score: 0 } }), prev)).toMatchObject({ tier: "usual", unit: "shot", n: 12 });
+  });
+
+  test("per game: the two-sample z, with 5 in the period and 10 in the previous period", () => {
+    const busy = agg({ matches: 20, perGame: { goals: 2, assists: 0.25, saves: 1, shots: 2.5, demos: 0.5, score: 400 } });
+    expect(metricJudged("goals", busy, prev)).toMatchObject({ tier: "higher", n: 20, rate: false, against: "previous period" });
+    expect(metricJudged("goals", agg({ matches: 4 }), prev)).toMatchObject({ tier: "few", few: "n", n: 4 });
+    expect(metricJudged("goals", busy, agg({ matches: 9 }))).toMatchObject({ tier: "few", few: "baseline" });
+  });
+
+  test("demos taken: over its own matches, and a rise colours as bad", () => {
+    const taken = (matches: number, perGame: number) => ({ matches, total: matches * perGame, perGame, netPerGame: 0, sd: 0.5 });
+    expect(metricJudged("demosTaken", agg({ matches: 20, demosTaken: taken(3, 2) }), agg({ matches: 40, demosTaken: taken(40, 1) }))).toMatchObject({ tier: "few", few: "n", n: 3 });
+    expect(metricJudged("demosTaken", agg({ matches: 20, demosTaken: taken(20, 2) }), agg({ matches: 40, demosTaken: taken(9, 1) }))).toMatchObject({ tier: "few", few: "baseline" });
+    const up = metricJudged("demosTaken", agg({ matches: 20, demosTaken: taken(20, 2) }), agg({ matches: 40, demosTaken: taken(40, 1) }));
+    expect(up).toMatchObject({ tier: "higher", lowerIsBetter: true });
+    expect(up && pillTone(up)).toBe("down");
+  });
+
+  test("no tier with nothing earlier, an empty previous period, or nothing measured now", () => {
+    const cur = agg({ matches: 12, wins: 12, losses: 0 });
+    expect(metricJudged("win", cur, null)).toBeNull();
+    expect(metricJudged("win", cur, agg({ matches: 0, wins: null, losses: null }))).toBeNull();
+    expect(metricJudged("goals", agg({ matches: 0, perGame: { goals: null, assists: null, saves: null, shots: null, demos: null, score: null } }), prev)).toBeNull();
+    expect(metricJudged("demosTaken", agg({ matches: 12 }), prev)).toBeNull();
   });
 });

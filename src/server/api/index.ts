@@ -3,7 +3,7 @@
 import type { Server } from "bun";
 import type { z } from "zod";
 import { REQUEST_HEADER, TRAY_HEADER } from "../../shared/constants";
-import { autoApplyParams, autostartParams, filterOnly, monthsParams, periodParams, playedDaysParams, sessionsParams, statsSetupParams, trayParams, updateCheckParams, updateInstallParams, type TrayAck } from "../../shared/schemas/params";
+import { autoApplyParams, autostartParams, filterOnly, monthsParams, periodParams, playedDaysParams, rangeParams, sessionsParams, statsSetupParams, trayParams, updateCheckParams, updateInstallParams, type TrayAck } from "../../shared/schemas/params";
 import {
   autostartResponse,
   breakResponse,
@@ -17,6 +17,7 @@ import {
   matchDetailResponse,
   monthsResponse,
   periodResponse,
+  rangeResponse,
   playedDaysResponse,
   remarksResponse,
   seasonConflict,
@@ -220,6 +221,15 @@ export function createApi({ tracker, reader, status, staticDir, logger, now = Da
       handler: ({ query }) => {
         const p = parse(periodParams, query);
         return orNotFound(periodResponse, pages.period(p.spec, p.filter, p.window, p.with));
+      },
+    },
+    {
+      method: "GET",
+      path: "/api/range",
+      handler: ({ query }) => {
+        const p = parse(periodParams, query);
+        const r = parse(rangeParams, query);
+        return ok(rangeResponse, pages.range(p.spec, p.filter, r.window, r.metric, p.with));
       },
     },
     {

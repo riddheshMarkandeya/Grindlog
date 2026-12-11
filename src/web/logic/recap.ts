@@ -13,7 +13,7 @@ import { teammateValue, withTeammate, type TeammateFilter } from "../../shared/t
 import { clock, dayLabel, decimal, mmss, netText, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
 import { filterLabel } from "./filter-options";
 import type { IconKey } from "./icons";
-import { meanJudged, pct, rateJudged, vsAverage, type Judged, type Vs } from "./tiers";
+import { comparedSample, meanJudged, pct, sampleOf, shootingJudged, vsAverage, type Judged, type StatId, type Vs } from "./tiers";
 
 export { pct };
 
@@ -30,21 +30,8 @@ export function thinBaselineNote(base: AggregateWire): string | null {
   return `${plural(base.matches, "match", "matches")} in the ${String(BASELINE_DAYS)} days before: too few to compare (${String(BASELINE_MIN_N)} needed)`;
 }
 
-const AGAINST = `${String(BASELINE_DAYS)}-day avg`;
-
-/** Win % over decided matches on both sides, against the compared baseline's; null with none or no decided match. */
-export function winJudged(a: AggregateWire, base: AggregateWire): Judged | null {
-  const n = (a.wins ?? 0) + (a.losses ?? 0);
-  if (base.matches === 0 || n === 0) return null;
-  return rateJudged(a.wins ?? 0, n, base.wins ?? 0, (base.wins ?? 0) + (base.losses ?? 0), { unit: "match", against: AGAINST });
-}
-
-/** Your goals over your shots, n = shots, against the compared baseline's; null with none or no shots. */
-export function shootingJudged(a: AggregateWire, base: AggregateWire): Judged | null {
-  const shots = a.totals.shots ?? 0;
-  if (base.matches === 0 || shots === 0) return null;
-  return rateJudged(a.totals.goals ?? 0, shots, base.totals.goals ?? 0, base.totals.shots ?? 0, { unit: "shot", against: AGAINST });
-}
+/** What Recap compares with: "30-day avg". */
+export const AGAINST = `${String(BASELINE_DAYS)}-day avg`;
 
 export interface Tile {
   id: "streak" | "ended" | "shooting" | "mvps";
@@ -65,14 +52,12 @@ export function tilesFor(a: AggregateWire, base: AggregateWire): Tile[] {
     tiles.push({ id: "ended", label: "Finished on", value: result === "win" ? plural(length, "win") : plural(length, "loss", "losses") });
   }
   if (a.shootingPct !== null) {
-    const judged = shootingJudged(a, base);
+    const judged = shootingJudged(a, base, AGAINST);
     tiles.push({ id: "shooting", label: "Shooting %", value: `${String(pct(a.shootingPct))}%`, icon: "shooting", ...(judged && { judged }) });
   }
   if (a.mvps) tiles.push({ id: "mvps", label: "MVPs", value: `×${String(a.mvps)}`, icon: "mvp" });
   return tiles;
 }
-
-export type StatId = "score" | "goals" | "assists" | "saves" | "shots" | "demos" | "demosTaken";
 
 /** `lowerIsBetter` flips only the good/bad colour of a change; its arrow still says which way it went. */
 export const PER_GAME: readonly { id: StatId; label: string; icon: IconKey; lowerIsBetter: boolean }[] = [
@@ -106,17 +91,10 @@ export function perGameCards(a: AggregateWire, base: AggregateWire): PerGameCard
     const s = sampleOf(a, id);
     if (v === null || s === null) return [];
     const b = sampleOf(base, id);
-    const judged = base.matches === 0 ? null : meanJudged(s, b !== null && b.n >= BASELINE_MIN_N ? b : null, { against: AGAINST, lowerIsBetter });
+    const judged = base.matches === 0 ? null : meanJudged(s, comparedSample(b), { against: AGAINST, lowerIsBetter });
     const note = id === "demos" && a.demosTaken !== null ? netText(a.demosTaken.netPerGame) : null;
     return [{ id, label, icon, perGame: v.perGame, total: v.total, lowerIsBetter, note, judged }];
   });
-}
-
-/** A stat's per-match mean, SD and match count; Demos taken over only the matches that have it. */
-function sampleOf(a: AggregateWire, id: StatId): { mean: number; sd: number | null; n: number } | null {
-  if (id === "demosTaken") return a.demosTaken && { mean: a.demosTaken.perGame, sd: a.demosTaken.sd, n: a.demosTaken.matches };
-  const mean = a.perGame[id];
-  return mean === null ? null : { mean, sd: a.sd[id], n: a.matches };
 }
 
 /** `n` is the session matches the stat is over (Demos taken: those that have it). */

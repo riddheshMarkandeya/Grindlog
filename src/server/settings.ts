@@ -17,6 +17,10 @@ const FILTER_KEYS: readonly SettingKey[] = ["recapFilter", "trendsFilter"];
 const oldFilter = (key: SettingKey, raw: unknown): NamedFilter | undefined =>
   FILTER_KEYS.includes(key) && typeof raw === "string" && Object.hasOwn(OLD_PAGE_FILTERS, raw) ? OLD_PAGE_FILTERS[raw] : undefined;
 
+// Keys replaced by a new one that starts at its default. The window left the Settings page for the chart, where
+// nobody had picked one yet (a reset there wrote 20), so an old value isn't carried over. Each row is deleted once.
+const RETIRED: ReadonlyMap<string, SettingKey> = new Map([["rollingWindow", "trendsWindow"]]);
+
 export function createSettings({ tracker, logger }: { tracker: Db; logger: Logger }) {
   // Read on every scoped query (for the account), so each bad row is logged once per run.
   const once = createOnce();
@@ -25,7 +29,7 @@ export function createSettings({ tracker, logger }: { tracker: Db; logger: Logge
   };
 
   /** Rewrites an old default filter's row; a failed write is retried on the next read, and logged once per run. */
-  function convert(key: SettingKey, from: string, to: string): void {
+  function convert(key: SettingKey, from: unknown, to: string): void {
     try {
       tracker.run("UPDATE settings SET value = ? WHERE key = ?", JSON.stringify(to), key);
     } catch (err) {
@@ -36,9 +40,32 @@ export function createSettings({ tracker, logger }: { tracker: Db; logger: Logge
     logger.info(C, "converted", { key, from, to });
   }
 
+  /** Deletes a retired key's row; a failed delete is retried on the next read, and logged once per run. */
+  function retire(key: string, value: string, as: SettingKey): void {
+    let from: unknown = value;
+    try {
+      from = JSON.parse(value);
+    } catch {
+      // A row that no longer parses is deleted all the same; the log keeps its text.
+    }
+    try {
+      tracker.run("DELETE FROM settings WHERE key = ?", key);
+    } catch (err) {
+      if (!isDbError(err)) throw err;
+      once(`${key}|convert_failed`, () => { logger.warn(C, "convert_failed", { key, from, as, err }); });
+      return;
+    }
+    logger.info(C, "converted", { key, from, to: DEFAULT_SETTINGS[as], as });
+  }
+
   function get(): Settings {
     const out: Record<string, unknown> = { ...DEFAULT_SETTINGS };
     for (const { key, value } of tracker.all<{ key: string; value: string }>("SELECT key, value FROM settings ORDER BY key")) {
+      const as = RETIRED.get(key);
+      if (as !== undefined) {
+        retire(key, value, as);
+        continue;
+      }
       if (!isKey(key)) {
         bad(key, "unknown_key");
         continue;
@@ -52,7 +79,7 @@ export function createSettings({ tracker, logger }: { tracker: Db; logger: Logge
       }
       const to = oldFilter(key, raw);
       if (to !== undefined) {
-        convert(key, raw as string, to);
+        convert(key, raw, to);
         raw = to;
       }
       const parsed = settingFields[key].safeParse(raw);

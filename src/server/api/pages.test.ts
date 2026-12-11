@@ -6,7 +6,7 @@ import { createQueryReader } from "../query/read";
 import { createRecordWriter } from "../records/save";
 import { openStorage, type Storage } from "../storage";
 import { goal, ME, memoryLogger, player, record, THEM } from "../testing";
-import { ROLLING_WINDOW } from "../../shared/trends";
+const W20 = 20;
 import { createPages } from "./pages";
 
 // Local days follow the process's zone; UTC keeps the expected instants readable.
@@ -251,7 +251,7 @@ describe("a session starting before the 4am cutoff", () => {
       [{ kind: "month", day: "2026-11-15" }, 1],
       [{ kind: "year", day: "2026-11-15" }, 2],
     ] as const) {
-      const period = p.period(spec, "classic", ROLLING_WINDOW);
+      const period = p.period(spec, "classic", W20);
       expect([period?.aggregate.matches, period?.sessions], JSON.stringify(spec)).toEqual([matches, 1]);
     }
   });
@@ -351,21 +351,33 @@ describe("match detail, periods and seasons", () => {
     play("A", t(10, 10, 10));
     play("B", t(10, 10, 10, 10), { playlistId: CASUAL });
     watch("W", t(10, 10, 12));
-    const period = pages().period({ kind: "day", day: "2026-10-10" }, "classic-casual", ROLLING_WINDOW);
+    const period = pages().period({ kind: "day", day: "2026-10-10" }, "classic-casual", W20);
     expect(period).toMatchObject({
       range: { from: t(10, 10, 4), to: t(10, 11, 4), running: false },
       aggregate: { matches: 1 },
       playlistsPresent: [CASUAL, RANKED],
       sessions: 1,
     });
-    expect(pages().period({ kind: "day", day: "2026-10-10" }, "private", ROLLING_WINDOW)?.sessions).toBe(0);
+    expect(pages().period({ kind: "day", day: "2026-10-10" }, "private", W20)?.sessions).toBe(0);
+  });
+
+  test("playlists shown: every playlist of the period's matches under the filter", () => {
+    const { play, pages } = seed();
+    play("A", t(10, 10, 10), { playlistId: CASUAL });
+    play("B", t(10, 10, 12), { playlistId: RANKED });
+    play("C", t(10, 11, 12), { playlistId: 11 });
+    play("D", t(10, 12, 12), { playlistId: DUEL });
+    const month = { kind: "month", day: "2026-10-01" } as const;
+    expect(pages().period(month, "classic", W20)?.playlistsShown).toEqual([CASUAL, 11, RANKED]);
+    expect(pages().period(month, "classic-ranked", W20)?.playlistsShown).toEqual([11, RANKED]);
+    expect(pages().period(month, { playlist: 11 }, W20)?.playlistsShown).toEqual([11]);
   });
 
   test("a period's buckets: a 03:30 match counts toward the day before", () => {
     const { play, pages } = seed();
     play("A", t(10, 10, 3, 30));
     play("B", t(10, 10, 12), { won: false });
-    const period = pages().period({ kind: "month", day: "2026-10-01" }, "classic", ROLLING_WINDOW);
+    const period = pages().period({ kind: "month", day: "2026-10-01" }, "classic", W20);
     expect(period?.bucket).toBe("day");
     expect(period?.buckets).toHaveLength(31);
     const on = (day: string) => period?.buckets.find((b) => b.day === day)?.stats;
@@ -379,22 +391,106 @@ describe("match detail, periods and seasons", () => {
     play("S", t(9, 5, 12));
     play("C", t(9, 6, 12), { playlistId: CASUAL });
     play("O", t(10, 5, 12));
-    const period = pages().period({ kind: "month", day: "2026-10-01" }, "classic-ranked", ROLLING_WINDOW);
+    const period = pages().period({ kind: "month", day: "2026-10-01" }, "classic-ranked", W20);
     expect(period?.previous?.range).toEqual({ from: t(9, 1, 4), to: t(10, 1, 4), running: false });
     expect(period?.previous?.aggregate.matches).toBe(1);
-    expect(pages().period({ kind: "all" }, "classic-ranked", ROLLING_WINDOW)?.previous).toBeNull();
+    expect(pages().period({ kind: "all" }, "classic-ranked", W20)?.previous).toBeNull();
   });
 
   test("all time under a filter starts at the filter's first month", () => {
     const { play, pages } = seed();
     play("C", t(8, 20, 12), { playlistId: CASUAL });
     play("R", t(10, 5, 12));
-    const days = (filter: "classic-ranked" | "classic") => pages().period({ kind: "all" }, filter, ROLLING_WINDOW)?.buckets.map((b) => b.day);
+    const days = (filter: "classic-ranked" | "classic") => pages().period({ kind: "all" }, filter, W20)?.buckets.map((b) => b.day);
     expect(days("classic-ranked")).toEqual(["2026-10-01", "2026-11-01", "2026-12-01"]);
     expect(days("classic")?.[0]).toBe("2026-08-01");
-    expect(pages().period({ kind: "all" }, "classic-ranked", ROLLING_WINDOW)?.firstDay).toBe("2026-10-05");
-    expect(pages().period({ kind: "all" }, "classic-ranked", ROLLING_WINDOW)?.buckets.map((b) => b.stats.matches)).toEqual([1, 0, 0]);
-    expect(pages().period({ kind: "all" }, "classic-ranked", ROLLING_WINDOW)?.bucket).toBe("month");
+    expect(pages().period({ kind: "all" }, "classic-ranked", W20)?.firstDay).toBe("2026-10-05");
+    expect(pages().period({ kind: "all" }, "classic-ranked", W20)?.buckets.map((b) => b.stats.matches)).toEqual([1, 0, 0]);
+    expect(pages().period({ kind: "all" }, "classic-ranked", W20)?.bucket).toBe("month");
+  });
+
+  describe("chance range", () => {
+    const OCT = { kind: "month", day: "2026-10-01" } as const;
+    function seeded() {
+      const { play } = seed();
+      // 10 in September (all reach back into a window of 20), then 20 in October, alternating.
+      for (let i = 0; i < 10; i++) play(`S${String(i)}`, t(9, 10 + i, 12), { won: i % 2 === 0 });
+      for (let i = 0; i < 20; i++) play(`O${String(i)}`, t(10, 5 + i, 12), { won: i % 2 === 0 });
+      const logger = memoryLogger();
+      return { logger, p: createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) }) };
+    }
+
+    test("win %: over the rolling windows' matches, reach-back included; logged with the read's time", () => {
+      const { p, logger } = seeded();
+      const r = p.range(OCT, "classic", 20, "win");
+      expect(r?.n).toBe(30);
+      expect(r?.lo).toBeLessThan(0.5);
+      expect(r?.hi).toBeGreaterThan(0.5);
+      const line = logger.lines.find((l) => l.event === "range");
+      expect(line?.fields).toMatchObject({ metric: "win", window: 20, matches: 30, points: 11 });
+      expect(2 * Number(line?.fields.halfWidth)).toBeCloseTo((r?.hi ?? 0) - (r?.lo ?? 0), 9);
+      expect(typeof line?.fields.ms).toBe("number");
+      expect(typeof line?.fields.readMs).toBe("number");
+    });
+
+    test("a per-game stat counts each match's own value; every match the same gives none", () => {
+      const { p } = seeded();
+      // The fixture's row scores 1 goal from 2 shots every match: no spread in goals...
+      expect(p.range(OCT, "classic", 20, "goals")).toBeNull();
+      // ...nor in shooting %, at 50% in every match.
+      expect(p.range(OCT, "classic", 20, "shooting")).toBeNull();
+      const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
+      for (let i = 0; i < 20; i++) writer.save(record(`G${String(i)}`, t(10, 5 + i, 18), { players: [player(ME, 0, { goals: i % 3 }), player(THEM, 1)] }, { endedAt: t(10, 5 + i, 18, 5) }));
+      const g = p.range(OCT, "classic", 20, "goals");
+      expect(g?.n).toBe(50);
+      expect(g?.hi).toBeGreaterThan(1);
+    });
+
+    test("none without a full window, and none for an unknown season", () => {
+      const { p, logger } = seeded();
+      expect(p.range({ kind: "month", day: "2026-09-01" }, "classic", 20, "win")).toBeNull();
+      expect(logger.lines.find((l) => l.event === "range")?.fields).toMatchObject({ points: 0, halfWidth: null });
+      expect(p.range({ kind: "season", id: 99 }, "classic", 20, "win")).toBeNull();
+      expect(logger.lines.filter((l) => l.event === "range").at(-1)?.fields).toMatchObject({ skipped: "unknown_season" });
+    });
+
+    test("a per-game stat over mixed team sizes has none, as the page shows none; a rate still has one", () => {
+      const { p, logger } = seeded();
+      const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
+      for (let i = 0; i < 20; i++) writer.save(record(`G${String(i)}`, t(10, 5 + i, 18), { players: [player(ME, 0, { goals: i % 3 }), player(THEM, 1)] }, { endedAt: t(10, 5 + i, 18, 5) }));
+      expect(p.range(OCT, "classic", 20, "goals")).not.toBeNull();
+      play2v2(t(10, 26, 12));
+      expect(p.range(OCT, "classic", 20, "goals")).toBeNull();
+      expect(logger.lines.filter((l) => l.event === "range").at(-1)?.fields).toMatchObject({ metric: "goals", skipped: "team_sizes" });
+      expect(p.range(OCT, "classic", 20, "win")).not.toBeNull();
+      function play2v2(at: number) {
+        writer.save(record("D", at, {}, { endedAt: at + 5 * MIN, playlistId: CASUAL }));
+      }
+    });
+
+    test("over the same sequence as the line: the filter and the teammate apply to the reach-back too", () => {
+      const { p } = seeded();
+      expect(p.range(OCT, "classic-casual", 20, "win")).toBeNull();
+      expect(p.period(OCT, "classic", 20)?.rolling).toHaveLength(11);
+    });
+  });
+
+  test("the window: auto fits the period's own matches under the filter, a picked one stands; served and logged", () => {
+    const { play } = seed();
+    // 150 Classic matches in October (5 a day for 30 days), one outside the filter, and 40 in September to reach back.
+    for (let d = 1; d <= 30; d++) for (let h = 0; h < 5; h++) play(`O${String(d)}-${String(h)}`, t(10, d, 2 * h + 10));
+    play("C", t(10, 31, 10), { playlistId: DUEL });
+    for (let i = 0; i < 40; i++) play(`S${String(i)}`, t(9, 1 + Math.floor(i / 2), 2 * (i % 2) + 10));
+    const logger = memoryLogger();
+    const p = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) });
+    const october = { kind: "month", day: "2026-10-01" } as const;
+    const auto = p.period(october, "classic", "auto");
+    expect(auto?.window).toBe(30);
+    expect(auto?.rolling[0]?.stats.matches).toBe(30);
+    expect(logger.lines.filter((l) => l.event === "window").map((l) => l.fields)).toEqual([{ asked: "auto", used: 30, matches: 150 }]);
+    expect(p.period(october, "classic", 100)?.window).toBe(100);
+    // 40 in September: under 150, so the smallest.
+    expect(p.period({ kind: "month", day: "2026-09-01" }, "classic", "auto")?.window).toBe(20);
   });
 
   test("rolling points: the first window reaches back before the period, played and under the filter", () => {
@@ -404,21 +500,21 @@ describe("match detail, periods and seasons", () => {
     watch("W", t(9, 26, 12)); // spectated: not counted
     play("O1", t(10, 5, 12), { won: false });
     play("O2", t(10, 6, 12), { won: false });
-    const { rolling } = pages().period({ kind: "month", day: "2026-10-01" }, "classic-ranked", ROLLING_WINDOW) ?? { rolling: [] };
+    const { rolling } = pages().period({ kind: "month", day: "2026-10-01" }, "classic-ranked", W20) ?? { rolling: [] };
     expect(rolling.map((p) => [p.n, p.startedAt, p.stats.matches, p.stats.wins])).toEqual([
       [1, t(10, 5, 12), 20, 19],
       [2, t(10, 6, 12), 20, 18],
     ]);
-    expect(pages().period({ kind: "month", day: "2026-10-01" }, "classic-casual", ROLLING_WINDOW)?.rolling).toEqual([]);
+    expect(pages().period({ kind: "month", day: "2026-10-01" }, "classic-casual", W20)?.rolling).toEqual([]);
   });
 
-  test("the rolling window size comes from the caller: with 5 and nothing before, the first point is match 5", () => {
+  test("the rolling window size comes from the caller: with 20 and nothing before, the first point is match 20", () => {
     const { play, pages } = seed();
-    for (let d = 1; d <= 6; d++) play(`M${String(d)}`, t(10, d, 12), { won: d % 2 === 0 });
-    const { rolling } = pages().period({ kind: "month", day: "2026-10-01" }, "classic-ranked", 5) ?? { rolling: [] };
+    for (let d = 1; d <= 21; d++) play(`M${String(d)}`, t(10, d, 12), { won: d % 2 === 0 || d === 21 });
+    const { rolling } = pages().period({ kind: "month", day: "2026-10-01" }, "classic-ranked", W20) ?? { rolling: [] };
     expect(rolling.map((p) => [p.n, p.stats.matches, p.stats.wins])).toEqual([
-      [5, 5, 2],
-      [6, 5, 3],
+      [20, 20, 10],
+      [21, 20, 11],
     ]);
   });
 
@@ -431,12 +527,12 @@ describe("match detail, periods and seasons", () => {
     play("Y", t(10, 10, 12));
     play("Z1", t(10, 20, 3, 40)); // only its tail falls on the 20th
     play("Z2", t(10, 20, 4, 5));
-    const period = pages().period({ kind: "month", day: "2026-10-01" }, "classic-ranked", ROLLING_WINDOW);
+    const period = pages().period({ kind: "month", day: "2026-10-01" }, "classic-ranked", W20);
     const session = (day: string) => period?.buckets.find((b) => b.day === day)?.session;
     expect([session("2026-10-09"), session("2026-10-10"), session("2026-10-19"), session("2026-10-20")]).toEqual(["X1", "Y", "Z1", "Z1"]);
     expect(session("2026-10-11")).toBeNull();
-    expect(pages().period({ kind: "month", day: "2026-10-01" }, "classic-casual", ROLLING_WINDOW)?.buckets.find((b) => b.day === "2026-10-10")?.session).toBe("K");
-    expect(pages().period({ kind: "this_year" }, "classic-ranked", ROLLING_WINDOW)?.buckets.every((b) => b.session === null)).toBe(true);
+    expect(pages().period({ kind: "month", day: "2026-10-01" }, "classic-casual", W20)?.buckets.find((b) => b.day === "2026-10-10")?.session).toBe("K");
+    expect(pages().period({ kind: "this_year" }, "classic-ranked", W20)?.buckets.every((b) => b.session === null)).toBe(true);
   });
 
   test("played days: per local day under the filter; the first day and total ignore it", () => {
@@ -460,7 +556,7 @@ describe("match detail, periods and seasons", () => {
 
   test("an unknown season is null; seasons are listed", () => {
     const { pages } = seed();
-    expect(pages().period({ kind: "season", id: 99 }, "classic", ROLLING_WINDOW)).toBeNull();
+    expect(pages().period({ kind: "season", id: 99 }, "classic", W20)).toBeNull();
     expect(pages().seasons().map((s) => s.name)).toEqual(["S22", "S23", "S24"]);
   });
 
@@ -487,7 +583,7 @@ describe("Clutch on the period", () => {
     writer.save(comeback("B", t(10, 10, 10, 10)));
     writer.save(record("J", t(10, 10, 10, 20), {}, { endedAt: t(10, 10, 10, 25), scoreTeam0: 2 })); // joined: goals ≠ score
     writer.save(record("C", t(10, 12, 10), {}, { endedAt: t(10, 12, 10, 5), playlistId: CASUAL }));
-    const clutch = pages.period(MONTH, "classic", ROLLING_WINDOW)?.clutch;
+    const clutch = pages.period(MONTH, "classic", W20)?.clutch;
     expect(clutch).toMatchObject({ matches: 4, skippedOrder: 1, scoredFirst: { w: 2, l: 0 }, concededFirst: { w: 1, l: 0 }, comebacks: { n: 1, of: 1 } });
     expect(clutch?.best).toEqual({ guid: "B", startedAt: t(10, 10, 10, 10), score: "3–2", at: "0–2", by: 2, sessionKey: "A" });
     expect(clutch?.worst).toBeNull();
@@ -501,7 +597,7 @@ describe("Clutch on the period", () => {
       lateScored: 0,
       lateConceded: 0,
     });
-    expect(pages.period(MONTH, "classic-casual", ROLLING_WINDOW)?.clutch?.matches).toBe(1);
+    expect(pages.period(MONTH, "classic-casual", W20)?.clutch?.matches).toBe(1);
   });
 
   test("the goal-clock stats come with the period, and a match with an unclocked goal is logged as skipped", () => {
@@ -513,7 +609,7 @@ describe("Clutch on the period", () => {
     const goals = [goal(1, THEM, at(200)), goal(0, ME, at(190)), goal(0, ME, at(12))];
     writer.save(record("L", t(10, 10, 10), { goals }, { endedAt: t(10, 10, 10, 5), scoreTeam0: 2, scoreTeam1: 1 }));
     writer.save(record("U", t(10, 10, 10, 10), { goals: [goal(0, ME, { clock: null })] }, { endedAt: t(10, 10, 10, 15), scoreTeam0: 1, scoreTeam1: 0 }));
-    const clutch = pages.period(MONTH, "classic", ROLLING_WINDOW)?.clutch;
+    const clutch = pages.period(MONTH, "classic", W20)?.clutch;
     expect(clutch?.skippedClock).toBe(1);
     expect(clutch?.clock).toEqual({ matches: 1, lateScored: 1, lateConceded: 0, yourGoals: 2, theirGoals: 1, answeredByThem: 0, answeredByYou: 1, lateWinners: { w: 1, l: 0 } });
     expect(logger.lines.find((l) => l.event === "clutch")?.fields).toMatchObject({ clockMatches: 1, skippedClock: 1, skippedClockGuids: ["U"], lateScored: 1, lateConceded: 0 });
@@ -523,7 +619,7 @@ describe("Clutch on the period", () => {
     const { pages } = seed();
     const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
     writer.save(comeback("P", t(10, 10, 10), 6));
-    const v = pages().period(MONTH, "private", ROLLING_WINDOW);
+    const v = pages().period(MONTH, "private", W20);
     expect(v?.aggregate.matches).toBe(1);
     expect(v?.clutch).toBeNull();
   });
@@ -544,9 +640,9 @@ describe("Demos near goals on the period", () => {
     writer.save(record("A", t(10, 10, 10), { goals, demos }, { endedAt: t(10, 10, 10, 5) }));
     writer.save(record("S", t(10, 10, 10, 10), { goals, demos, players: [player(ME, 0, { teamsSeen: 3 }), player(THEM, 1)] }, { endedAt: t(10, 10, 10, 15) }));
     writer.save(record("C", t(10, 12, 10), { goals, demos: [demo(ME, THEM, 201, 0)] }, { endedAt: t(10, 12, 10, 5), playlistId: CASUAL }));
-    expect(pages.period(MONTH, "classic-ranked", ROLLING_WINDOW)?.demos).toEqual({ yourDemos: 1, nearScored: 1, demoed: 2, nearConceded: 1 });
+    expect(pages.period(MONTH, "classic-ranked", W20)?.demos).toEqual({ yourDemos: 1, nearScored: 1, demoed: 2, nearConceded: 1 });
     expect(logger.lines.find((l) => l.event === "demos")?.fields).toEqual({ yourDemos: 1, nearScored: 1, demoed: 2, nearConceded: 1, skippedSwitched: 1, skippedGoalsPlaced: 0, skippedClock: 0, skippedGuids: ["S"] });
-    expect(pages.period(MONTH, "classic", ROLLING_WINDOW)?.demos).toEqual({ yourDemos: 2, nearScored: 2, demoed: 2, nearConceded: 1 });
+    expect(pages.period(MONTH, "classic", W20)?.demos).toEqual({ yourDemos: 2, nearScored: 2, demoed: 2, nearConceded: 1 });
   });
 
   test("a period with no demo of yours either way has none", () => {
@@ -554,7 +650,7 @@ describe("Demos near goals on the period", () => {
     play("P", t(10, 10, 10));
     const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
     writer.save(record("O", t(10, 11, 10), { demos: [demo(THEM, "Epic|x|0", 120, 0)] }, { endedAt: t(10, 11, 10, 5) }));
-    const v = pages().period(MONTH, "classic-ranked", ROLLING_WINDOW);
+    const v = pages().period(MONTH, "classic-ranked", W20);
     expect(v?.aggregate.matches).toBe(2);
     expect(v?.demos).toBeNull();
   });
@@ -597,10 +693,10 @@ describe("Tilt on the period", () => {
     play("A", t(10, 10, 3, 40), true);
     play("B", t(10, 10, 3, 50), true);
     play("C", t(10, 10, 4, 0), false);
-    const day9 = pages.period(DAY9, "classic", ROLLING_WINDOW)?.tilt;
+    const day9 = pages.period(DAY9, "classic", W20)?.tilt;
     expect(day9).toEqual({ games: [wl(2, 0), ZERO, ZERO, ZERO], streaks: [wl(1, 0), ZERO, ZERO, ZERO], sessions: 1, endedOnLoss: 1 });
     // C is game 3 and comes after a win, though A and B are outside the day.
-    const day10 = pages.period(DAY10, "classic", ROLLING_WINDOW)?.tilt;
+    const day10 = pages.period(DAY10, "classic", W20)?.tilt;
     expect(day10).toEqual({ games: [wl(0, 1), ZERO, ZERO, ZERO], streaks: [wl(0, 1), ZERO, ZERO, ZERO], sessions: 1, endedOnLoss: 1 });
   });
 
@@ -609,7 +705,7 @@ describe("Tilt on the period", () => {
     play("A", t(10, 10, 10, 0), false, CASUAL);
     play("B", t(10, 10, 10, 10), false);
     play("C", t(10, 10, 10, 20), true);
-    const tilt = pages.period(MONTH, "classic-ranked", ROLLING_WINDOW)?.tilt;
+    const tilt = pages.period(MONTH, "classic-ranked", W20)?.tilt;
     expect(tilt?.games).toEqual([wl(1, 1), ZERO, ZERO, ZERO]);
     expect(tilt?.streaks).toEqual([ZERO, wl(0, 1), wl(1, 0), ZERO]);
   });
@@ -621,17 +717,17 @@ describe("Tilt on the period", () => {
     watch("W", t(10, 10, 10, 20));
     play("A", t(10, 10, 10, 30), false);
     play("B", t(10, 10, 10, 40), true);
-    const tilt = pages.period(MONTH, "classic", ROLLING_WINDOW)?.tilt;
+    const tilt = pages.period(MONTH, "classic", W20)?.tilt;
     expect(tilt?.games).toEqual([wl(1, 1), ZERO, ZERO, ZERO]);
     expect(tilt?.streaks).toEqual([ZERO, wl(1, 0), ZERO, ZERO]);
-    expect(pages.period(MONTH, "private", ROLLING_WINDOW)?.tilt).toBeNull();
+    expect(pages.period(MONTH, "private", W20)?.tilt).toBeNull();
   });
 
   test("ended on a loss counts only sessions with a match of the pick in the period", () => {
     const { play, pages } = setup();
     play("X", t(10, 10, 10, 0), false, HOOPS);
     play("Y", t(10, 12, 10, 0), true);
-    const tilt = pages.period(MONTH, "classic", ROLLING_WINDOW)?.tilt;
+    const tilt = pages.period(MONTH, "classic", W20)?.tilt;
     expect([tilt?.sessions, tilt?.endedOnLoss]).toEqual([1, 0]);
   });
 
@@ -639,7 +735,7 @@ describe("Tilt on the period", () => {
     const { play, pages } = setup();
     play("A", t(10, 10, 10, 0), true);
     play("B", t(10, 10, 10, 10), false, DUEL);
-    const tilt = pages.period(MONTH, "classic", ROLLING_WINDOW)?.tilt;
+    const tilt = pages.period(MONTH, "classic", W20)?.tilt;
     expect(tilt).toEqual({ games: [wl(1, 0), ZERO, ZERO, ZERO], streaks: [ZERO, ZERO, ZERO, ZERO], sessions: 1, endedOnLoss: 1 });
   });
 
@@ -648,7 +744,7 @@ describe("Tilt on the period", () => {
     addFriend(SAM);
     play("A", t(10, 10, 10, 0), true, RANKED, [SAM]);
     play("B", t(10, 12, 10, 0), false);
-    const tilt = pages.period(MONTH, "classic", ROLLING_WINDOW, { friends: [SAM] })?.tilt;
+    const tilt = pages.period(MONTH, "classic", W20, { friends: [SAM] })?.tilt;
     expect([tilt?.sessions, tilt?.endedOnLoss]).toEqual([1, 0]);
   });
 
@@ -657,10 +753,10 @@ describe("Tilt on the period", () => {
     play("T", t(10, 10, 10, 0), false, TOURNAMENT);
     play("A", t(10, 10, 10, 10), true);
     play("H", t(10, 10, 10, 20), true, HOOPS);
-    const classic = pages.period(MONTH, "classic", ROLLING_WINDOW)?.tilt;
+    const classic = pages.period(MONTH, "classic", W20)?.tilt;
     expect(classic?.games).toEqual([wl(1, 0), ZERO, ZERO, ZERO]);
     expect(classic?.streaks).toEqual([ZERO, wl(1, 0), ZERO, ZERO]);
-    const extra = pages.period(MONTH, "extra", ROLLING_WINDOW)?.tilt;
+    const extra = pages.period(MONTH, "extra", W20)?.tilt;
     expect(extra?.games).toEqual([wl(1, 0), ZERO, ZERO, ZERO]);
     expect(extra?.streaks).toEqual([wl(1, 0), ZERO, ZERO, ZERO]);
   });
@@ -670,7 +766,7 @@ describe("Tilt on the period", () => {
     play("A", t(10, 10, 10, 0), false);
     play("N", t(10, 12, 10, 0), null);
     play("B", t(10, 12, 10, 10), false);
-    const tilt = pages.period(MONTH, "classic", ROLLING_WINDOW)?.tilt;
+    const tilt = pages.period(MONTH, "classic", W20)?.tilt;
     expect(tilt?.games).toEqual([wl(0, 2), ZERO, ZERO, ZERO]);
     expect([tilt?.sessions, tilt?.endedOnLoss]).toEqual([1, 1]);
     expect(logger.lines.find((l) => l.event === "tilt")?.fields).toEqual({ matches: 2, sessions: 1, endedOnLoss: 1, noResult: 1 });
@@ -783,17 +879,36 @@ describe("the teammate filter", () => {
     expect(pages().sessionDetail("A", "private")?.contribution).toBeNull();
   });
 
+  test("playlists shown: the period's playlists under the teammate filter, not just the playlist filter", () => {
+    const { play, pages } = seedWith();
+    addFriend(SAM);
+    play("A", t(10, 10, 10), [[SAM, 0]], { playlistId: CASUAL });
+    play("B", t(10, 10, 12), [], { playlistId: RANKED });
+    const month = { kind: "month", day: "2026-10-01" } as const;
+    // Dropping the only 3v3 leaves one team size; the picker's list still has both.
+    expect(pages().period(month, "classic", W20, sam)).toMatchObject({ playlistsShown: [CASUAL], playlistsPresent: [CASUAL, RANKED] });
+  });
+
+  test("rolling windows hold only the matches with them", () => {
+    const { play, pages } = seedWith();
+    addFriend(SAM);
+    for (let d = 1; d <= 20; d++) play(`S${String(d)}`, t(10, d, 12), [[SAM, 0]]);
+    play("X", t(10, 21, 12));
+    const n = (who: typeof sam | "anyone") => pages().period({ kind: "month", day: "2026-10-01" }, "classic", W20, who)?.rolling.map((r) => r.n);
+    expect(n(sam)).toEqual([20]);
+    expect(n("anyone")).toEqual([20, 21]);
+  });
+
   test("period and rolling follow it; played days' first day and total don't", () => {
     const { play, pages } = seedWith();
     addFriend(SAM);
     play("A", t(10, 10, 10), [[SAM, 0]]);
     play("B", t(10, 10, 12));
     play("C", t(10, 11, 12), [[SAM, 0]], { won: false });
-    const v = pages().period({ kind: "month", day: "2026-10-01" }, "classic", 2, sam);
+    const v = pages().period({ kind: "month", day: "2026-10-01" }, "classic", W20, sam);
     expect(v?.aggregate).toMatchObject({ matches: 2, wins: 1, losses: 1 });
     expect(v?.clutch?.matches).toBe(2);
     expect(v?.sessions).toBe(2);
-    expect(v?.rolling.map((r) => r.n)).toEqual([2]);
     expect(pages().playedDays(2026, "classic", sam)).toEqual({
       days: [
         { day: "2026-10-10", matches: 1 },

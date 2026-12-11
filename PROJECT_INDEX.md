@@ -28,7 +28,9 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   `definitions.ts` renders the doc; `query/`: `read.ts` match records for pages with "you"
   joined (its `account` option narrows every match read to one id's matches; `ids.ts` `effectiveAccount` gives it
   from the `account` setting), `sessions.ts` session cutting, `aggregate.ts` stats and the 30-day baseline; `api/`: the
-  dashboard API mounted on the host: `index.ts` routes and writes, `pages.ts` composes each page,
+  dashboard API mounted on the host: `index.ts` routes and writes, `pages.ts` composes each page
+  (`periodMatches` is the Trends period's match selection, shared by the period and `GET /api/range`, the By match
+  line's chance range on demand),
   `events.ts` SSE (`status`, `match_ended`, `session_break`, `records_recomputed`), `router.ts` (a `quiet` route
   logs no 2xx request lines), `static.ts` built web app (every file `Cache-Control: no-cache`); `remarks/`: the recap headline,
   `copy.ts` line pool, `triggers.ts` mood and quip triggers (mood bands by the two-proportion z), `pick.ts` the pure picker, `store.ts`
@@ -84,7 +86,9 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   close/mid/long, `clutch.ts` Clutch's counted matches, goal order, comebacks, the goal clock (late goals, goals answered,
   late winners) and the period's stats (Trends, the recap's match cards and the remarks share it), `tilt.ts` Tilt's session game number and streak buckets
   and verdict (the server counts, the web reads the verdict), `noise.ts` the house noise method (Wilson, the two z tests
-  with the small-baseline guard, tiers and their constants; Recap's "What stood out" and Tilt read it), `periods.ts` local days and periods, `playlist-filter.ts` filter values and scope predicates, `accounts.ts` which account the dashboard shows (server and picker share
+  with the small-baseline guard, tiers and their constants; Recap's "What stood out", Tilt and the Trends tiles read it), `random.ts` the seeded RNG
+  and shuffle, `trends.ts` the Trends stats, `rangePair`/`chanceRange` (a By match line's chance range by seeded
+  shuffles) and `autoWindow` (the By match window under Auto; the `trendsWindow` setting is picked on the chart), `periods.ts` local days and periods, `playlist-filter.ts` filter values and scope predicates, `accounts.ts` which account the dashboard shows (server and picker share
   it), `schemas/` API params
   and response shapes),
   `scripts/` (standalone `capture.ts`; `make-icons.ts` packs `src/web/assets/icon.svg` and
@@ -190,6 +194,12 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/plans/2026-12-10-wp3-trends-tiers.md`: stats honesty WP3, Trends on the noise tiers: tiles against the previous
+  period, a button card's tier sentence as `aria-describedby`, the team-size note (`playlistsShown`), the chance range on
+  every By match line (A5 measurement; per-game over one team size only), the Auto window on the chart (the period's
+  `window`); rules `trends_tiers`, `chance_range`, `rolling_window`. Review log inside (3 rounds).
+- `docs/reviews/2026-12-11-wp3-trends-tiers.md`: stats honesty WP3 review summary (3 rounds; duel ranges, the range
+  kept out of cache invalidation by the user's pick; three Watch list items).
 - `docs/plans/2026-12-10-wp2-recap-tiers.md`: stats honesty WP2, Recap on the noise tiers: Win % and Shooting % by the
   two-proportion z, per-game cards on their own tier (no cap), the CE tier pill (`TierPill`), shared `logic/tiers.ts`
   (`Judged`, the tier sentences) for WP3 and WP4; mood bands at z 1 and 2.5 with a `fresh` set for a thin baseline,

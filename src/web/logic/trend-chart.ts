@@ -2,13 +2,15 @@
 // bucket, or By match as a rolling average) and the W/L bars with where each bucket opens. Both are
 // laid out at the measured pixel width, so axis text keeps its size on a phone.
 import { dayOf, dayStart, monthOf, type Season } from "../../shared/periods";
-import type { PeriodView } from "../../shared/schemas/responses";
-import type { BucketKind } from "../../shared/trends";
+import { teamSizesOf } from "../../shared/playlists";
+import type { PeriodView, RangeView } from "../../shared/schemas/responses";
+import { isRateMetric, RANGE_COVERAGE, type BucketKind } from "../../shared/trends";
 import { dayLabel, monthLabel, plural, shortDayLabel, shortMonthLabel } from "./format";
 import { recapPath } from "./recap";
-import { FEW, metricMatches, metricValue, patchTrends, polyline, rawValue, trendsPath, type MetricId, type TrendsState, type XAsk, type XMode } from "./trends";
+import { formatMetric, metricMatches, metricValue, patchTrends, polyline, rawValue, trendsPath, type MetricId, type TrendsState, type XAsk, type XMode } from "./trends";
 
-export { FEW };
+/** Under this many matches a bucket's value swings on one game, so its chart dot is hollow. */
+export const FEW = 3;
 
 type ViewBucket = PeriodView["buckets"][number];
 interface Box {
@@ -44,10 +46,26 @@ export const autoNote = (withData: number, kind: BucketKind, window: number): st
 /** The big chart's heading after the metric: "per day", or "rolling 20 matches". */
 export const modeText = (mode: XMode, kind: BucketKind, window: number): string => (mode === "match" ? `rolling ${String(window)} matches` : `per ${kind}`);
 
-/** What the passive chart says to a screen reader: its numbers are the tiles'. */
-export function chartSummary(metric: string, mode: XMode, kind: BucketKind, window: number, points: number, avg: string | null): string {
+/** What the passive chart says to a screen reader: its numbers are the tiles', then the chance range's. */
+export function chartSummary(metric: string, mode: XMode, kind: BucketKind, window: number, points: number, avg: string | null, range: { text: string; n: number } | null = null): string {
   const over = mode === "match" ? `over ${plural(points, "match", "matches")}` : `over ${plural(points, kind)}`;
-  return `${metric} ${modeText(mode, kind, window)} ${over}${avg === null ? "" : `; period average ${avg}`}`;
+  const chance = range === null ? "" : `; chance range ${range.text} over ${plural(range.n, "match", "matches")}`;
+  return `${metric} ${modeText(mode, kind, window)} ${over}${avg === null ? "" : `; period average ${avg}`}${chance}`;
+}
+
+type Range = NonNullable<RangeView>;
+
+/** The chance range in the metric's own format, a rate's % said once: "23–74%", "0.26–2.65". */
+export function rangeText(metric: MetricId, { lo, hi }: Range): string {
+  const unit = isRateMetric(metric) ? "%" : "";
+  const bare = (v: number) => formatMetric(metric, v).replace(/%$/, "");
+  return `${bare(lo)}–${bare(hi)}${unit}`;
+}
+
+/** The key entry's hover text: what the range is, and what a line inside or past it says. */
+export function rangeTitle(metric: MetricId, { lo, hi, n }: Range): string {
+  const times = Math.round(RANGE_COVERAGE * 100);
+  return `Chance range: if these ${plural(n, "match", "matches")} came in a random order, the line would stay between ${formatMetric(metric, lo)} and ${formatMetric(metric, hi)} ${String(times)} times in 100. A rise or dip inside it may be chance alone; one past it likely means something changed.`;
 }
 
 export function bucketLabel(day: string, kind: BucketKind, locale?: string): string {
@@ -108,6 +126,8 @@ export interface LineGeometry {
   columns: { x: number; w: number; i: number }[];
   /** Point `i`'s x. */
   xOf: (i: number) => number;
+  /** A value's y, on the line's scale. */
+  yOf: (v: number) => number;
   plot: { left: number; right: number; top: number; bottom: number };
 }
 
@@ -185,8 +205,19 @@ export function lineGeometry(
     })),
     columns,
     xOf: x,
+    yOf: y,
     plot,
   };
+}
+
+/**
+ * The chance range's band on the line's own scale, clipped to the plot: the scale stays fitted to the line, so a
+ * range wider than the line's swings runs off the plot (the key states its ends). Null when none of it is on the plot.
+ */
+export function bandGeometry({ lo, hi }: { lo: number; hi: number }, g: Pick<LineGeometry, "yOf" | "plot">): { y: number; h: number } | null {
+  const y = Math.max(g.plot.top, g.yOf(hi));
+  const h = Math.min(g.plot.bottom, g.yOf(lo)) - y;
+  return h > 0 ? { y, h } : null;
 }
 
 /**
@@ -300,4 +331,22 @@ export function wlRecord(b: ViewBucket, kind: BucketKind, locale?: string): stri
 
 export function wlLabel(b: ViewBucket, kind: BucketKind, locale?: string): string {
   return `${wlRecord(b, kind, locale)}. ${kind === "day" ? "Open its recap." : `Open that ${kind}.`}`;
+}
+
+const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+/**
+ * The per-game line's caveat when its matches mix team sizes (Doubles with Standard, or Quads with Snow Day under
+ * Extra): those run different per-game numbers, so the mix moves the line as much as form does. None on a rate.
+ * It sees only the period's matches: a By match window reaching back before the period into another size goes
+ * unnoted, a rare gap on at most a window's tail.
+ */
+export function teamSizeNote(metric: MetricId, playlistIds: readonly number[], mode: XMode = "date"): string | null {
+  if (isRateMetric(metric)) return null;
+  const sizes = teamSizesOf(playlistIds);
+  if (sizes.length < 2) return null;
+  const mix = AND.format(sizes.map((s) => `${String(s)}v${String(s)}`));
+  // By match is where the chance range would draw, and it doesn't on a mix (rangeShown), so the note says why.
+  const pick = mode === "match" ? "Pick one playlist to compare like with like and to see the line's chance range." : "Pick one playlist to compare like with like.";
+  return `These matches mix ${mix}, which run different per-game numbers, so the mix moves this line as well as your form. ${pick}`;
 }

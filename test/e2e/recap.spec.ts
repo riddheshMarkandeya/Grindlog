@@ -6,6 +6,7 @@ import type { Page } from "@playwright/test";
 import { dropdown, pick } from "./dropdown";
 import { expect, test } from "./fixtures";
 import { indPos, topOf } from "./indicator";
+import { pillClashes } from "./pills";
 
 const THEMES = ["carbon", "slate", "oled"] as const;
 const bug = (page: Page, name: string) => page.getByRole("img", { name, exact: true });
@@ -219,26 +220,7 @@ test("at 320px each edge pill sits on its card's border, clear of every word in 
   await page.setViewportSize({ width: 320, height: 900 });
   await page.goto("/recap/e2e-long-00");
   await expect(page.getByText("▲ higher", { exact: true }).first()).toBeVisible();
-  // Glyph boxes, not line boxes: the pill may sit in a line's leading but never on a word.
-  const clashes = await page.evaluate<{ n: number; out: string[] }>(`(() => {
-    const out = [];
-    const pills = [...document.querySelectorAll("[aria-hidden='true'][title]")].filter((el) => getComputedStyle(el.parentElement).position === "absolute");
-    for (const pill of pills) {
-      const p = pill.getBoundingClientRect();
-      if (p.left < 0 || p.right > document.documentElement.clientWidth) out.push("off-screen: " + pill.title);
-      const card = pill.parentElement.offsetParent;
-      const walker = document.createTreeWalker(card, NodeFilter.SHOW_TEXT);
-      for (let t = walker.nextNode(); t; t = walker.nextNode()) {
-        if (pill.contains(t) || t.parentElement.closest(".visually-hidden") || !t.textContent.trim()) continue;
-        const range = document.createRange();
-        range.selectNodeContents(t);
-        for (const r of range.getClientRects()) {
-          if (r.left < p.right && r.right > p.left && r.top < p.bottom && r.bottom > p.top) out.push(pill.textContent + " over " + t.textContent.trim());
-        }
-      }
-    }
-    return { n: pills.length, out };
-  })()`);
+  const clashes = await pillClashes(page);
   expect(clashes.n).toBeGreaterThan(5);
   expect(clashes.out).toEqual([]);
 });

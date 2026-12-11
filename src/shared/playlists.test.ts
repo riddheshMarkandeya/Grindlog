@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { PLAYLISTS, TIMELINE_PLAYLISTS, isMapped, playlistInfo, type PlaylistScope } from "./playlists";
+import { PLAYLISTS, TIMELINE_PLAYLISTS, isMapped, playlistInfo, teamSizesOf, type PlaylistScope } from "./playlists";
 
 describe("playlistInfo", () => {
   test("known ids", () => {
@@ -69,5 +69,25 @@ describe("TIMELINE_PLAYLISTS", () => {
   test("the standard soccar playlists and Honor Duel, each a known playlist", () => {
     expect([...TIMELINE_PLAYLISTS].sort((a, b) => a - b)).toEqual([1, 2, 3, 4, 10, 11, 12, 13, 34, 53]);
     for (const id of TIMELINE_PLAYLISTS) expect(PLAYLISTS[id]).toBeDefined();
+  });
+});
+
+describe("teamSizesOf", () => {
+  test("the distinct team sizes, smallest first", () => {
+    expect(teamSizesOf([11, 13, 11, 2])).toEqual([2, 3]);
+    expect(teamSizesOf([11, 2])).toEqual([2]);
+    expect(teamSizesOf([12])).toEqual([3]);
+  });
+  test("Extra mixes sizes too: Hoops and Heatseeker are 2v2, Snow Day 3v3, Quads 4v4", () => {
+    expect(teamSizesOf([17, 63, 27])).toEqual([2]);
+    expect(teamSizesOf([17, 15])).toEqual([2, 3]);
+    expect(teamSizesOf([4, 18, 28, 23, 29, 30])).toEqual([3, 4]);
+  });
+  test("ids without a fixed size are left out", () => {
+    expect(teamSizesOf([6, 999])).toEqual([]);
+  });
+  test("duels are one size", () => {
+    expect(teamSizesOf([1, 10, 53])).toEqual([1]);
+    expect(teamSizesOf([])).toEqual([]);
   });
 });

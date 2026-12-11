@@ -17,6 +17,7 @@ import { ANSWER_SECONDS, LATE_SECONDS, SWING_MIN_GOALS } from "../../shared/clut
 import { DEMO_NEAR_SECONDS, REVENGE_MAX_SECONDS, REVENGE_MIN_SECONDS } from "../../shared/demos";
 import { FIRM_N, MIN_N, NOISE_Z, SESSION_MIN_N, STOOD_OUT_MAX } from "../../shared/noise";
 import { TILT_Z } from "../../shared/tilt";
+import { AUTO_FITS, RANGE_COVERAGE, RANGE_SEED, RANGE_SHUFFLES, WINDOWS } from "../../shared/trends";
 import { CLOSE_UNDER, LONG_FROM } from "../../shared/goal-range";
 import { AERIAL_MIN_Z, CORNER_MAX_XY_SUM, HARDEST_SHOT_MAX_KMH, THIRD_Y, WALL_MARGIN } from "../recorder/extras";
 import { CAR_SAMPLE_CAP_MS, TOUCH_MERGE_MS, WOODWORK_WINDOW_MS } from "../recorder/play";
@@ -93,6 +94,7 @@ const PLAN_DEMO_STATS = "docs/plans/2026-12-07-demo-stats.md";
 const PLAN_HONESTY_AUDIT = "docs/plans/2026-12-09-stats-honesty-audit.md";
 const PLAN_WP1_NOISE = "docs/plans/2026-12-09-wp1-noise-module.md";
 const PLAN_WP2_RECAP = "docs/plans/2026-12-10-wp2-recap-tiers.md";
+const PLAN_WP3_TRENDS = "docs/plans/2026-12-10-wp3-trends-tiers.md";
 
 const p = (column: string) => `match_players.${column}`;
 const m = (column: string) => `matches.${column}`;
@@ -1018,6 +1020,41 @@ export const RULES: readonly Rule[] = [
     version: 1,
     applied: "read",
     refs: [PLAN_HONESTY_AUDIT, PLAN_WP2_RECAP],
+  },
+  {
+    id: "trends_tiers",
+    area: "queries",
+    rule: "Each Trends tile shows its noise_tier against the previous period under the same filters: Win % (decided matches) and Shooting % (n = shots) by the two-proportion z with MIN_N on each side; per-game stats by the two-sample z with SESSION_MIN_N in the period and BASELINE_MIN_N in the previous period (Demos taken over each side's own matches with taken). No previous period, or one with no matches, shows no tier.",
+    constants: { MIN_N, SESSION_MIN_N, BASELINE_MIN_N, NOISE_Z },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09), row 6: the old ▲/▼ showed from 3 matches a period on a flat points or percent gap, so 2–1 against 1–2 read \"▲ 33 pts\", and every real week delta it checked was inside noise. Both periods carry noise, which the two-sample and two-proportion tests count; the floors are the ones Recap uses (noise_tier, recap_rates, stood_out).",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP3_TRENDS],
+  },
+  {
+    id: "chance_range",
+    area: "queries",
+    rule: "Trends' By match line, on any metric, shows a chance range: the pooled value over the windows' matches (the period's, plus the up to window − 1 before it that the first windows reach), as Σnum/Σden of each match's pair (win %: a win over a decided match; shooting %: goals over shots; a per-game stat: its value over 1; demos taken: taken over 1 where measured), ± the half-width that RANGE_COVERAGE of RANGE_SHUFFLES seeded shuffles of those matches keep their whole rolling line inside. The shuffles start from the pairs sorted, never the real order; windows that weigh nothing are skipped, as the line skips them; a point on the edge is inside. It stops at 0, and at 100% for the two rates. No range without a full window, or with every match that weighs in at the same ratio; a per-game stat (not the two rates) shows one only when the period's shown matches hold one team size.",
+    // The seed is pinned too: another one draws every range a little differently.
+    constants: { RANGE_SHUFFLES, RANGE_COVERAGE, RANGE_SEED },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09), M8: the rolling-20 win % line's range sat within what shuffled orders give, so its swings read as form when they're chance; a ±SE band would ignore the many overlapping points, so the range covers the whole line at once. 99% matches the house bar's z 2.5 (user's choice, 2026-12-10). WP3 on 422 real Classic matches, every metric: at 10,000 fresh shuffles 0.49–1.63% of random lines leave the range under the Auto windows, and down to 0.19% at window 20, where small whole-number stats tie the edge often (exits plus edge ties 0.69–3.08%); the edge counts as inside, erring toward 'may be chance' (user's choice, 2026-12-10). Goals and Shots left their ranges in 2 and 4 of 11 stepped Classic periods but never within Doubles or Standard alone, so the 2v2/3v3 mix drives them and per-game ranges need one team size. 28–32 ms per range on all time with the read.",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP3_TRENDS],
+  },
+  {
+    id: "rolling_window",
+    area: "queries",
+    rule: "Trends' By match line averages the last window matches at each point. The window is the one picked on the chart (one of the WINDOW_ constants), or under Auto (the default) the largest of them that the period's own matches under the filters hold AUTO_FITS times over, the smallest otherwise. The matches before the period that the first windows reach back to don't count toward the fit.",
+    // Pinned one per window: the registry's constants are numbers.
+    constants: { AUTO_FITS, ...Object.fromEntries(WINDOWS.map((w) => [`WINDOW_${String(w)}`, w])) },
+    checks: [],
+    evidence: "Under 20 a window's value swings on a match or two (window 10 already spans 0–100% win %), and a fixed 20 on all time draws a line whose chance range spans most of the chart (±41 win % points on 422 matches against ±25 at 50). Five windows' worth of matches keeps room for the line to move. The window moved from Settings onto the chart, and saved windows reset to Auto (user's choice, 2026-12-10).",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_WP3_TRENDS],
   },
 ];
 

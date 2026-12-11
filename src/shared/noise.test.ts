@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { NOISE_Z, tier, tToZ, twoProportionZ, twoSampleZ, wilson } from "./noise";
+import { mulberry32 } from "./random";
 
 describe("tier", () => {
   test("no z is too few to tell", () => {
@@ -79,17 +80,6 @@ describe("wilson", () => {
 
 // Calibration: how often the method flags when session and baseline come from the same distribution.
 // The normal tail past 2.5 is 1.24%; a method that flags much more often turns noise into highlights.
-
-/** Seeded PRNG, so the rates are the same on every run. */
-function mulberry32(seed: number): () => number {
-  let a = seed;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
 
 /** Knuth's Poisson sampler: fine for a small mean like goals a match. */
 function poisson(rand: () => number, mean: number): number {

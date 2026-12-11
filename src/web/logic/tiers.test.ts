@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { amountText, comparisonText, meanJudged, nText, pillTone, rateJudged, tierSentence, toneOf, vsAverage } from "./tiers";
+import { amountText, comparedSample, comparisonText, meanJudged, nText, pillTone, rateJudged, sampleOf, shootingJudged, tierSentence, toneOf, vsAverage, winJudged } from "./tiers";
+import { agg, none } from "./test-aggregate";
 
 const vs30 = { unit: "match", against: "30-day avg" } as const;
 const m30 = { against: "30-day avg", lowerIsBetter: false } as const;
@@ -140,5 +141,56 @@ describe("pillTone", () => {
     expect(pillTone(meanJudged({ mean: 1.5, n: 10 }, base, { ...m30, lowerIsBetter: true }))).toBe("down");
     expect(pillTone(meanJudged({ mean: 1.1, n: 10 }, base, m30))).toBeNull();
     expect(pillTone(meanJudged({ mean: 1.5, n: 4 }, base, m30))).toBeNull();
+  });
+});
+
+const A = "30-day avg";
+
+describe("winJudged", () => {
+  const base = agg({ matches: 100, wins: 50, losses: 50, winPct: 0.5 });
+  test("decided matches on both sides, against the 30-day win %", () => {
+    expect(winJudged(agg({ matches: 10, wins: 10, losses: 0, winPct: 1 }), base, A)).toMatchObject({ tier: "higher", n: 10, value: 1, avg: 0.5, unit: "match", rate: true, against: "30-day avg" });
+  });
+  test("too few under 10 decided matches, however many were played", () => {
+    expect(winJudged(agg({ matches: 12, wins: 5, losses: 4, noResult: 3 }), base, A)).toMatchObject({ tier: "few", few: "n", n: 9 });
+    expect(winJudged(agg({ matches: 10, wins: 7, losses: 3 }), agg({ matches: 12, wins: 5, losses: 4, noResult: 3 }), A)).toMatchObject({ tier: "few", few: "baseline" });
+  });
+  test("nothing to compare: no compared baseline, or no decided match in the session", () => {
+    expect(winJudged(agg({}), none, A)).toBeNull();
+    expect(winJudged(agg({ wins: 0, losses: 0, noResult: 4, winPct: null }), base, A)).toBeNull();
+  });
+});
+
+describe("shootingJudged", () => {
+  const base = agg({ matches: 30, totals: { ...agg({}).totals, goals: 30, shots: 100 } });
+  test("your goals over your shots, n = shots", () => {
+    expect(shootingJudged(agg({}), base, A)).toMatchObject({ tier: "usual", n: 10, value: 0.4, avg: 0.3, unit: "shot" });
+    expect(shootingJudged(agg({ totals: { ...agg({}).totals, goals: 2, shots: 9 } }), base, A)).toMatchObject({ tier: "few", few: "n", n: 9 });
+  });
+  test("nothing to compare: no compared baseline, or no shots", () => {
+    expect(shootingJudged(agg({}), none, A)).toBeNull();
+    expect(shootingJudged(agg({ totals: { ...agg({}).totals, goals: 0, shots: 0 }, shootingPct: null }), base, A)).toBeNull();
+  });
+});
+
+describe("against", () => {
+  test("names the baseline it was passed", () => {
+    const base = agg({ matches: 100, wins: 50, losses: 50, winPct: 0.5 });
+    expect(winJudged(agg({}), base, "previous period")?.against).toBe("previous period");
+    expect(shootingJudged(agg({}), base, "previous period")?.against).toBe("previous period");
+  });
+});
+
+describe("sampleOf and comparedSample", () => {
+  test("a stat's mean, SD and match count; demos taken over its own matches", () => {
+    expect(sampleOf(agg({}), "goals")).toEqual({ mean: 1, sd: 1, n: 4 });
+    expect(sampleOf(agg({}), "demosTaken")).toBeNull();
+    expect(sampleOf(agg({ demosTaken: { perGame: 1.5, sd: 0.8, matches: 3, total: 4.5, netPerGame: 0 } }), "demosTaken")).toEqual({ mean: 1.5, sd: 0.8, n: 3 });
+    expect(sampleOf(agg({ perGame: { ...agg({}).perGame, goals: null } }), "goals")).toBeNull();
+  });
+  test("a baseline under 10 of its own matches compares with nothing", () => {
+    expect(comparedSample({ mean: 1, sd: 1, n: 9 })).toBeNull();
+    expect(comparedSample({ mean: 1, sd: 1, n: 10 })).toEqual({ mean: 1, sd: 1, n: 10 });
+    expect(comparedSample(null)).toBeNull();
   });
 });

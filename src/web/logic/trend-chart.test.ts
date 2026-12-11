@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { dayStart, shiftDay, type Season } from "../../shared/periods";
 import type { PeriodView } from "../../shared/schemas/responses";
 import type { TrendStats } from "../../shared/trends";
-import { autoNote, bucketHref, bucketLabel, chartMode, chartSummary, LINE_PAD, modeText, linePoints, lineGeometry, seasonMarks, tweenPoints, wlEnds, wlGeometry, wlLabel, wlRecord, type LinePoint } from "./trend-chart";
+import { autoNote, bandGeometry, rangeText, rangeTitle, teamSizeNote, bucketHref, bucketLabel, chartMode, chartSummary, LINE_PAD, modeText, linePoints, lineGeometry, seasonMarks, tweenPoints, wlEnds, wlGeometry, wlLabel, wlRecord, type LinePoint } from "./trend-chart";
 import type { TrendsState } from "./trends";
 
 type ViewBucket = PeriodView["buckets"][number];
@@ -63,6 +63,19 @@ describe("labels", () => {
     expect(modeText("match", "day", 35)).toBe("rolling 35 matches");
     expect(chartSummary("Win %", "date", "day", 20, 30, "52%")).toBe("Win % per day over 30 days; period average 52%");
     expect(chartSummary("Win %", "match", "day", 20, 1, null)).toBe("Win % rolling 20 matches over 1 match");
+    expect(chartSummary("Win %", "match", "day", 50, 400, "48%", { text: "23–74%", n: 422 })).toBe("Win % rolling 50 matches over 400 matches; period average 48%; chance range 23–74% over 422 matches");
+  });
+
+  test("the chance range in the metric's own units, one % for a rate", () => {
+    expect(rangeText("win", { lo: 0.234, hi: 0.736, n: 422 })).toBe("23–74%");
+    expect(rangeText("goals", { lo: 0.26, hi: 2.654, n: 422 })).toBe("0.26–2.65");
+  });
+
+  test("the chance range's title says what it is and what crossing it means", () => {
+    expect(rangeTitle("win", { lo: 0.234, hi: 0.736, n: 422 })).toBe(
+      "Chance range: if these 422 matches came in a random order, the line would stay between 23% and 74% 99 times in 100. A rise or dip inside it may be chance alone; one past it likely means something changed.",
+    );
+    expect(rangeTitle("saves", { lo: 0.5, hi: 1.25, n: 60 })).toContain("these 60 matches came in a random order, the line would stay between 0.5 and 1.25 99 times");
   });
 
   test("per kind", () => {
@@ -216,6 +229,36 @@ describe("the line chart's geometry", () => {
   });
 });
 
+describe("the chance range's band", () => {
+  // Ticks 0.45–0.65 over a 166 px plot: 0.05 is 41.5 px.
+  const g = lineGeometry([pt(0.48), pt(0.62)], 0.55, box, { fmt, rate: true });
+  const top = LINE_PAD.t;
+  const bottom = box.height - LINE_PAD.b;
+
+  const near = (b: { y: number; h: number } | null, y: number, h: number) => {
+    expect(b?.y).toBeCloseTo(y);
+    expect(b?.h).toBeCloseTo(h);
+  };
+
+  test("inside the plot, the band spans lo to hi on the line's own scale", () => {
+    if (!g) throw new Error("no geometry");
+    near(bandGeometry({ lo: 0.5, hi: 0.6 }, g), top + 41.5, 83);
+  });
+
+  test("a band wider than the plot is clipped to it; the scale stays the line's", () => {
+    if (!g) throw new Error("no geometry");
+    near(bandGeometry({ lo: 0.2, hi: 0.9 }, g), top, bottom - top);
+    near(bandGeometry({ lo: 0.55, hi: 0.9 }, g), top, 83);
+    expect(g.yTicks.map((t) => t.label)).toEqual(["0.45", "0.50", "0.55", "0.60", "0.65"]);
+  });
+
+  test("a band wholly off the plot draws nothing", () => {
+    if (!g) throw new Error("no geometry");
+    expect(bandGeometry({ lo: 0.7, hi: 0.9 }, g)).toBeNull();
+    expect(bandGeometry({ lo: 0.1, hi: 0.45 }, g)).toBeNull();
+  });
+});
+
 describe("season marks", () => {
   const seasons: Season[] = [
     { id: 1, name: "S22", startDate: "2026-03-11" },
@@ -308,5 +351,25 @@ describe("tweenPoints", () => {
     expect(tweenPoints(from, to, 0)).toEqual(from);
     expect(tweenPoints(from, to, 1)).toEqual(to);
     expect(tweenPoints(from, to, 2)).toEqual(to);
+  });
+});
+
+describe("teamSizeNote", () => {
+  const note = "These matches mix 2v2 and 3v3, which run different per-game numbers, so the mix moves this line as well as your form. Pick one playlist to compare like with like.";
+  test("on a per-game metric over matches that mix team sizes", () => {
+    expect(teamSizeNote("goals", [11, 13])).toBe(note);
+    expect(teamSizeNote("demosTaken", [2, 3, 12])).toBe(note);
+    expect(teamSizeNote("saves", [4, 15])).toBe("These matches mix 3v3 and 4v4, which run different per-game numbers, so the mix moves this line as well as your form. Pick one playlist to compare like with like.");
+    expect(teamSizeNote("shots", [17, 15, 4])).toMatch(/^These matches mix 2v2, 3v3 and 4v4, /);
+  });
+  test("none on a rate, or over one team size", () => {
+    expect(teamSizeNote("win", [11, 13])).toBeNull();
+    expect(teamSizeNote("shooting", [11, 13])).toBeNull();
+    expect(teamSizeNote("goals", [11, 2])).toBeNull();
+    expect(teamSizeNote("goals", [17, 63])).toBeNull();
+    expect(teamSizeNote("goals", [])).toBeNull();
+  });
+  test("By match says why the line has no chance range", () => {
+    expect(teamSizeNote("goals", [11, 13], "match")).toBe("These matches mix 2v2 and 3v3, which run different per-game numbers, so the mix moves this line as well as your form. Pick one playlist to compare like with like and to see the line's chance range.");
   });
 });

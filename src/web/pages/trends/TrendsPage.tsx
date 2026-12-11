@@ -11,9 +11,10 @@ import { EmptyState } from "../../components/EmptyState";
 import { Loading } from "../../components/Loading";
 import { useNow } from "../../components/useNow";
 import { offeredFriends, teammateMissing } from "../../logic/filter-options";
+import { rangeShown } from "../../../shared/trends";
 import { chartMode } from "../../logic/trend-chart";
 import { ENOUGH_MATCHES, parseTrends, patchTrends, stripYear, trendsPath, type TrendsState } from "../../logic/trends";
-import { useFriends, usePeriod, usePlayedDays, useSeasons, useSettings } from "../../queries";
+import { useFriends, usePeriod, usePlayedDays, useRange, useSeasons, useSettings } from "../../queries";
 import { redirect } from "../../redirect";
 import { Clutch } from "./Clutch";
 import { Demos } from "./Demos";
@@ -53,8 +54,8 @@ export function TrendsPage() {
   const lastDay = range ? dayOf(range.to - 1) : today;
   const year = stripYear(state.year, lastDay, today);
   const played = usePlayedDays(year, state.filter, state.teammate);
-  const { rollingWindow } = useSettings();
-  const period = usePeriod(state.spec, state.filter, today, rollingWindow, state.teammate);
+  const { trendsWindow } = useSettings();
+  const period = usePeriod(state.spec, state.filter, today, trendsWindow, state.teammate);
   const friends = useFriends();
   // A friend only ever met as an opponent has nothing to filter by here.
   const offered = useMemo(() => (friends.data === undefined ? undefined : offeredFriends(friends.data)), [friends.data]);
@@ -82,6 +83,11 @@ export function TrendsPage() {
   const chart = period.data ? chartMode(state.x, period.data.buckets, period.data.rolling.length) : null;
   const rolling = period.data?.rolling.length;
   const [mode, auto, withData] = [chart?.mode, chart?.auto, chart?.withData];
+  // Asked only of the fresh period, with its window and the state that keyed it, so a range never pairs with the
+  // last period's line or window while the next loads. Keyed on the period's answer and never invalidated on its own,
+  // so it's refetched only once the line it's drawn over has landed.
+  const wantRange = mode === "match" && current !== undefined && rangeShown(state.metric, current.playlistsShown);
+  const chanceRange = useRange(state.spec, state.filter, today, current?.window ?? 0, state.metric, state.teammate, period.dataUpdatedAt, wantRange);
   useEffect(() => {
     if (mode !== undefined) console.debug("[grindlog] trends/chart", { mode, auto, withData, rolling });
   }, [mode, auto, withData, rolling]);
@@ -171,7 +177,7 @@ export function TrendsPage() {
               <>
                 <StatsLine view={period.data} />
                 <MetricTiles view={period.data} metric={state.metric} onMetric={(metric) => { go({ metric }); }} />
-                {chart && <TrendChart view={period.data} size={rollingWindow} metric={state.metric} chart={chart} seasons={seasons.data} onX={(x) => { go({ x }); }} />}
+                {chart && <TrendChart view={period.data} choice={trendsWindow} range={wantRange ? (chanceRange.data ?? null) : null} metric={state.metric} chart={chart} seasons={seasons.data} onX={(x) => { go({ x }); }} />}
                 <WinLossChart view={period.data} state={state} seasons={seasons.data} />
                 <Clutch view={period.data} state={state} />
                 <Demos view={period.data} />

@@ -183,5 +183,32 @@
       "NOISE_Z": 2.5,
       "BASELINE_MIN_N": 10
     }
+  },
+  "trends_tiers": {
+    "version": 1,
+    "constants": {
+      "MIN_N": 10,
+      "SESSION_MIN_N": 5,
+      "BASELINE_MIN_N": 10,
+      "NOISE_Z": 2.5
+    }
+  },
+  "chance_range": {
+    "version": 1,
+    "constants": {
+      "RANGE_SHUFFLES": 1000,
+      "RANGE_COVERAGE": 0.99,
+      "RANGE_SEED": 20261210
+    }
+  },
+  "rolling_window": {
+    "version": 1,
+    "constants": {
+      "AUTO_FITS": 5,
+      "WINDOW_20": 20,
+      "WINDOW_30": 30,
+      "WINDOW_50": 50,
+      "WINDOW_100": 100
+    }
   }
 }

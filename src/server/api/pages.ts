@@ -6,15 +6,15 @@ import { BASELINE_DAYS } from "../../shared/constants";
 import { daysBefore, dayOf, monthOf, periodRange, type PeriodRange, type PeriodSpec, type Season } from "../../shared/periods";
 import { filterValue, inFilter, inTiltPool, isCounted, inFriendsSet, isHidden, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
 import { pairKey, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
-import type { CurrentSession, FriendCard, FriendDetail, FriendPair, FriendSuggestions, Goal, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
-import { aggregate, baseline, byPlaylist, type MyMatch } from "../../shared/aggregate";
+import type { CurrentSession, FriendCard, FriendDetail, FriendPair, FriendSuggestions, Goal, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, RangeView, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
+import { aggregate, baseline, byPlaylist, type MyMatch, type Played } from "../../shared/aggregate";
 import { clutchStats, type ClutchRef } from "../../shared/clutch";
 import { nearGoalCounts } from "../../shared/demos";
 import { sessionContribution } from "../../shared/contribution";
 import { friendCard, friendView, together } from "../../shared/friend-stats";
 import type { Logger } from "../log";
 import { tiltCounts } from "../../shared/tilt";
-import { bucketKind, buckets, previousRange, rollingWindows, trendStats } from "../../shared/trends";
+import { bucketKind, buckets, previousRange, rollingWindows, RANGE_COVERAGE, RANGE_SEED, RANGE_SHUFFLES, chanceRange, isRateMetric, rangePair, rangeShown, resolveWindow, trendStats, type MetricId, type Window, type WindowChoice } from "../../shared/trends";
 import type { MatchResult, QueryReader } from "../query/read";
 import { currentSession, cutSessions, type Session } from "../query/sessions";
 
@@ -28,7 +28,7 @@ const yours =
 /** Suggested: a teammate in at least this many matches, across at least this many sessions. */
 const SUGGEST_MATCHES = 3;
 const SUGGEST_SESSIONS = 2;
-const played = (m: MyMatch) => m.me !== null;
+const played = (m: MyMatch): m is Played => m.me !== null;
 
 export function createPages({ reader, logger, now }: { reader: QueryReader; logger: Logger; now: () => number }) {
   function index() {
@@ -238,15 +238,35 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
    * Each match counts in the period it started in; a session across an edge counts in both. Null
    * for an unknown season. Buckets and the previous period follow the filter like the aggregate.
    */
-  function period(spec: PeriodSpec, filter: PlaylistFilter, window: number, teammate: TeammateFilter = "anyone"): PeriodView | null {
-    const at = now();
-    const seasons = reader.readSeasons();
+  const mine = (r: PeriodRange) => reader.readMyMatches({ from: r.from ?? undefined, to: r.to }).filter(played);
+
+  /**
+   * The period's played matches (`rows`) and those under the filters (`matches`), in start order, with the filter
+   * test the rest of the period reuses. Null for an unknown season. The line and its chance range both start here,
+   * so they run over the same matches.
+   */
+  function periodMatches(spec: PeriodSpec, filter: PlaylistFilter, teammate: TeammateFilter, at: number, seasons: readonly Season[]) {
     const range = periodRange(spec, { now: at, seasons });
     if (!range) return null;
-    const mine = (r: PeriodRange) => reader.readMyMatches({ from: r.from ?? undefined, to: r.to }).filter(played);
     const rows = mine(range);
     const wanted = yours(filter, teammate);
-    const matches = rows.filter(wanted);
+    return { range, rows, wanted, matches: rows.filter(wanted) };
+  }
+
+  /** The last `size` − 1 matches before the period under the filters: all its first windows reach back to, read alone. */
+  function reachBack(results: readonly MatchResult[], range: PeriodRange, wanted: ReturnType<typeof yours>, size: number): Played[] {
+    const from = range.from;
+    const prior = from === null ? [] : results.filter((r) => r.played && r.startedAt < from && wanted(r));
+    const reach = prior.slice(Math.max(0, prior.length - (size - 1)));
+    return reach.length ? reader.readMyMatches({ guids: reach.map((r) => r.guid) }).filter(played) : [];
+  }
+
+  function period(spec: PeriodSpec, filter: PlaylistFilter, asked: WindowChoice, teammate: TeammateFilter = "anyone"): PeriodView | null {
+    const at = now();
+    const seasons = reader.readSeasons();
+    const sel = periodMatches(spec, filter, teammate, at, seasons);
+    if (!sel) return null;
+    const { range, rows, wanted, matches } = sel;
     const idx = index();
     const inRange = (r: MatchResult) => (range.from === null || r.startedAt >= range.from) && r.startedAt < range.to;
     // In start order, as the reader returns them; the buckets ascend without overlap, so they take
@@ -255,11 +275,16 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     const prevRange = previousRange(spec, range, { now: at, seasons });
     const kind = bucketKind(spec);
     const sessionOf = kind === "day" ? daySessions(idx, filter, teammate) : () => null;
+    // By the period's own matches under the filters; the reach-back doesn't count toward the fit.
+    const window = resolveWindow(asked, matches.length);
+    logger.info(C, "window", { asked, used: window, matches: matches.length });
     let next = 0;
     return {
       range,
+      window,
       aggregate: aggregate(matches),
       playlistsPresent: playlistsPresent(rows.map((m) => m.playlistId)),
+      playlistsShown: playlistsPresent(matches.map((m) => m.playlistId)),
       sessions: idx.all.filter((s) => idx.rowsOf(s, filter, teammate).some(inRange)).length,
       previous: prevRange && { range: prevRange, aggregate: aggregate(mine(prevRange).filter(wanted)) },
       firstDay,
@@ -272,7 +297,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
         const first = matches[start];
         return { ...b, stats: trendStats(aggregate(matches.slice(start, next))), session: next > start && first ? sessionOf(b.day, first.guid) : null };
       }),
-      rolling: rolling(idx, range, wanted, matches, window),
+      rolling: rollingWindows(reachBack(idx.results, range, wanted, window), matches, window).map(({ n, end, window: w }) => ({ n, startedAt: end.startedAt, stats: trendStats(aggregate(w)) })),
       ...goalStats(idx, matches),
       tilt: tilt(idx, inRange, wanted),
     };
@@ -349,13 +374,28 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     return (day: string, firstGuid: string) => firstOfDay.get(day) ?? byGuid(firstGuid) ?? null;
   }
 
-  /** Only the last `size` − 1 matches before the period are read, so a window never needs the whole history. */
-  function rolling({ results }: Index, range: PeriodRange, wanted: ReturnType<typeof yours>, matches: MyMatch[], size: number) {
-    const from = range.from;
-    const prior = from === null ? [] : results.filter((r) => r.played && r.startedAt < from && wanted(r));
-    const reach = prior.slice(Math.max(0, prior.length - (size - 1)));
-    const before = reach.length ? reader.readMyMatches({ guids: reach.map((r) => r.guid) }).filter(played) : [];
-    return rollingWindows(before, matches, size).map(({ n, end, window }) => ({ n, startedAt: end.startedAt, stats: trendStats(aggregate(window)) }));
+  /**
+   * The chance range of one metric's By match line, over the windows the period's line runs (`window` is the one it
+   * used). Asked for on its own: only the charted line needs one, and eight on every period request cost too much.
+   * Null for an unknown season too, and for a per-game stat over mixed team sizes (the page asks for none there, but
+   * the rule holds here, beside the range it gates).
+   */
+  function range(spec: PeriodSpec, filter: PlaylistFilter, window: Window, metric: MetricId, teammate: TeammateFilter = "anyone"): RangeView {
+    const started = performance.now();
+    const skip = (why: string, more: object = {}): null => {
+      logger.info(C, "range", { metric, window, ...more, skipped: why });
+      return null;
+    };
+    const sel = periodMatches(spec, filter, teammate, now(), reader.readSeasons());
+    if (!sel) return skip("unknown_season");
+    if (!rangeShown(metric, sel.matches.flatMap((m) => m.playlistId ?? []))) return skip("team_sizes", { matches: sel.matches.length });
+    // Only the results reach back: the range needs no sessions.
+    const before = reachBack(reader.readResults(), sel.range, sel.wanted, window);
+    const readMs = Math.round(performance.now() - started);
+    const pair = (m: Played) => rangePair(metric, m);
+    const r = chanceRange(before.map(pair), sel.matches.map(pair), window, { shuffles: RANGE_SHUFFLES, coverage: RANGE_COVERAGE, seed: RANGE_SEED, rate: isRateMetric(metric) });
+    logger.info(C, "range", { metric, window, matches: before.length + sel.matches.length, points: r?.points ?? 0, halfWidth: r?.halfWidth ?? null, ms: Math.round(performance.now() - started), readMs });
+    return r && { lo: r.lo, hi: r.hi, n: r.n };
   }
 
   /** Read from the results alone (in start order): a day's count needs no sessions. */
@@ -469,6 +509,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     sessionDetail,
     matchDetail,
     period,
+    range,
     playedDays,
     seasons: (): Season[] => reader.readSeasons(),
     /** For the remarks' revenge trigger, which the session page doesn't need sent. */

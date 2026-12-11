@@ -392,7 +392,8 @@ and match length is flat (7.0–7.7 min). **Nothing to show yet.**
    - The win % and Shooting % comparisons move to the two-proportion tier (rows 2 and 3).
    - The per-game card arrows use the tiers (row 4).
    - The mood bands are retuned and the 50% fallback goes (row 5; `src/server/remarks/triggers.ts:11-55`).
-- **WP3, Trends.**
+- **WP3, Trends.** Done 2026-12-10: `docs/plans/2026-12-10-wp3-trends-tiers.md`. The band became the "chance range" on
+  every By match line, with an Auto window on the chart.
    - The tile deltas use the tiers, replacing `FEW` (row 6; `src/web/logic/trends.ts:267-290`).
    - The rolling win % line gets the "everyday swing" band, and the per-game lines get a note on the team-size mix
      (row 7).

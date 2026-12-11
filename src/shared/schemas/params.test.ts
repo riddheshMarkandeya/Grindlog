@@ -60,19 +60,19 @@ describe("page params", () => {
   });
 
   test("period: one shape per kind, giving a PeriodSpec", () => {
-    expect(periodParams.parse({ kind: "week", day: "2026-10-21" })).toEqual({ spec: { kind: "week", day: "2026-10-21" }, filter: "classic", with: "anyone", window: 20 });
-    expect(periodParams.parse({ kind: "season", season: "2", filter: "classic-ranked" })).toEqual({ spec: { kind: "season", id: 2 }, filter: "classic-ranked", with: "anyone", window: 20 });
-    expect(periodParams.parse({ kind: "last30" })).toEqual({ spec: { kind: "last30" }, filter: "classic", with: "anyone", window: 20 });
+    expect(periodParams.parse({ kind: "week", day: "2026-10-21" })).toEqual({ spec: { kind: "week", day: "2026-10-21" }, filter: "classic", with: "anyone", window: "auto" });
+    expect(periodParams.parse({ kind: "season", season: "2", filter: "classic-ranked" })).toEqual({ spec: { kind: "season", id: 2 }, filter: "classic-ranked", with: "anyone", window: "auto" });
+    expect(periodParams.parse({ kind: "last30" })).toEqual({ spec: { kind: "last30" }, filter: "classic", with: "anyone", window: "auto" });
     for (const bad of [{ kind: "week" }, { kind: "season" }, { kind: "season", season: "x" }, { kind: "season", season: "1.5" }, { kind: "decade" }, {}]) {
       expect(periodParams.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
     }
   });
 
-  test("period: the rolling window in every kind, 20 when left out", () => {
-    expect(periodParams.parse({ kind: "month", day: "2026-10-01", window: "35" }).window).toBe(35);
-    expect(periodParams.parse({ kind: "season", season: "2", window: "5" }).window).toBe(5);
+  test("period: the window in every kind, auto when left out", () => {
+    expect(periodParams.parse({ kind: "month", day: "2026-10-01", window: "30" }).window).toBe(30);
+    expect(periodParams.parse({ kind: "season", season: "2", window: "auto" }).window).toBe("auto");
     expect(periodParams.parse({ kind: "all", window: "100" }).window).toBe(100);
-    expect(periodParams.parse({ kind: "all" }).window).toBe(20);
-    for (const window of ["4", "101", "x"]) expect(periodParams.safeParse({ kind: "all", window }).success, window).toBe(false);
+    expect(periodParams.parse({ kind: "all" }).window).toBe("auto");
+    for (const window of ["5", "35", "101", "x"]) expect(periodParams.safeParse({ kind: "all", window }).success, window).toBe(false);
   });
 });

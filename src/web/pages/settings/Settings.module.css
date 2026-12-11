@@ -53,10 +53,6 @@
 .switch:checked::after { transform: translateX(16px); background: var(--page); }
 .switch:disabled { cursor: default; }
 
-.number { background: var(--surf2); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 8px; font: inherit; }
-.number { width: 5em; }
-.number[aria-invalid="true"] { border-color: var(--down); }
-
 /* The section list: a sticky column from 768px, a sticky row across the top (scrolling sideways) below. */
 .layout { display: grid; grid-template-columns: 150px minmax(0, 820px); gap: var(--s5); align-items: start; }
 .nav { position: sticky; top: var(--s4); }

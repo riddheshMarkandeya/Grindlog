@@ -10,7 +10,7 @@ import { indPos, leftOf } from "./indicator";
 test.use({ seed: "settings" });
 
 const THEMES = ["carbon", "slate", "oled"] as const;
-const DEFAULTS = "theme=carbon&clock=24h&speed=kmh&startPage=recap&recapFilter=classic&trendsFilter=classic&rollingWindow=20&remarks=true&moodLine=true&autoSeasons=true";
+const DEFAULTS = "theme=carbon&clock=24h&speed=kmh&startPage=recap&recapFilter=classic&trendsFilter=classic&trendsWindow=auto&remarks=true&moodLine=true&autoSeasons=true";
 const HEADER = { "X-Grindlog-Request": "1" };
 // The failed saves tests bring about on purpose.
 const SAVE_FAILED = /^Failed to load resource: .* (500|409|429) .*\/api\/(settings|autostart|update)/;
@@ -84,11 +84,6 @@ test("each setting saves, says so, and survives a reload", async ({ page }) => {
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await pick(page, "Trends playlist", "Duel (1v1)");
   await expect(saved(page, "Trends playlist")).toHaveText("✓ Saved");
-  const window = page.getByLabel("Trends rolling window");
-  await window.fill("35");
-  await window.press("Enter");
-  await expect(saved(page, "Trends rolling window")).toHaveText("✓ Saved");
-  await expect(window).toBeFocused();
   await page.getByRole("switch", { name: "Mood line" }).click();
   await expect(saved(page, "Mood line")).toHaveText("✓ Saved");
   await page.getByRole("switch", { name: "Add new seasons automatically" }).click();
@@ -102,7 +97,6 @@ test("each setting saves, says so, and survives a reload", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "Trends" })).toBeChecked();
   await expect(dropdown(page, "Recap playlist")).toHaveText("Private matches");
   await expect(dropdown(page, "Trends playlist")).toHaveText("Duel (1v1)");
-  await expect(window).toHaveValue("35");
   await expect(page.getByRole("switch", { name: "Mood line" })).not.toBeChecked();
   await expect(page.getByRole("switch", { name: "Show remarks" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Add new seasons automatically" })).not.toBeChecked();
@@ -180,32 +174,6 @@ test("an old filter value can't be saved as a default", async ({ request }) => {
   }
 });
 
-test("the rolling window: a new size reaches Trends; a bad one says why and sends nothing", async ({ page }) => {
-  await page.goto("/settings");
-  const window = page.getByLabel("Trends rolling window");
-  const posts: string[] = [];
-  page.on("request", (r) => { if (r.method() === "POST" && r.url().includes("/api/settings")) posts.push(r.url()); });
-  await window.fill("4");
-  await window.press("Enter");
-  await expect(page.getByText("Use a whole number from 5 to 100.")).toBeVisible();
-  await expect(window).toHaveAttribute("aria-invalid", "true");
-  await window.press("Escape");
-  await expect(window).toHaveValue("20");
-  await expect(page.getByText("Use a whole number from 5 to 100.")).toHaveCount(0);
-  expect(posts).toEqual([]);
-  await window.fill("10");
-  await window.blur();
-  await expect(saved(page, "Trends rolling window")).toHaveText("✓ Saved");
-
-  // Last month: two days with matches, so it opens By match.
-  await page.goto("/trends");
-  const strip = page.getByRole("group", { name: /^Seasons and months of / });
-  await strip.getByRole("button", { name: /^[A-Z][a-z]{2}$/ }).and(page.locator(":enabled")).last().click();
-  await page.getByRole("button", { name: "Earlier month" }).click();
-  await expect(page.getByRole("heading", { level: 3, name: /^Win % · / })).toHaveText("Win % · rolling 10 matches");
-  await expect(page.getByText(/so this shows a rolling average of 10 matches/)).toBeVisible();
-});
-
 test("remarks off hides the headline lines; mood off keeps the quip and ↻; mood off with no quip shows nothing", async ({ page, request }) => {
   await put(request, "remarks=false");
   await page.goto("/recap/e2e-long-00");
@@ -251,14 +219,6 @@ test("a failed save keeps the old value and offers Retry; a working Retry hands 
   await expect(saved(page, "Speed")).toHaveText("✓ Saved");
   await expect(page.getByRole("radio", { name: "mph" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "mph" })).toBeFocused();
-
-  // The window field, too, goes back to the stored value.
-  fail = true;
-  const window = page.getByLabel("Trends rolling window");
-  await window.fill("50");
-  await window.press("Enter");
-  await expect(row(page, "Trends rolling window")).toContainText("Couldn't save");
-  await expect(window).toHaveValue("20");
 });
 
 test("Run at Windows startup reads the real logon task: the stack's never exists, so it's unavailable", async ({ page }) => {

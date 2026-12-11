@@ -33,12 +33,15 @@ export const refetchOnLink = (previous: Link, next: Link): boolean => next === "
  * would join that fetch and keep its answer, read before whatever made the cache stale.
  */
 export async function invalidateFresh(client: QueryClient, predicate?: (query: Query) => boolean): Promise<void> {
+  // A chance range is keyed on when its line's period answer landed, so that answer refetches it; refetched beside
+  // the period, it could land first and pool matches the line doesn't show yet.
+  const stale = (q: Query) => q.queryKey[0] !== "range" && (predicate?.(q) ?? true);
   const first = client.getQueryCache().findAll({
-    predicate: (q) => q.state.data === undefined && q.state.fetchStatus === "fetching" && (predicate?.(q) ?? true),
+    predicate: (q) => q.state.data === undefined && q.state.fetchStatus === "fetching" && stale(q),
   });
   if (first.length > 0) {
     console.info("[grindlog] cache/first_fetch_cancelled", { keys: first.map((q) => q.queryKey) });
     await Promise.all(first.map((q) => q.cancel({ revert: true })));
   }
-  await client.invalidateQueries(predicate ? { predicate } : {});
+  await client.invalidateQueries({ predicate: stale });
 }

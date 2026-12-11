@@ -32,27 +32,15 @@ import {
   resultWord,
   scoreboardTeams,
   scoreFor,
-  shootingJudged,
   stoodOut,
   thinBaselineNote,
   tilesFor,
-  winJudged,
 } from "./recap";
 
 const KMH = { clock: "24h", speed: "kmh" } as const;
 import { clock, dayLabel } from "./format";
-
-const agg = (over: Partial<AggregateWire>): AggregateWire => ({
-  matches: 4, wins: 3, losses: 1, noResult: 0, winPct: 0.75, leftEarly: 0, mvps: 2,
-  totals: { goals: 4, assists: 1, saves: 3, shots: 10, demos: 0, score: 1600 },
-  perGame: { goals: 1, assists: 0.25, saves: 0.75, shots: 2.5, demos: 0, score: 400 },
-  sd: { goals: 1, assists: 0.5, saves: 1, shots: 1.5, demos: 0.5, score: 150 },
-  shootingPct: 0.4, bestWinStreak: 3, bestLossStreak: 1, endedOn: { result: "win", length: 2 },
-  extrasMatches: 0, hardestShotKmh: null, fastestGoalKmh: null, woodworkHits: null, aerialTouches: null, boostAvg: null, supersonicShare: null, emptyBoostShare: null, demosTaken: null,
-  statfeed: {},
-  ...over,
-});
-const none = agg({ matches: 0, wins: null, losses: null, winPct: null, mvps: null, shootingPct: null, bestWinStreak: null, bestLossStreak: null, endedOn: null });
+import { shootingJudged, winJudged } from "./tiers";
+import { agg, none } from "./test-aggregate";
 
 describe("thin baseline gate", () => {
   // A thin baseline still has a win % and a shooting %, so the gate can't be a `matches === 0` check.
@@ -67,15 +55,15 @@ describe("thin baseline gate", () => {
   });
   test("every comparison reads a thin baseline as none", () => {
     const b = comparedBaseline(thin);
-    expect(winJudged(agg({}), b)).toBeNull();
-    expect(shootingJudged(agg({}), b)).toBeNull();
+    expect(winJudged(agg({}), b, "30-day avg")).toBeNull();
+    expect(shootingJudged(agg({}), b, "30-day avg")).toBeNull();
     expect(tilesFor(agg({}), b).find((t) => t.id === "shooting")?.judged).toBeUndefined();
     expect(perGameCards(agg({}), b).every((c) => c.judged === null)).toBe(true);
     expect(stoodOut(agg({}), b)).toBeNull();
   });
   test("at 10 the comparisons come back", () => {
     const b = comparedBaseline(enough);
-    expect(winJudged(agg({}), b)).not.toBeNull();
+    expect(winJudged(agg({}), b, "30-day avg")).not.toBeNull();
     expect(tilesFor(agg({}), b).find((t) => t.id === "shooting")?.judged).toBeDefined();
     expect(stoodOut(agg({}), b)).toEqual([]);
   });
@@ -84,33 +72,6 @@ describe("thin baseline gate", () => {
     expect(thinBaselineNote(agg({ matches: 1 }))).toBe("1 match in the 30 days before: too few to compare (10 needed)");
     expect(thinBaselineNote(thin)).toBe("9 matches in the 30 days before: too few to compare (10 needed)");
     expect(thinBaselineNote(enough)).toBeNull();
-  });
-});
-
-describe("winJudged", () => {
-  const base = agg({ matches: 100, wins: 50, losses: 50, winPct: 0.5 });
-  test("decided matches on both sides, against the 30-day win %", () => {
-    expect(winJudged(agg({ matches: 10, wins: 10, losses: 0, winPct: 1 }), base)).toMatchObject({ tier: "higher", n: 10, value: 1, avg: 0.5, unit: "match", rate: true, against: "30-day avg" });
-  });
-  test("too few under 10 decided matches, however many were played", () => {
-    expect(winJudged(agg({ matches: 12, wins: 5, losses: 4, noResult: 3 }), base)).toMatchObject({ tier: "few", few: "n", n: 9 });
-    expect(winJudged(agg({ matches: 10, wins: 7, losses: 3 }), agg({ matches: 12, wins: 5, losses: 4, noResult: 3 }))).toMatchObject({ tier: "few", few: "baseline" });
-  });
-  test("nothing to compare: no compared baseline, or no decided match in the session", () => {
-    expect(winJudged(agg({}), none)).toBeNull();
-    expect(winJudged(agg({ wins: 0, losses: 0, noResult: 4, winPct: null }), base)).toBeNull();
-  });
-});
-
-describe("shootingJudged", () => {
-  const base = agg({ matches: 30, totals: { ...agg({}).totals, goals: 30, shots: 100 } });
-  test("your goals over your shots, n = shots", () => {
-    expect(shootingJudged(agg({}), base)).toMatchObject({ tier: "usual", n: 10, value: 0.4, avg: 0.3, unit: "shot" });
-    expect(shootingJudged(agg({ totals: { ...agg({}).totals, goals: 2, shots: 9 } }), base)).toMatchObject({ tier: "few", few: "n", n: 9 });
-  });
-  test("nothing to compare: no compared baseline, or no shots", () => {
-    expect(shootingJudged(agg({}), none)).toBeNull();
-    expect(shootingJudged(agg({ totals: { ...agg({}).totals, goals: 0, shots: 0 }, shootingPct: null }), base)).toBeNull();
   });
 });
 

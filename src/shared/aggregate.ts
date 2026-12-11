@@ -93,7 +93,7 @@ export interface Aggregate {
   statfeed: Record<string, number>;
 }
 
-type Played = MyMatch & { me: MyRow };
+export type Played = MyMatch & { me: MyRow };
 
 const ratio = (num: number, den: number) => (den === 0 ? null : num / den);
 export const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);

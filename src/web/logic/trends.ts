@@ -5,27 +5,28 @@ import { calendarSpan, monthOf, monthStart, nextMonthStart, seasonsByStart, shif
 import { filterValue, type PlaylistFilter } from "../../shared/playlist-filter";
 import { teammateValue, type TeammateFilter } from "../../shared/teammate-filter";
 import { periodParams, playedDaysParams } from "../../shared/schemas/params";
-import { nextSpec, previousSpec, type TrendStats } from "../../shared/trends";
+import type { AggregateWire } from "../../shared/schemas/responses";
+import { isRateMetric, nextSpec, previousSpec, type MetricId, type TrendStats } from "../../shared/trends";
 import { dayLabel, decimal, monthLabel, netText } from "./format";
 import { parseFilter, parseTeammate } from "./filter-options";
 import { pct } from "./recap";
-import { toneOf, vsAverage, type Dir } from "./tiers";
+import { comparedSample, meanJudged, sampleOf, shootingJudged, winJudged, type Judged } from "./tiers";
 import type { IconKey } from "./icons";
 
 /** Below this many played matches in total, the page shows the "not enough data yet" note. */
 export const ENOUGH_MATCHES = 20;
 
-export type MetricId = "win" | "goals" | "shots" | "shooting" | "assists" | "saves" | "demos" | "demosTaken";
+export type { MetricId };
 /** `lowerIsBetter` flips only the colour of a change, as on the Recap. */
-export const METRICS: readonly { id: MetricId; label: string; icon: IconKey; rate: boolean; lowerIsBetter: boolean }[] = [
-  { id: "win", label: "Win %", icon: "winRate", rate: true, lowerIsBetter: false },
-  { id: "goals", label: "Goals / game", icon: "goal", rate: false, lowerIsBetter: false },
-  { id: "shots", label: "Shots / game", icon: "shot", rate: false, lowerIsBetter: false },
-  { id: "shooting", label: "Shooting %", icon: "shooting", rate: true, lowerIsBetter: false },
-  { id: "assists", label: "Assists / game", icon: "assist", rate: false, lowerIsBetter: false },
-  { id: "saves", label: "Saves / game", icon: "save", rate: false, lowerIsBetter: false },
-  { id: "demos", label: "Demos / game", icon: "demo", rate: false, lowerIsBetter: false },
-  { id: "demosTaken", label: "Demos taken / game", icon: "demo", rate: false, lowerIsBetter: true },
+export const METRICS: readonly { id: MetricId; label: string; icon: IconKey; lowerIsBetter: boolean }[] = [
+  { id: "win", label: "Win %", icon: "winRate", lowerIsBetter: false },
+  { id: "goals", label: "Goals / game", icon: "goal", lowerIsBetter: false },
+  { id: "shots", label: "Shots / game", icon: "shot", lowerIsBetter: false },
+  { id: "shooting", label: "Shooting %", icon: "shooting", lowerIsBetter: false },
+  { id: "assists", label: "Assists / game", icon: "assist", lowerIsBetter: false },
+  { id: "saves", label: "Saves / game", icon: "save", lowerIsBetter: false },
+  { id: "demos", label: "Demos / game", icon: "demo", lowerIsBetter: false },
+  { id: "demosTaken", label: "Demos taken / game", icon: "demo", lowerIsBetter: true },
 ];
 
 export interface TrendsState {
@@ -240,10 +241,8 @@ export function rawValue(id: MetricId, s: TrendStats): number | null {
   }
 }
 
-export const isRate = (id: MetricId) => METRICS.find((m) => m.id === id)?.rate === true;
-
 /** A rate in whole percent, a per-game stat to 2 decimals. */
-export const formatMetric = (id: MetricId, v: number): string => (isRate(id) ? `${String(pct(v))}%` : decimal(v));
+export const formatMetric = (id: MetricId, v: number): string => (isRateMetric(id) ? `${String(pct(v))}%` : decimal(v));
 
 /** The tile's value, or "–" when nothing was measured. */
 export function metricValue(id: MetricId, s: TrendStats): string {
@@ -251,43 +250,30 @@ export function metricValue(id: MetricId, s: TrendStats): string {
   return v === null ? "–" : formatMetric(id, v);
 }
 
-export interface Delta {
-  dir: Dir;
-  /** "5 pts", "12%", or "≈". */
-  text: string;
-  /** The colour, set only where lower is better: a rise there is bad. */
-  tone?: Dir;
-}
-
 /** The demos tile's note, the signed net per game; null for the other tiles and with no taken measured. */
 export function metricNote(id: MetricId, s: TrendStats): string | null {
   return id === "demos" && s.demoNet !== null ? netText(s.demoNet) : null;
 }
 
-/** Under this many matches a value swings on one game: no ▲/▼ from it, and its chart dot is hollow. */
-export const FEW = 3;
-
 /** The matches a metric's value is over: demos taken only counts those it was measured in. */
 export const metricMatches = (id: MetricId, s: TrendStats): number => (id === "demosTaken" ? s.demosTakenMatches : s.matches);
 
+/** What a Trends tile is judged against: the period just before, under the same filters. */
+const AGAINST = "previous period";
+
 /**
- * The change against the previous period: rates in points (≈ under 1), per game in percent (≈ under
- * 3%). None when either period has under FEW matches behind the metric.
+ * A tile's tier against the previous period: rates by the two-proportion z over decided matches or shots, per-game
+ * stats by the two-sample z (SESSION_MIN_N in this period, BASELINE_MIN_N in the previous one; Demos taken over each
+ * side's own matches).
+ * Null with nothing earlier or an empty previous period, which the header already says, or nothing measured now.
  */
-export function metricDelta(id: MetricId, cur: TrendStats, prev: TrendStats | null): Delta | null {
-  if (metricMatches(id, cur) < FEW || prev === null || metricMatches(id, prev) < FEW) return null;
-  const a = rawValue(id, cur);
-  const b = rawValue(id, prev);
-  if (a === null || b === null) return null;
-  if (isRate(id)) {
-    const points = pct(a) - pct(b);
-    return points === 0 ? { dir: "same", text: "≈" } : { dir: points > 0 ? "up" : "down", text: `${String(Math.abs(points))} pts` };
-  }
-  const vs = vsAverage(a, b);
-  if (vs === null) return null;
-  if (vs.dir === "same") return { dir: "same", text: "≈" };
-  const lower = METRICS.find((m) => m.id === id)?.lowerIsBetter;
-  return { dir: vs.dir, text: `${String(Math.abs(vs.pct))}%`, ...(lower && { tone: toneOf(vs.dir, true) }) };
+export function metricJudged(id: MetricId, cur: AggregateWire, prev: AggregateWire | null): Judged | null {
+  if (prev === null || prev.matches === 0) return null;
+  if (id === "win") return winJudged(cur, prev, AGAINST);
+  if (id === "shooting") return shootingJudged(cur, prev, AGAINST);
+  const s = sampleOf(cur, id);
+  const lowerIsBetter = METRICS.find((m) => m.id === id)?.lowerIsBetter ?? false;
+  return s && meanJudged(s, comparedSample(sampleOf(prev, id)), { against: AGAINST, lowerIsBetter });
 }
 
 /** The least a sparkline's scale spans: 20 pts for a rate, and per game a share of the mean (±20%). */
@@ -304,7 +290,7 @@ export function sparkPath(id: MetricId, buckets: readonly TrendStats[]): string 
   if (have.length < 2) return null;
   const min = Math.min(...have);
   const max = Math.max(...have);
-  const least = isRate(id) ? SPARK_MIN_RATE : (SPARK_MIN_SHARE * have.reduce((t, v) => t + v, 0)) / have.length;
+  const least = isRateMetric(id) ? SPARK_MIN_RATE : (SPARK_MIN_SHARE * have.reduce((t, v) => t + v, 0)) / have.length;
   // All-zero per-game data has no span at all: any non-zero one keeps the division safe.
   const span = Math.max(max - min, least) || 1;
   const lo = (min + max) / 2 - span / 2;

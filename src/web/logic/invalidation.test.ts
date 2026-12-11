@@ -83,6 +83,19 @@ test("a query that already has data refetches as before", async () => {
   unsubscribe();
 });
 
+test("a chance range is never refetched by an invalidate, with or without a predicate: it follows its line's answer", async () => {
+  const { client, observe, calls, answerFirst } = harness();
+  const { observer, unsubscribe } = observe(["range", "q", "classic", "2026-12-10", 20, "win", "anyone", 1]);
+  answerFirst();
+  await vi.waitFor(() => { expect(observer.getCurrentResult().data).toBe("old"); });
+  await invalidateFresh(client);
+  await invalidateFresh(client, staleAfterLive);
+  await invalidateFresh(client, staleAfterTables);
+  expect(observer.getCurrentResult().data).toBe("old");
+  expect(calls()).toBe(1);
+  unsubscribe();
+});
+
 test("a first fetch the predicate spares is neither cancelled nor refetched", async () => {
   const { client, observe, calls, answerFirst } = harness();
   const { observer, unsubscribe } = observe(["settings"]);

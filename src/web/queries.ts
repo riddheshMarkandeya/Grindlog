@@ -1,6 +1,6 @@
 // Every API query the pages share, with their cache keys. Lists live under "sessions"; a session's
 // detail, the heavy one, is "session"; one match with every player is "match"; a session's headline
-// lines are "remarks"; the Trends page reads "period", "played-days" and "seasons"; every page reads
+// lines are "remarks"; the Trends page reads "period", "range" (its line's chance range), "played-days" and "seasons"; every page reads
 // "settings"; the Settings page also reads "ids" and "autostart"; the teammate filters and the Friends page read
 // "friends", and that page also reads "friend" (one friend's page), "friend-pair" (a pair's),
 // "friend-suggestions" and "never-suggest". Page queries take the teammate filter last in their key.
@@ -9,6 +9,7 @@ import { REQUEST_HEADER } from "../shared/constants";
 import { filterValue, type PlaylistFilter } from "../shared/playlist-filter";
 import type { PeriodSpec } from "../shared/periods";
 import { pairKey, teammateValue, type TeammateFilter } from "../shared/teammate-filter";
+import type { MetricId, WindowChoice } from "../shared/trends";
 import {
   autostartResponse,
   updateResponse,
@@ -23,6 +24,7 @@ import {
   latestResponse,
   matchDetailResponse,
   periodResponse,
+  rangeResponse,
   playedDaysResponse,
   remarksResponse,
   seasonsResponse,
@@ -138,7 +140,7 @@ export function useRerollRemarks(key: string, filter: PlaylistFilter, teammate: 
  * A period under the filter, with the period it's compared with and its buckets. Keyed by today too:
  * cached queries never go stale, and a rolling or running period moves on at the day's cutoff.
  */
-export function usePeriod(spec: PeriodSpec, filter: PlaylistFilter, today: string, window: number, teammate: TeammateFilter) {
+export function usePeriod(spec: PeriodSpec, filter: PlaylistFilter, today: string, window: WindowChoice, teammate: TeammateFilter) {
   const f = filterValue(filter);
   const q = periodQuery(spec).toString();
   return useQuery({
@@ -147,6 +149,27 @@ export function usePeriod(spec: PeriodSpec, filter: PlaylistFilter, today: strin
     // The last period stays shown (dimmed) while the next loads, so the charts stay mounted and move
     // between the two instead of redrawing.
     placeholderData: keepPreviousData,
+  });
+}
+
+/**
+ * The chance range of the charted metric's By match line; `window` is the one the period used. No placeholder: a kept
+ * range belongs to another metric or period and would draw on this line's scale, so it's absent until its own lands.
+ * `asOf` is when the line's period answer landed: keyed on it (and spared by `invalidateFresh`), a range is only
+ * ever of the line it's drawn over.
+ */
+export function useRange(spec: PeriodSpec, filter: PlaylistFilter, today: string, window: number, metric: MetricId, teammate: TeammateFilter, asOf: number, enabled: boolean) {
+  const f = filterValue(filter);
+  const q = periodQuery(spec).toString();
+  return useQuery({
+    queryKey: ["range", q, f, today, window, metric, withKey(teammate), asOf],
+    queryFn: () =>
+      getJson(`/api/range?${q}&filter=${f}&window=${String(window)}&metric=${metric}${withQuery(teammate)}`, rangeResponse).catch((error: unknown) => {
+        // The line never waits on its range: a failure just leaves it off, so this is the only trace.
+        console.warn("[grindlog] trends/range_failed", { metric, window, code: codeOf(error) });
+        throw error;
+      }),
+    enabled,
   });
 }
 

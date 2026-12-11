@@ -6,14 +6,17 @@ import styles from "./TierPill.module.css";
 
 const LABEL = { few: "few", usual: "usual", higher: "▲ higher", lower: "▼ lower" } as const;
 
-/** `edge` straddles a tile or card's top border at the right (the parent is positioned); `inline` sits in a line of text. */
-export function TierPill({ j, placement }: { j: Judged; placement: "edge" | "inline" }) {
+/**
+ * `edge` straddles a tile or card's top border at the right (the parent is positioned); `inline` sits in a line of text.
+ * `sr={false}` leaves out the screen-reader sentence, for a caller that gives it another way (a button's description).
+ */
+export function TierPill({ j, placement, sr = true }: { j: Judged; placement: "edge" | "inline"; sr?: boolean }) {
   const tone = pillTone(j);
   const sentence = tierSentence(j);
   return (
     <span className={styles[placement]}>
       <span className={cx(styles.pill, styles[j.tier], tone !== null && styles[tone])} aria-hidden="true" title={sentence}>{LABEL[j.tier]}</span>
-      <span className="visually-hidden">{sentence}</span>
+      {sr && <span className="visually-hidden">{sentence}</span>}
     </span>
   );
 }

@@ -1,6 +1,6 @@
-// The Settings page's rules: when a section is at its defaults, what its reset sends, how a change
-// goes out as the save's query string, and the rolling window's typed draft.
-import { DEFAULT_SETTINGS, SETTINGS_SECTIONS, windowParam, type SectionId, type Settings, type SettingsPatch } from "../../shared/schemas/settings";
+// The Settings page's rules: when a section is at its defaults, what its reset sends, and how a change
+// goes out as the save's query string.
+import { DEFAULT_SETTINGS, SETTINGS_SECTIONS, type SectionId, type Settings, type SettingsPatch } from "../../shared/schemas/settings";
 
 export const atDefaults = (s: Settings, section: SectionId): boolean => SETTINGS_SECTIONS[section].every((k) => s[k] === DEFAULT_SETTINGS[k]);
 
@@ -17,11 +17,4 @@ export function rememberTheme(theme: Settings["theme"]): void {
   } catch {
     // Storage can be blocked; the theme still applies once settings load, after a carbon first paint.
   }
-}
-
-export const WINDOW_ERROR = "Use a whole number from 5 to 100.";
-
-export function parseWindow(draft: string): { ok: true; value: number } | { ok: false; error: string } {
-  const parsed = windowParam.safeParse(draft.trim());
-  return parsed.success ? { ok: true, value: parsed.data } : { ok: false, error: WINDOW_ERROR };
 }
