@@ -51,6 +51,7 @@
 .seen { max-width: 16em; }
 .form, .confirm { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; font-size: 13px; }
 .input { background: var(--surf2); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r); padding: 4px 8px; font: inherit; width: 16em; max-width: 100%; }
+.bugWin { white-space: nowrap; }
 .lastLine, .private { text-align: center; margin: var(--s3) 0 0; font-size: 12px; color: var(--muted); }
 .private { margin: var(--s1) 0 var(--s5); }
 /* A pair's h1 holds two names: a long one without spaces still wraps. */
@@ -70,7 +71,8 @@
 .links { display: flex; flex-wrap: wrap; gap: var(--s4); margin-top: var(--s4); }
 
 /* Tables */
-.tw { overflow-x: auto; }
+/* Positioned so screen-reader-only text inside (absolute) stays within the scroll box, not past the page edge. */
+.tw { position: relative; overflow-x: auto; }
 .tw :is(th, td) { white-space: nowrap; }
 .sep { border-left: 1px solid var(--line); }
 /* Lightened toward the ink: the team colours alone miss AA on a panel in some themes. */

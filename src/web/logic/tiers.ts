@@ -23,6 +23,9 @@ export function vsAverage(value: number, avg: number | null): Vs | null {
   return { pct: p, dir: Math.abs(p) < 3 ? "same" : p > 0 ? "up" : "down" };
 }
 
+/** What a judged number's n counts. */
+export type Unit = "match" | "shot" | "goal" | "demo";
+
 /** Why a number is "few": too few on its own side, too few in the baseline, or a baseline with no spread. */
 export type Few = "n" | "baseline" | "steady";
 
@@ -37,7 +40,7 @@ export interface Judged {
   few: Few | null;
   n: number;
   need: number;
-  unit: "match" | "shot";
+  unit: Unit;
   value: number;
   avg: number | null;
   rate: boolean;
@@ -95,8 +98,23 @@ export function comparisonText(j: Judged): string | null {
   return d === null || avg === null ? avg : `${d} ${amountText(j) ?? ""} from ${avg}`;
 }
 
-/** "9 matches", "32 shots". */
-export const nText = (j: Judged): string => (j.unit === "shot" ? plural(j.n, "shot") : plural(j.n, "match", "matches"));
+/** "9 matches", "32 shots", "12 goals", "7 demos". */
+export const nText = (j: Judged): string => (j.unit === "match" ? plural(j.n, "match", "matches") : plural(j.n, j.unit));
+
+/**
+ * The floor alone, for a rate shown with no baseline: too few when 0 < n < MIN_N, else null (at 0 the tile
+ * shows "–", from MIN_N the rate stands). Only the tier and the sentence are read, so the value is a stand-in.
+ */
+export function fewJudged(n: number, unit: Unit): Judged | null {
+  if (n <= 0 || n >= MIN_N) return null;
+  return { tier: "few", z: null, few: "n", n, need: MIN_N, unit, value: 0, avg: null, rate: true, against: "", lowerIsBetter: false };
+}
+
+/** The tier in words, the first part of every sentence. */
+export function tierWord(j: Judged): string {
+  if (j.few !== null) return "Too few to tell";
+  return j.tier === "higher" ? "Higher than usual" : j.tier === "lower" ? "Lower than usual" : "About your usual";
+}
 
 /** The full sentence for a pill's hover and screen readers, worded by why when it's too few. */
 export function tierSentence(j: Judged): string {
@@ -107,11 +125,10 @@ export function tierSentence(j: Judged): string {
     case "baseline":
       return `Too few to tell · too few in your ${j.against} · ${n}`;
     case "steady":
-      return `Too few to tell · your ${j.against} doesn't vary enough · ${n}`;
-    case null: {
-      const word = j.tier === "higher" ? "Higher than usual" : j.tier === "lower" ? "Lower than usual" : "About your usual";
-      return [word, comparisonText(j), n].filter((p) => p !== null).join(" · ");
-    }
+      // "your 30-day avg doesn't", "your other matches don't".
+      return `Too few to tell · your ${j.against} ${j.against.endsWith("s") ? "don't" : "doesn't"} vary enough · ${n}`;
+    case null:
+      return [tierWord(j), comparisonText(j), n].filter((p) => p !== null).join(" · ");
   }
 }
 
@@ -138,8 +155,10 @@ export function sampleOf(a: AggregateWire, id: StatId): Sample | null {
 /** The baseline side of a mean comparison: null under BASELINE_MIN_N of its own matches, so it reads too few in the baseline. */
 export const comparedSample = (b: Sample | null): Sample | null => (b !== null && b.n >= BASELINE_MIN_N ? b : null);
 
+interface Results { wins: number | null; losses: number | null; matches: number }
+
 /** Win % over decided matches on both sides; null when the baseline has no matches or this side no decided one. */
-export function winJudged(a: AggregateWire, base: AggregateWire, against: string): Judged | null {
+export function winJudged(a: Results, base: Results, against: string): Judged | null {
   const n = (a.wins ?? 0) + (a.losses ?? 0);
   if (base.matches === 0 || n === 0) return null;
   return rateJudged(a.wins ?? 0, n, base.wins ?? 0, (base.wins ?? 0) + (base.losses ?? 0), { unit: "match", against });

@@ -17,7 +17,7 @@ export function Tile({ label, value, icon, vs, pill, note, noteLines = 1 }: {
   label: string; value: string; icon?: IconKey | undefined; vs?: ReactNode; pill?: ReactNode; note?: string; noteLines?: 1 | 2;
 }) {
   return (
-    <li>
+    <li className={cx(pill ? styles.pilled : undefined)}>
       <b className="num display">
         {icon && <Icon k={icon} className={styles.ico} />}
         {value}

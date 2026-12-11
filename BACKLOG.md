@@ -14,7 +14,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
    the official doc and is in only 4 of 473 stored matches (spectating or replay playback). Next: the stats
    honesty audit.
 5. The stats honesty audit. The audit is done (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`). Next:
-   its work packages, in the order of the audit item below. WP1, the prototype, WP2 and WP3 are done; next is WP4.
+   its work packages, in the order of the audit item below. WP1, the prototype and WP2–WP4 are done; next is WP5.
 6. Season recap (`/wayfinder`). S25 starts 2026-12-09, so S24's recap is the first; landing near then is nice,
    not required.
 7. Release v0.1.8.
@@ -130,9 +130,9 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   - ~~WP3 Trends~~ Done 2026-12-10: tiles on the tiers against the previous period (the pill sentence is a button
     card's `aria-describedby`), a team-size note on per-game lines, a chance range on every By match line (per-game
     over one team size only), and the Auto window picked on the chart (`docs/plans/2026-12-10-wp3-trends-tiers.md`).
-  - **[feature, Med, Standard]** WP4 Clutch, Demos, Tilt and Friends: tiles under 10 greyed with n shown; "your
-    team"; "Comeback wins" and "Leads held"; a left-match intro line; Tilt's streak chart says it leaves out each
-    session's first match; Friends "against" n, and best/worst playlist only when the ranges don't overlap.
+  - ~~WP4 Clutch, Demos, Tilt and Friends~~ Done 2026-12-11: a FEW pill under 10 on Clutch and Demos tiles, ladder
+    rungs and the Friends scorebug; "Comeback wins" and "Leads held"; Tilt's streak hint; best/worst playlist only on
+    Wilson non-overlap; the Friends Diff coloured only past the bar (`docs/plans/2026-12-11-wp4-clutch-friends-tiers.md`).
   - **[feature, Low, Standard]** WP5: demos_given and demoed_a_lot fire on the per-match rate against the baseline,
     not on a count.
 - [ ] **[design, Low, Substantial]** Per-mode playlist categories vs a mode-matched baseline (user, 2026-12-09;

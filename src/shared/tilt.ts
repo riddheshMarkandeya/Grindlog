@@ -7,8 +7,10 @@ import { FIRM_N, MIN_N, twoProportionZ, wilson } from "./noise";
 import type { WL } from "./clutch";
 import type { Result } from "./result";
 
-/** Standard errors below the rest of your matches for a tilt bucket to count as a drop. Four buckets
- *  are checked per view: at 2 a view with no real tilt would cry tilt ~1 time in 11, at 2.5 ~1 in 40. */
+/** Standard errors below the rest of your matches for a tilt bucket to count as a drop. Four one-sided
+ *  checks run per view, so with no real tilt a view cries tilt at most about 4 × 2.3% ≈ 1 time in 11 at z 2,
+ *  and 4 × 0.62% ≈ 1 in 40 at 2.5. That union bound needs no independence, so it holds although the buckets
+ *  share matches; each check's rate is a normal approximation and runs a little high at small n. */
 export const TILT_Z = 2.5;
 
 export const GAME_KEYS = ["g1", "g4", "g7", "g10"] as const;

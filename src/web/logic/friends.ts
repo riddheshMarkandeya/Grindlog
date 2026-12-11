@@ -1,10 +1,13 @@
 // The Friends pages' display logic: the head-to-head pager, the team size × Online/Private switch
 // over the modes a friend has, carry bars, records as text, the words that change between one
 // friend's page and a pair's, and the line for matches together in modes that don't count. The
-// Recap's Contribution panel uses the switch and the carry bars too.
+// Recap's Contribution panel uses the switch and the carry bars too. The scorebug's spoken label and the
+// Contribution Diff's noise tier are here too.
+import type { WL } from "../../shared/friend-stats";
 import type { FriendDetail } from "../../shared/schemas/responses";
 import { pctText, plural, whole } from "./format";
 import { pct } from "./recap";
+import { comparedSample, fewJudged, meanJudged, pillTone, tierSentence, tierWord, winJudged } from "./tiers";
 
 export type Mode = NonNullable<FriendDetail["view"]["with"]["defaultMode"]>;
 type Size = "2" | "3" | "4";
@@ -123,4 +126,39 @@ export function namedPairs<P extends { ids: readonly string[] }>(data: { friends
     console.warn("[grindlog] friends/pair_unnamed", { ids: pair.ids });
     return [];
   });
+}
+
+const lowerFirst = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
+
+/**
+ * The scorebug's spoken label: each side's record and win %, with "too few to tell" under 10 decided
+ * matches (the pill inside the scorebug isn't read, since the scorebug is one image).
+ */
+export function scorebugLabel(w: WL, a: WL, againstLabel: string): string {
+  const spoken = (r: WL) => {
+    if (decided(r) === 0) return recordLabel(r);
+    const few = fewJudged(decided(r), "match");
+    return `${recordLabel(r)}, ${winPctText(r)} won${few ? `, ${lowerFirst(tierSentence(few))}` : ""}`;
+  };
+  return `Together ${spoken(w)}; ${againstLabel} ${spoken(a)}`;
+}
+
+export type PerMatchWire = FriendDetail["view"]["with"]["modes"][number]["compare"]["with"];
+export type CompareRow = "win" | keyof PerMatchWire["sd"];
+
+/** A Diff cell's colour class (toned only past the bar), its hover sentence, and the tier word screen readers hear. */
+interface DiffJudged { cls: "up" | "down" | "muted"; sentence: string; srWord: string }
+
+/**
+ * A Contribution row's with-vs-other gap on the noise tiers: Win % by the two-proportion z over decided matches,
+ * a per-match stat by the two-sample z. Coloured only past the bar. Null with no other matches at the mode, or
+ * no decided match with them (Win %).
+ */
+export function diffJudged(w: PerMatchWire, wo: PerMatchWire | null, row: CompareRow): DiffJudged | null {
+  if (wo === null) return null;
+  const against = "other matches";
+  const j = row === "win"
+    ? winJudged(w, wo, against)
+    : meanJudged({ mean: w[row], n: w.matches }, comparedSample({ mean: wo[row], sd: wo.sd[row], n: wo.matches }), { against });
+  return j && { cls: pillTone(j) ?? "muted", sentence: tierSentence(j), srWord: tierWord(j) };
 }

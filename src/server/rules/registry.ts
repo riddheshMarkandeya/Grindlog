@@ -15,6 +15,7 @@ import {
 } from "../../shared/constants";
 import { ANSWER_SECONDS, LATE_SECONDS, SWING_MIN_GOALS } from "../../shared/clutch";
 import { DEMO_NEAR_SECONDS, REVENGE_MAX_SECONDS, REVENGE_MIN_SECONDS } from "../../shared/demos";
+import { BEST_MIN } from "../../shared/friend-stats";
 import { FIRM_N, MIN_N, NOISE_Z, SESSION_MIN_N, STOOD_OUT_MAX } from "../../shared/noise";
 import { TILT_Z } from "../../shared/tilt";
 import { AUTO_FITS, RANGE_COVERAGE, RANGE_SEED, RANGE_SHUFFLES, WINDOWS } from "../../shared/trends";
@@ -95,6 +96,7 @@ const PLAN_HONESTY_AUDIT = "docs/plans/2026-12-09-stats-honesty-audit.md";
 const PLAN_WP1_NOISE = "docs/plans/2026-12-09-wp1-noise-module.md";
 const PLAN_WP2_RECAP = "docs/plans/2026-12-10-wp2-recap-tiers.md";
 const PLAN_WP3_TRENDS = "docs/plans/2026-12-10-wp3-trends-tiers.md";
+const PLAN_WP4_CLUTCH_FRIENDS = "docs/plans/2026-12-11-wp4-clutch-friends-tiers.md";
 
 const p = (column: string) => `match_players.${column}`;
 const m = (column: string) => `matches.${column}`;
@@ -895,13 +897,13 @@ export const RULES: readonly Rule[] = [
   {
     id: "clutch_goal_order",
     area: "queries",
-    rule: "A match's goal order is its goals by idx, each credited to its team, used only when the goals per team equal the final score (else the match is left out of goal-order stats and kept in the final-score ones). A comeback is a win after being SWING_MIN_GOALS or more goals down at some point; a blown lead is a loss after being that many up. The ladder buckets each match by its biggest deficit and lead (1, 2, 3+). A match whose result contradicts its final score (a win while behind, as when the other side quits while ahead; a loss while ahead) is left out of comebacks, blown leads and the ladder.",
+    rule: "A match's goal order is its goals by idx, each credited to its team, used only when the goals per team equal the final score (else the match is left out of goal-order stats and kept in the final-score ones). A comeback is a win after being SWING_MIN_GOALS or more goals down at some point; a blown lead is a loss after being that many up, and a lead held is a win after being that many up. The ladder buckets each match by its biggest deficit and lead (1, 2, 3+). A match whose result contradicts its final score (a win while behind, as when the other side quits while ahead; a loss while ahead) is left out of comebacks, blown leads, leads held and the ladder.",
     constants: { SWING_MIN_GOALS },
     checks: ["goals_per_team_equal_score", "player_goals_equal_score"],
-    evidence: "The user's choice (2026-11-23): at any deficit about 3 in 4 comebacks were from one goal down, which happens in almost every match. A joined match (no checks, flagged joined) fails the per-team comparison; own goals are credited by the scoreboard (goal_team), so they pass it. In the 2026-11-23 data, 2 forfeit wins finished behind (one at 0–7) and would have read as comebacks (user's choice to leave them out).",
-    version: 1,
+    evidence: "The user's choice (2026-11-23): at any deficit about 3 in 4 comebacks were from one goal down, which happens in almost every match. A joined match (no checks, flagged joined) fails the per-team comparison; own goals are credited by the scoreboard (goal_team), so they pass it. In the 2026-11-23 data, 2 forfeit wins finished behind (one at 0–7) and would have read as comebacks (user's choice to leave them out). The stats honesty audit (2026-12-09, W2): the Blown leads tile became Leads held, so the tile reads higher-is-better; blown leads still name the worst collapse and feed the remark.",
+    version: 2,
     applied: "read",
-    refs: [ANALYTICS_MAP],
+    refs: [ANALYTICS_MAP, PLAN_WP4_CLUTCH_FRIENDS],
   },
   {
     id: "clutch_one_goal",
@@ -972,7 +974,7 @@ export const RULES: readonly Rule[] = [
     rule: "Each bucket's win rate is compared with the rest of its chart (game buckets with every counted match, run buckets with those that have a decided match before them), z on the pooled rate. The verdict looks at 7–9, 10+, 2 losses and 3+ losses: too few to tell under FIRM_N counted matches or with any of them under MIN_N; else a drop where the worst is TILT_Z or more standard errors below; else no clear sign once all four have FIRM_N; else no sign so far. Bars are coloured only past TILT_Z and never under MIN_N, and striped under FIRM_N.",
     constants: { TILT_Z, FIRM_N, MIN_N },
     checks: [],
-    evidence: "The Tilt prototype (2026-11-24): with four buckets checked per view, 2 standard errors would false-alarm in ~1 view in 11 with no real tilt, 2.5 in ~1 in 40; at 30 matches a bucket could show only a ~24-point drop, at 60 ~18. FIRM_N also gates \"too few\" overall (user's choice, 2026-11-24). Real data: no drop in any view.",
+    evidence: "The Tilt prototype (2026-11-24): with four buckets checked per view, 2 standard errors would false-alarm in at most about 1 view in 11 with no real tilt, 2.5 in at most about 1 in 40 (a union bound over the four one-sided checks, which needs no independence between buckets that share matches; each check's rate is a normal approximation and runs a little high at small n); at 30 matches a bucket could show only a ~24-point drop, at 60 ~18. FIRM_N also gates \"too few\" overall (user's choice, 2026-11-24). Real data: no drop in any view.",
     version: 1,
     applied: "read",
     refs: [ANALYTICS_MAP],
@@ -1055,6 +1057,39 @@ export const RULES: readonly Rule[] = [
     version: 1,
     applied: "read",
     refs: [PLAN_WP3_TRENDS],
+  },
+  {
+    id: "few_floor",
+    area: "queries",
+    rule: "Clutch tiles and ladder rungs, the Demos tiles and the Friends scorebug's win % show 'too few to tell' (a FEW pill) when their n is above 0 and under MIN_N. n is decided matches, goals for the answered tiles, and demos for the Demos tiles. Friends' best and worst playlist tiles do the same on their row. Counts and records (Late goals, Forfeits) have no floor.",
+    constants: { MIN_N },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09), rows 8–12: these rates showed 100% on 1 match with no 'too few' state. They compare with nothing, so the floor alone applies, the one noise_tier uses for rates (MIN_N, where a Wilson 95% interval at 50% is still about ±26 points). The look is the noise-tiers prototype's CE pill (user's verdict, 2026-12-10).",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP4_CLUTCH_FRIENDS],
+  },
+  {
+    id: "friends_best_worst",
+    area: "queries",
+    rule: "Best and worst playlist over the with-side online playlists with BEST_MIN+ decided matches: best is the one with the highest Wilson 95% floor, worst the one with the lowest ceiling (ties by win %), shown only when there are 2+ such and that floor lies wholly above that ceiling. Otherwise both read 'not enough yet' (under 2 such playlists) or 'no clear gap yet'.",
+    constants: { BEST_MIN },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09), row 13: best and worst were ranked on the raw win %, so 4–1 against 1–4 named a best and a worst. Wilson non-overlap is about z 2.8 at equal n, stricter than the house z 2.5, but a max-and-min pick over k playlists still finds gaps in noise (6 playlists make 15 pairs, so roughly 8% of pages with no real gap could show one); the audit ruled it and the user upheld it (2026-12-11) over the two-proportion z. 5–0 against 0–5 is the thinnest pair it shows.",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP4_CLUTCH_FRIENDS],
+  },
+  {
+    id: "friends_compare",
+    area: "queries",
+    rule: "The Friends Contribution Diff is coloured only past noise_tier: Win % by the two-proportion z over decided matches (MIN_N each side), per-match stats by the two-sample z (SESSION_MIN_N with them, BASELINE_MIN_N in other matches), both within the mode shown. Its text, the gap itself, always shows; the hover gives the tier sentence and n.",
+    constants: { NOISE_Z, MIN_N, SESSION_MIN_N, BASELINE_MIN_N },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09) didn't list it, but the Diff column coloured every with-vs-other gap with no noise check, so 1–0 with a friend read green. Added to WP4 by the user (2026-12-11), with 'other matches' as the baseline and no top-3 cap (extending WP2's ruling for the Recap cards: every row is shown anyway).",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP4_CLUTCH_FRIENDS],
   },
 ];
 

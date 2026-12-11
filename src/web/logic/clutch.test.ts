@@ -15,7 +15,7 @@ const view = (over: Partial<ClutchView> = {}): ClutchView => ({
   concededFirst: wl(40, 120),
   forfeits: wl(59, 19),
   comebacks: { n: 14, of: 134 },
-  blownLeads: { n: 20, of: 143 },
+  leadsHeld: { n: 123, of: 143 },
   ladder: { down: [wl(1, 1), wl(1, 1), wl(1, 1)], up: [wl(1, 1), wl(1, 1), wl(1, 1)] },
   best: { guid: "B", startedAt: 1, score: "5–4", at: "0–4", by: 4, sessionKey: "S1" },
   worst: { guid: "W", startedAt: 2, score: "3–4", at: "2–0", by: 2, sessionKey: "S2" },
@@ -29,19 +29,19 @@ describe("clutchTiles", () => {
       ["Overtime", "36%", "won 20–35"],
       ["Late winners", "50%", "won 10–10 when decided in the last 30 s"],
       ["Late goals", "47–48", "for–against in the last 30 s"],
-      ["Scored first", "70%", "won 116–49 when you opened the scoring"],
+      ["Scored first", "70%", "won 116–49 when your team opened the scoring"],
       ["Conceded first", "25%", "won 40–120 when they opened it"],
       ["Scored right back", "10%", "within 15 s, after 59 of their 607 goals"],
       ["Conceded right back", "10%", "within 15 s, after 66 of your 630 goals"],
-      ["Comebacks", "10%", "won 14 of 134 after going 2+ down"],
-      ["Blown leads", "14%", "lost 20 of 143 after going 2+ up"],
+      ["Comeback wins", "10%", "won 14 of 134 after going 2+ down"],
+      ["Leads held", "86%", "won 123 of 143 after going 2+ up"],
       ["Forfeits", "59–19", "matches a side quit early"],
     ]);
   });
 
   test("each tile's icon", () => {
     expect(clutchTiles(view()).map((t) => t.icon)).toEqual([
-      "oneGoal", "overtime", "lateWinner", "time", "scoredFirst", "concededFirst", "fastest", "concededBack", "trendUp", "trendDown", "flag",
+      "oneGoal", "overtime", "lateWinner", "time", "scoredFirst", "concededFirst", "fastest", "concededBack", "trendUp", "save", "flag",
     ]);
   });
 
@@ -74,11 +74,45 @@ describe("clutchTiles", () => {
     expect(by("Overtime")).toMatchObject({ value: "–", note: undefined });
     expect(by("1-goal games")).toMatchObject({ value: "–", note: undefined });
     expect(by("Scored first")).toMatchObject({ value: "–", note: undefined });
-    expect(by("Comebacks")).toMatchObject({ value: "–", note: undefined });
+    expect(by("Comeback wins")).toMatchObject({ value: "–", note: undefined });
   });
 
   test("none out of some is 0%, not –", () => {
-    expect(clutchTiles(view({ blownLeads: { n: 0, of: 5 } })).find((t) => t.label === "Blown leads")).toMatchObject({ value: "0%", note: "lost 0 of 5 after going 2+ up" });
+    expect(clutchTiles(view({ leadsHeld: { n: 0, of: 5 } })).find((t) => t.label === "Leads held")).toMatchObject({ value: "0%", note: "won 0 of 5 after going 2+ up" });
+  });
+});
+
+describe("clutchTiles few", () => {
+  const few = (tiles: ReturnType<typeof clutchTiles>) => Object.fromEntries(tiles.map((t) => [t.label, t.few && `${String(t.few.n)} ${t.few.unit}`]));
+
+  test("no FEW pill from 10 on, or on a count or record", () => {
+    expect(Object.values(few(clutchTiles(view()))).every((f) => f === null)).toBe(true);
+  });
+
+  test("a rate under 10 gets FEW, by decided matches or by goals; – at 0 gets none; counts never do", () => {
+    const thin = view({
+      oneGoal: wl(1, 0),
+      overtime: wl(0, 0),
+      scoredFirst: wl(5, 5),
+      concededFirst: wl(4, 5),
+      forfeits: wl(1, 0),
+      comebacks: { n: 1, of: 3 },
+      leadsHeld: { n: 9, of: 9 },
+      clock: { matches: 2, lateScored: 1, lateConceded: 0, yourGoals: 7, theirGoals: 12, answeredByThem: 1, answeredByYou: 2, lateWinners: wl(1, 0) },
+    });
+    expect(few(clutchTiles(thin))).toEqual({
+      "1-goal games": "1 match",
+      Overtime: null,
+      "Late winners": "1 match",
+      "Late goals": null,
+      "Scored first": null,
+      "Conceded first": "9 match",
+      "Scored right back": null,
+      "Conceded right back": "7 goal",
+      "Comeback wins": "3 match",
+      "Leads held": "9 match",
+      Forfeits: null,
+    });
   });
 });
 

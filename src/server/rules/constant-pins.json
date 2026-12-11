@@ -117,7 +117,7 @@
     }
   },
   "clutch_goal_order": {
-    "version": 1,
+    "version": 2,
     "constants": {
       "SWING_MIN_GOALS": 2
     }
@@ -209,6 +209,27 @@
       "WINDOW_30": 30,
       "WINDOW_50": 50,
       "WINDOW_100": 100
+    }
+  },
+  "few_floor": {
+    "version": 1,
+    "constants": {
+      "MIN_N": 10
+    }
+  },
+  "friends_best_worst": {
+    "version": 1,
+    "constants": {
+      "BEST_MIN": 5
+    }
+  },
+  "friends_compare": {
+    "version": 1,
+    "constants": {
+      "NOISE_Z": 2.5,
+      "MIN_N": 10,
+      "SESSION_MIN_N": 5,
+      "BASELINE_MIN_N": 10
     }
   }
 }

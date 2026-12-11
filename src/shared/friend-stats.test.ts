@@ -138,10 +138,30 @@ describe("with: tiles", () => {
   test("best and worst count online playlists with 5+ decided matches, and need two of them", () => {
     const five = (playlistId: number, wins: number) => Array.from({ length: 5 }, (_, i) => (i < wins ? won({ playlistId }) : lost({ playlistId })));
     const one = friendView([...five(11, 4), ...five(6, 5)], [SAM], () => null).with;
-    expect(one.best).toBeNull();
-    const two = friendView([...five(11, 4), ...five(13, 1), ...five(6, 5), won({ playlistId: 2 })], [SAM], () => null).with;
+    expect(one).toMatchObject({ best: null, worst: null, bestWorst: "few" });
+    const two = friendView([...five(11, 5), ...five(13, 0), ...five(6, 5), won({ playlistId: 2 })], [SAM], () => null).with;
     expect(two.best?.label).toBe("Ranked Doubles");
     expect(two.worst?.label).toBe("Ranked Standard");
+    expect(two.bestWorst).toBe("shown");
+  });
+
+  test("best and worst show only when the best's Wilson range lies wholly above the worst's", () => {
+    const five = (playlistId: number, wins: number) => Array.from({ length: 5 }, (_, i) => (i < wins ? won({ playlistId }) : lost({ playlistId })));
+    // 4–1 against 1–4: 80% and 20%, but on 5 matches each the ranges overlap.
+    const close = friendView([...five(11, 4), ...five(13, 1)], [SAM], () => null).with;
+    expect(close).toMatchObject({ best: null, worst: null, bestWorst: "overlap" });
+  });
+
+  test("a thin perfect playlist doesn't hide a clear gap: best is the highest Wilson floor, worst the lowest ceiling", () => {
+    const rows = (playlistId: number, wins: number, losses: number) => [
+      ...Array.from({ length: wins }, () => won({ playlistId })),
+      ...Array.from({ length: losses }, () => lost({ playlistId })),
+    ];
+    // 5–0 tops the raw win % but its range (floor ≈ 57%) overlaps 1–4's (ceiling ≈ 62%); 45–5 (floor ≈ 79%) doesn't.
+    const w = friendView([...rows(10, 5, 0), ...rows(11, 45, 5), ...rows(13, 1, 4)], [SAM], () => null).with;
+    expect(w.bestWorst).toBe("shown");
+    expect(w.best).toMatchObject({ w: 45, l: 5 });
+    expect(w.worst).toMatchObject({ w: 1, l: 4 });
   });
 });
 
@@ -184,9 +204,15 @@ describe("with: modes", () => {
       lost({ me: line(999, 9), playlistId: 27, friends: [] }),
     ];
     const c = friendView(ms, [SAM], () => null).with.modes.find((m) => m.mode === "2")?.compare;
-    expect(c?.with).toEqual({ matches: 2, winPct: 0.5, score: 300, goals: 1, assists: 0, saves: 0, shots: 1 });
-    expect(c?.without).toEqual({ matches: 2, winPct: 0.5, score: 200, goals: 0.5, assists: 0, saves: 0, shots: 0.5 });
-    expect(c?.friends).toEqual([{ matches: 2, winPct: null, score: 200, goals: 1, assists: 0, saves: 0, shots: 1 }]);
+    const near = (x: number) => expect.closeTo(x, 3) as unknown;
+    expect(c?.with).toEqual({ matches: 2, wins: 1, losses: 1, winPct: 0.5, score: 300, goals: 1, assists: 0, saves: 0, shots: 1, sd: { score: near(141.421), goals: near(1.414), assists: 0, saves: 0, shots: near(1.414) } });
+    expect(c?.without).toEqual({ matches: 2, wins: 1, losses: 1, winPct: 0.5, score: 200, goals: 0.5, assists: 0, saves: 0, shots: 0.5, sd: { score: near(141.421), goals: near(0.707), assists: 0, saves: 0, shots: near(0.707) } });
+    expect(c?.friends).toEqual([{ matches: 2, wins: null, losses: null, winPct: null, score: 200, goals: 1, assists: 0, saves: 0, shots: 1, sd: { score: near(141.421), goals: 0, assists: 0, saves: 0, shots: 0 } }]);
+  });
+
+  test("compare: one match has no spread, so its SDs are null", () => {
+    const c = friendView([won()], [SAM], () => null).with.modes[0]?.compare;
+    expect(c?.with.sd).toEqual({ score: null, goals: null, assists: null, saves: null, shots: null });
   });
 
   test("compare without any other match at the mode is null", () => {

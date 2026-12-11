@@ -397,7 +397,8 @@ and match length is flat (7.0–7.7 min). **Nothing to show yet.**
    - The tile deltas use the tiers, replacing `FEW` (row 6; `src/web/logic/trends.ts:267-290`).
    - The rolling win % line gets the "everyday swing" band, and the per-game lines get a note on the team-size mix
      (row 7).
-- **WP4, Clutch, Demos, Tilt and Friends.**
+- **WP4, Clutch, Demos, Tilt and Friends.** Done 2026-12-11: `docs/plans/2026-12-11-wp4-clutch-friends-tiers.md`. It
+  also colours Friends' Diff column only past the bar, and best/worst picks the highest Wilson floor and lowest ceiling.
    - Tiles and rungs under 10 are greyed, and every tile shows n (rows 8, 10 and 11).
    - Clutch wording: "your team", plus "Comeback wins" and "Leads held". Their value becomes wins after 2+ up, so
      `ClutchStats.blownLeads` changes meaning or gets a held count. Also an intro line on matches you left

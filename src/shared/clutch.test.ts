@@ -170,7 +170,7 @@ describe("clutchStats", () => {
     ];
     const s = clutchStats([from1, from2, from4, lost2Down, blew3], g)?.stats;
     expect(s?.comebacks).toEqual({ n: 2, of: 3 });
-    expect(s?.blownLeads).toEqual({ n: 1, of: 1 });
+    expect(s?.leadsHeld).toEqual({ n: 0, of: 1 });
     expect(s?.ladder.down).toEqual([
       { w: 1, l: 1 }, // from1 won, blew3 lost
       { w: 1, l: 1 },
@@ -183,6 +183,16 @@ describe("clutchStats", () => {
     ]);
     expect(s?.best).toEqual({ guid: from4.guid, startedAt: from4.startedAt, score: "5–4", at: "0–4", by: 4 });
     expect(s?.worst).toEqual({ guid: blew3.guid, startedAt: blew3.startedAt, score: "3–4", at: "3–0", by: 3 });
+  });
+
+  test("leads held count the wins among the matches 2+ up; a match never 2+ up is in neither side", () => {
+    const held = match({ scoreTeam0: 2, scoreTeam1: 1 });
+    const blown = match({ result: "loss", scoreTeam0: 2, scoreTeam1: 3 });
+    const noSwing = match({ scoreTeam0: 1, scoreTeam1: 0 });
+    const g = [...goals(held, [0, 0, 1]), ...goals(blown, [0, 0, 1, 1, 1]), ...goals(noSwing, [0])];
+    const s = clutchStats([held, blown, noSwing], g)?.stats;
+    expect(s?.leadsHeld).toEqual({ n: 1, of: 2 });
+    expect(s?.worst?.guid).toBe(blown.guid);
   });
 
   test("a win that finished behind stays in the final-score stats and scored first, out of the swings", () => {

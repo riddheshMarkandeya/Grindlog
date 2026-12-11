@@ -101,7 +101,7 @@ export const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
 export const maxOrNull = (xs: readonly number[]) => (xs.length ? xs.reduce((a, b) => Math.max(a, b)) : null);
 const nullCounts = () => Object.fromEntries(COUNTED.map((k) => [k, null])) as Record<Counted, null>;
 /** Sample SD (n − 1); null under 2 values. */
-function sampleSd(xs: readonly number[]): number | null {
+export function sampleSd(xs: readonly number[]): number | null {
   if (xs.length < 2) return null;
   const mean = sum(xs) / xs.length;
   return Math.sqrt(sum(xs.map((x) => (x - mean) ** 2)) / (xs.length - 1));

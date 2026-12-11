@@ -8,12 +8,15 @@ import { whole } from "./format";
 import { decided, recordText, winPctText } from "./friends";
 import type { IconKey } from "./icons";
 import { recapPath } from "./recap";
+import { fewJudged, type Judged } from "./tiers";
 
 export interface ClutchTile {
   label: string;
   icon: IconKey;
   value: string;
   note: string | undefined;
+  /** "Too few to tell" for a rate on 1–9 decided matches (or goals); null for counts and records, which are facts. */
+  few: Judged | null;
 }
 
 const EMPTY = "–";
@@ -22,10 +25,16 @@ export const swingText = `${String(SWING_MIN_GOALS)}+`;
 
 /** The tile row; a stat with no match behind it shows – and no note. */
 export function clutchTiles(c: ClutchView): ClutchTile[] {
-  const record = (label: string, icon: IconKey, r: WL, note: string) => ({ label, icon, value: none(r) ? EMPTY : recordText(r), note: none(r) ? undefined : note });
-  const share = (label: string, icon: IconKey, r: WL, note: string) => ({ label, icon, value: winPctText(r), note: none(r) ? undefined : note });
+  const record = (label: string, icon: IconKey, r: WL, note: string) => ({ label, icon, value: none(r) ? EMPTY : recordText(r), note: none(r) ? undefined : note, few: null });
+  const share = (label: string, icon: IconKey, r: WL, note: string) => ({ label, icon, value: winPctText(r), note: none(r) ? undefined : note, few: fewJudged(decided(r), "match") });
   // The share of the matches that swung; the counts go in the note.
-  const swing = (label: string, icon: IconKey, s: { n: number; of: number }, note: string) => ({ label, icon, value: s.of === 0 ? EMPTY : winPctText({ w: s.n, l: s.of - s.n }), note: s.of === 0 ? undefined : note });
+  const swing = (label: string, icon: IconKey, s: { n: number; of: number }, note: string) => ({
+    label,
+    icon,
+    value: s.of === 0 ? EMPTY : winPctText({ w: s.n, l: s.of - s.n }),
+    note: s.of === 0 ? undefined : note,
+    few: fewJudged(s.of, "match"),
+  });
   const k = c.clock;
   // Out of all of a side's goals, overtime ones too: any goal can be answered.
   const answered = (label: string, icon: IconKey, n: number, of: number, whose: string) => ({
@@ -33,19 +42,20 @@ export function clutchTiles(c: ClutchView): ClutchTile[] {
     icon,
     value: of === 0 ? EMPTY : winPctText({ w: n, l: of - n }),
     note: of === 0 ? undefined : `within ${String(ANSWER_SECONDS)} s, after ${whole(n)} of ${whose} ${whole(of)} goals`,
+    few: fewJudged(of, "goal"),
   });
   const lastSeconds = `the last ${String(LATE_SECONDS)} s`;
   return [
     share("1-goal games", "oneGoal", c.oneGoal, `won ${recordText(c.oneGoal)} · ${recordText(c.oneGoalNoOt)} without OT`),
     share("Overtime", "overtime", c.overtime, `won ${recordText(c.overtime)}`),
     share("Late winners", "lateWinner", k.lateWinners, `won ${recordText(k.lateWinners)} when decided in ${lastSeconds}`),
-    { label: "Late goals", icon: "time", value: k.matches === 0 ? EMPTY : `${whole(k.lateScored)}–${whole(k.lateConceded)}`, note: k.matches === 0 ? undefined : `for–against in ${lastSeconds}` },
-    share("Scored first", "scoredFirst", c.scoredFirst, `won ${recordText(c.scoredFirst)} when you opened the scoring`),
+    { label: "Late goals", icon: "time", value: k.matches === 0 ? EMPTY : `${whole(k.lateScored)}–${whole(k.lateConceded)}`, note: k.matches === 0 ? undefined : `for–against in ${lastSeconds}`, few: null },
+    share("Scored first", "scoredFirst", c.scoredFirst, `won ${recordText(c.scoredFirst)} when your team opened the scoring`),
     share("Conceded first", "concededFirst", c.concededFirst, `won ${recordText(c.concededFirst)} when they opened it`),
     answered("Scored right back", "fastest", k.answeredByYou, k.theirGoals, "their"),
     answered("Conceded right back", "concededBack", k.answeredByThem, k.yourGoals, "your"),
-    swing("Comebacks", "trendUp", c.comebacks, `won ${whole(c.comebacks.n)} of ${whole(c.comebacks.of)} after going ${swingText} down`),
-    swing("Blown leads", "trendDown", c.blownLeads, `lost ${whole(c.blownLeads.n)} of ${whole(c.blownLeads.of)} after going ${swingText} up`),
+    swing("Comeback wins", "trendUp", c.comebacks, `won ${whole(c.comebacks.n)} of ${whole(c.comebacks.of)} after going ${swingText} down`),
+    swing("Leads held", "save", c.leadsHeld, `won ${whole(c.leadsHeld.n)} of ${whole(c.leadsHeld.of)} after going ${swingText} up`),
     record("Forfeits", "flag", c.forfeits, "matches a side quit early"),
   ];
 }

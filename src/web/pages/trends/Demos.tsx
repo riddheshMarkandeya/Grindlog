@@ -4,6 +4,7 @@
 import { DEMO_NEAR_SECONDS } from "../../../shared/demos";
 import type { PeriodView } from "../../../shared/schemas/responses";
 import { Section } from "../../components/Section";
+import { TierPill } from "../../components/TierPill";
 import { Tile, Tiles } from "../../components/Tile";
 import { demoTiles } from "../../logic/demos";
 
@@ -15,7 +16,7 @@ export function Demos({ view }: { view: PeriodView }) {
   return (
     <Section level={3} title="Demos" intro={INTRO}>
       <Tiles>
-        {demoTiles(d).map((t) => <Tile key={t.label} label={t.label} icon={t.icon} value={t.value} note={t.note} />)}
+        {demoTiles(d).map((t) => <Tile key={t.label} label={t.label} icon={t.icon} value={t.value} note={t.note} pill={t.few && <TierPill j={t.few} placement="edge" />} />)}
       </Tiles>
     </Section>
   );

@@ -115,7 +115,7 @@ test("a friend: scorebug, both zones, the mode switch, the pager and a match lin
   await expect(page).toHaveURL(new RegExp(`${SAM}$`));
   await expect(h1(page)).toHaveText("Sammy");
   await expect(h1(page)).toBeFocused();
-  await expect(page.getByRole("img", { name: "Together 5 won, 4 lost, 56% won; head-to-head 7 won, 6 lost, 54% won" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Together 5 won, 4 lost, 56% won, too few to tell · 9 matches (10 needed); head-to-head 7 won, 6 lost, 54% won" })).toBeVisible();
   await expect(page.getByText("seen as SamInGame")).toBeVisible();
 
   // One friend opens on 2v2 though 3v3 has more matches; the legend names only you and them.
@@ -174,7 +174,8 @@ test("a friend at 1440px: a wide scorebug with both win % in the middle, and six
   const bug = page.getByRole("img", { name: /^Together / });
   // Wider than the recap's 780px cap.
   expect((await bug.boundingBox())?.width ?? 0).toBeGreaterThan(780);
-  await expect(bug).toContainText("56% · 54%");
+  // 9 decided together is under 10, so that side carries the FEW pill; 13 head-to-head doesn't.
+  await expect(bug).toContainText("56% few · 54%");
   await expect(bug).toContainText("WITH · AGAINST");
   // The h1 has the name; the middle doesn't repeat it.
   await expect(bug).not.toContainText(/sammy/i);
@@ -207,7 +208,7 @@ test("a pair: the Together card, both zones, the four-way carry and the links to
   await expect(h1(page)).toHaveText("Kim + Lee");
   await expect(h1(page)).toBeFocused();
   // No decided match against both, so no win % for that side.
-  await expect(page.getByRole("img", { name: "Together 3 won, 0 lost, 100% won; against both 0 won, 0 lost" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Together 3 won, 0 lost, 100% won, too few to tell · 3 matches (10 needed); against both 0 won, 0 lost" })).toBeVisible();
 
   // Max was on your team too: the grey rest. No 3v3 together, so it opens on 4v4.
   const zone = page.getByRole("region", { name: "Both on your team" });

@@ -154,7 +154,7 @@ test("Clutch: its tiles over last month's Classic matches, and the best comeback
   await expect(clutch.getByRole("heading", { level: 3, name: "Clutch" })).toBeVisible();
   // Day 12's 3–2 win from 0–2 down and 2–3 loss after leading 2–0, plus the 4–1 hat-trick win.
   await expect(clutch.getByText("won 1 of 1 after going 2+ down")).toBeVisible();
-  await expect(clutch.getByText("lost 1 of 2 after going 2+ up")).toBeVisible();
+  await expect(clutch.getByText("won 1 of 2 after going 2+ up")).toBeVisible();
   await expect(clutch.getByText("1 won, 0 lost").first()).toBeAttached();
   await clutch.getByRole("link", { name: "Best: won 3–2 from 0–2" }).click();
   await expect(page).toHaveURL(/\/recap\/e2e-first-a\/match\/e2e-first-a\?filter=classic$/);
@@ -239,7 +239,8 @@ test("at 320px each tile's pill sits on its border, clear of every word in the t
   await lastMonth(page);
   await expect(tiles(page).locator("[aria-hidden=true][title]").first()).toBeVisible();
   const clashes = await pillClashes(page);
-  expect(clashes.n).toBe(8);
+  // The 8 metric tiles' pills, and the FEW pills on last month's thin Clutch and Demos tiles.
+  expect(clashes.n).toBe(17);
   expect(clashes.out).toEqual([]);
 });
 

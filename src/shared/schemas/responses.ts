@@ -311,7 +311,7 @@ export const clutchSchema = z.object({
   concededFirst: record,
   forfeits: record,
   comebacks: z.object({ n: z.number(), of: z.number() }),
-  blownLeads: z.object({ n: z.number(), of: z.number() }),
+  leadsHeld: z.object({ n: z.number(), of: z.number() }),
   ladder: z.object({ down: rungs, up: rungs }),
   best: clutchRef.nullable(),
   worst: clutchRef.nullable(),
@@ -383,7 +383,8 @@ export type Friend = z.infer<typeof friendSchema>;
 const wl = z.object({ w: z.number(), l: z.number(), n: z.number() });
 const streak = z.object({ result, length: z.number() }).nullable();
 const playlistRow = wl.extend({ label: z.string() });
-const perMatch = z.object({ matches: z.number(), winPct: z.number().nullable(), score: z.number(), goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number() });
+const perMatchSd = z.object({ score: orNull, goals: orNull, assists: orNull, saves: orNull, shots: orNull });
+const perMatch = z.object({ matches: z.number(), wins: orNull, losses: orNull, winPct: z.number().nullable(), score: z.number(), goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number(), sd: perMatchSd });
 const statLine = z.object({ score: z.number(), goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number(), demos: z.number() });
 
 /**
@@ -411,6 +412,7 @@ const friendViewSchema = z.object({
     bestWinStreak: z.number(),
     best: playlistRow.nullable(),
     worst: playlistRow.nullable(),
+    bestWorst: z.enum(["few", "overlap", "shown"]),
     timeMs: z.number(),
     overtime: wl,
     modes: z.array(

@@ -16,10 +16,12 @@ import { ModeSwitch } from "../../components/ModeSwitch";
 import { PlaylistRecords } from "../../components/PlaylistRecords";
 import { Scorebug } from "../../components/Scorebug";
 import { Section } from "../../components/Section";
+import { TierPill } from "../../components/TierPill";
 import { Tile, Tiles } from "../../components/Tile";
 import { dateLabel, decimal, diffText, durationText, plural, whole } from "../../logic/format";
-import { decided, hiddenLine, MODE_LABEL, overtimeNote, PAGE_SIZE, pageOf, pickMode, recordLabel, recordText, sideCopy, winPctText, type Mode, type SideCopy } from "../../logic/friends";
+import { decided, diffJudged, hiddenLine, MODE_LABEL, overtimeNote, PAGE_SIZE, pageOf, pickMode, recordText, scorebugLabel, sideCopy, winPctText, type CompareRow, type Mode, type SideCopy } from "../../logic/friends";
 import { letter, pct, recapPath } from "../../logic/recap";
+import { fewJudged } from "../../logic/tiers";
 import styles from "./Friends.module.css";
 
 type View = FriendDetail["view"];
@@ -36,19 +38,24 @@ export function Bug({ friends, view }: { friends: readonly Who[]; view: View }) 
   const copy = sideCopy(friends.map((f) => f.name));
   const w = view.with.record;
   const a = view.against.record;
-  // The h1 names who; the middle holds only the two win %.
-  const spoken = (r: typeof w) => (decided(r) === 0 ? recordLabel(r) : `${recordLabel(r)}, ${winPctText(r)} won`);
+  // The h1 names who; the middle holds only the two win %, each with a FEW pill under 10 decided. The
+  // scorebug is one image, so the pills stay silent and the label says it.
+  // Each % and its pill stay on one line, so a narrow scorebug wraps at the dot, never between them.
+  const sideWin = (r: typeof w) => {
+    const few = fewJudged(decided(r), "match");
+    return <span className={styles.bugWin}>{winPctText(r)}{few && <> <TierPill j={few} placement="inline" sr={false} /></>}</span>;
+  };
   return (
     <>
       <Scorebug
         records
         wide
-        label={`Together ${spoken(w)}; ${copy.againstLabel} ${spoken(a)}`}
+        label={scorebugLabel(w, a, copy.againstLabel)}
         left={{ label: "TOGETHER", value: recordText(w) }}
         right={{ label: copy.againstLabel.toUpperCase(), value: recordText(a) }}
         mid={
           <>
-            <b className="num">{winPctText(w)} · {winPctText(a)}</b>
+            <b className="num">{sideWin(w)} · {sideWin(a)}</b>
             <span>WITH · AGAINST</span>
           </>
         }
@@ -95,8 +102,19 @@ export function Zones({ friends, view }: { friends: readonly Who[]; view: View }
 const Playlists = ({ rows }: { rows: readonly Row[] }) => <PlaylistRecords rows={rows.map((r) => ({ key: r.label, name: r.label, record: r, pct: winPctText(r) }))} />;
 
 // Each zone always shows its six tiles, so the two rows keep their shape; a missing value is "–".
-// Best and worst need two playlists with enough decided matches, so many matches can still have none.
-const playlistTile = (label: string, r: Row | null) => <Tile label={label} value={r ? winPctText(r) : "–"} note={r ? `${r.label} · ${recordText(r)}` : "not enough yet"} />;
+// Best and worst need two playlists with enough decided matches and a clear gap between them, so many
+// matches can still have none. A shown one on under 10 decided matches gets the FEW pill.
+const playlistTile = (label: string, r: Row | null, why: WithSide["bestWorst"]) => {
+  const few = r && fewJudged(decided(r), "match");
+  return (
+    <Tile
+      label={label}
+      value={r ? winPctText(r) : "–"}
+      note={r ? `${r.label} · ${recordText(r)}` : why === "overlap" ? "no clear gap yet" : "not enough yet"}
+      pill={few && <TierPill j={few} placement="edge" />}
+    />
+  );
+};
 const overtimeTile = (ot: WithSide["overtime"]) => {
   const any = decided(ot) > 0;
   return <Tile label="Overtime" icon="overtime" value={any ? recordText(ot) : "–"} note={any ? overtimeNote(ot) : "none yet"} />;
@@ -108,8 +126,8 @@ function WithZone({ side, friends, copy }: { side: WithSide; friends: readonly W
       <Tiles className={styles.zoneTiles}>
         <Tile label="Current streak" icon="streak" value={streakText(side.streak)} note={copy.withNote} />
         <Tile label="Best win streak" icon="streak" value={String(side.bestWinStreak)} note={copy.withNote} />
-        {playlistTile("Best playlist", side.best)}
-        {playlistTile("Worst playlist", side.worst)}
+        {playlistTile("Best playlist", side.best, side.bestWorst)}
+        {playlistTile("Worst playlist", side.worst, side.bestWorst)}
         <Tile label="Time together" icon="time" value={durationText(side.timeMs)} note={`over ${plural(decided(side.record), "match", "matches")}`} />
         {overtimeTile(side.overtime)}
       </Tiles>
@@ -144,10 +162,17 @@ const STATS = [["score", "Score"], ["goals", "Goals"], ["assists", "Assists"], [
 
 function Compare({ compare, mode, friends, copy }: { compare: CompareView; mode: Mode; friends: readonly Who[]; copy: SideCopy }) {
   const { with: w, without: wo } = compare;
-  const diff = (a: number | undefined, b: number | undefined, points = false) => {
+  // The gap's text is a fact; its colour is a claim, so it shows only past the noise bar.
+  const diff = (a: number | undefined, b: number | undefined, row: CompareRow) => {
     if (a === undefined || b === undefined) return <td className="muted">–</td>;
-    const { text, dir } = diffText(a, b, points);
-    return <td className={dir > 0 ? "up" : dir < 0 ? "down" : "muted"}>{text}</td>;
+    const { text } = diffText(a, b, row === "win");
+    const j = diffJudged(w, wo, row);
+    return (
+      <td className={j?.cls ?? "muted"} title={j?.sentence}>
+        {text}
+        {j && <span className="visually-hidden"> · {j.srWord}</span>}
+      </td>
+    );
   };
   const winOf = (p: number | null | undefined) => (p === null || p === undefined ? undefined : pct(p));
   const ww = winOf(w.winPct);
@@ -172,7 +197,7 @@ function Compare({ compare, mode, friends, copy }: { compare: CompareView; mode:
               <th scope="row">Win %</th>
               <td>{ww === undefined ? "–" : `${String(ww)}%`}</td>
               <td className="muted">{wow === undefined ? "–" : `${String(wow)}%`}</td>
-              {diff(ww, wow, true)}
+              {diff(ww, wow, "win")}
               {/* Empty, not "–": a friend's win % is the same as yours together, so there's nothing to add. */}
               {friends.map((f, i) => <td key={f.id} className={sep(i)} />)}
             </tr>
@@ -181,7 +206,7 @@ function Compare({ compare, mode, friends, copy }: { compare: CompareView; mode:
                 <th scope="row">{label}</th>
                 <td>{decimal(w[k])}</td>
                 <td className="muted">{wo ? decimal(wo[k]) : "–"}</td>
-                {diff(w[k], wo?.[k])}
+                {diff(w[k], wo?.[k], k)}
                 {friends.map((f, i) => {
                   const them = compare.friends[i];
                   return <td key={f.id} className={sep(i)}>{them ? decimal(them[k]) : "–"}</td>;

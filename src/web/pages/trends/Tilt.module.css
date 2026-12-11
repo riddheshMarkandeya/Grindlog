@@ -1,6 +1,8 @@
 /* The Tilt section: a verdict line, two column charts (one below 760px), a legend and a note. Class
    names stay clear of "row", "label" and "panel", which e2e selectors match by substring. */
 .title { margin: 0 0 var(--s1); font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+/* Under a chart's axis: what the chart leaves out. */
+.hint { margin: var(--s2) 0 0; font-size: 12px; color: var(--muted); }
 
 .verdict { margin: 0 0 var(--s4); padding-left: var(--s2); border-left: 3px solid var(--muted); font-size: 15px; color: var(--ink); }
 .verdict.tilt { border-color: var(--loss); }

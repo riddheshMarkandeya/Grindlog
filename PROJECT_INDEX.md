@@ -64,7 +64,7 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   `AccountPicker.tsx` the header's account dropdown (2+ confirmed ids; `logic/accounts.ts`), `Icon.tsx` every dashboard icon by `IconKey` (`logic/icons.ts`; Lucide, Phosphor's ball, two drawn),
   `Contribution.tsx` the share bars (Friends and the recap), `TouchThirds.tsx` touches by third (`logic/thirds.ts`),
   `TierPill.tsx` the noise-tier pill and its average/n note (`logic/tiers.ts`: a number judged against a baseline, and
-  its words), `Bars.module.css` their shared styles and `BarPct.tsx` a segment's % label that hides where it can't fit,
+  its words; `fewJudged` the floor-only FEW pill), `Bars.module.css` their shared styles and `BarPct.tsx` a segment's % label that hides where it can't fit,
   `ModeSwitch.tsx` the team size and Online/Private picker, `WlBar.tsx` a thin win/loss bar,
   `PlaylistRecords.tsx` By playlist rows, `useIndicator.ts` the sliding selection indicator (header nav, Recap
   tabs, match rail, X axis, Settings segments, ModeSwitch; `.ind-x`/`.ind-y` in `global.css`);
@@ -194,6 +194,12 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/plans/2026-12-11-wp4-clutch-friends-tiers.md`: stats honesty WP4, Clutch, Demos, Tilt and Friends on the noise
+  tiers: the FEW pill under MIN_N (`fewJudged`) on tiles, rungs and the scorebug; Leads held; the Tilt streak hint;
+  best/worst on Wilson floor vs ceiling; the Friends Diff coloured past z 2.5 (`diffJudged`); rules `few_floor`,
+  `friends_best_worst`, `friends_compare`, `clutch_goal_order` v2. Review log inside (3 rounds).
+- `docs/reviews/2026-12-11-wp4-clutch-friends-tiers.md`: stats honesty WP4 review summary (3 rounds; best/worst pick
+  fixed, nothing deferred).
 - `docs/plans/2026-12-10-wp3-trends-tiers.md`: stats honesty WP3, Trends on the noise tiers: tiles against the previous
   period, a button card's tier sentence as `aria-describedby`, the team-size note (`playlistsShown`), the chance range on
   every By match line (A5 measurement; per-game over one team size only), the Auto window on the chart (the period's
@@ -203,7 +209,7 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
 - `docs/plans/2026-12-10-wp2-recap-tiers.md`: stats honesty WP2, Recap on the noise tiers: Win % and Shooting % by the
   two-proportion z, per-game cards on their own tier (no cap), the CE tier pill (`TierPill`), shared `logic/tiers.ts`
   (`Judged`, the tier sentences) for WP3 and WP4; mood bands at z 1 and 2.5 with a `fresh` set for a thin baseline,
-  and a finished session re-picks its mood line when its band moves. Review log inside (2 rounds).
+  and a finished session re-picks its mood line when its band moves. Review log inside (3 rounds).
 - `docs/reviews/2026-12-10-wp2-recap-tiers.md`: stats honesty WP2 review summary (2 rounds; the Shooting % goals > shots
   fix; one a11y item deferred to WP3).
 - `docs/plans/2026-12-09-wp1-noise-module.md`: stats honesty WP1, `src/shared/noise.ts` (house method, small-baseline

@@ -4,7 +4,7 @@
 import type { PeriodView } from "../../../shared/schemas/responses";
 import { cx } from "../../components/cx";
 import { Section } from "../../components/Section";
-import { tiltDisplay, type LegendKey, type TiltColumn, type TiltDisplay } from "../../logic/tilt";
+import { STREAK_HINT, tiltDisplay, type LegendKey, type TiltColumn, type TiltDisplay } from "../../logic/tilt";
 import styles from "./Tilt.module.css";
 
 const INTRO = "Do you play worse the longer a session goes, or after a losing run? Each match is placed by when it came in the session and by the run of results just before it. Losing runs and game numbers count every match you played, LTMs included. Private and offline matches aside, your fifth game of the session is game 5 even when only Classic is shown; only the Classic, Duel and Extra matches in your pick land in the charts.";
@@ -26,7 +26,7 @@ function Chart({ d }: { d: TiltDisplay }) {
       <p className={cx(styles.verdict, styles[d.verdict.state])}>{d.verdict.text}</p>
       <div className={styles.charts}>
         <Columns title="By game in the session" cols={d.games} avg={d.avg} />
-        <Columns title="After…" cols={d.streaks} avg={d.avg} />
+        <Columns title="After…" hint={STREAK_HINT} cols={d.streaks} avg={d.avg} />
       </div>
       <ul className={styles.legend}>
         {d.legend.map((r) => (
@@ -62,7 +62,7 @@ function Key({ k }: { k: LegendKey }) {
 }
 
 /** The marks are hidden from screen readers, which read one line per column instead. */
-function Columns({ title, cols, avg }: { title: string; cols: TiltColumn[]; avg: number }) {
+function Columns({ title, hint, cols, avg }: { title: string; hint?: string; cols: TiltColumn[]; avg: number }) {
   return (
     <figure className={styles.fig}>
       <figcaption className={styles.title}>{title}</figcaption>
@@ -86,6 +86,8 @@ function Columns({ title, cols, avg }: { title: string; cols: TiltColumn[]; avg:
           ))}
         </div>
       </div>
+      {/* Under the axis, so both charts' baselines line up. */}
+      {hint && <p className={styles.hint}>{hint}</p>}
       <ul className="visually-hidden">
         {cols.map((c) => <li key={c.key}>{c.srLabel}</li>)}
       </ul>

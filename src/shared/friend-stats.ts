@@ -5,9 +5,10 @@
 // with them show only as a count, and offline play not at all. The with/without comparison
 // reads one "mode" at a time so like meets like: standard soccar at a team size, or an even private
 // 2v2/3v3. Extras and LTMs score differently, so they have no mode.
-import { maxOrNull, streaks, sum } from "./aggregate";
+import { maxOrNull, sampleSd, streaks, sum } from "./aggregate";
 import { carryOf, type Carry } from "./contribution";
 import { isPrivate, modeOf, MODE_ORDER, mvpIndex, rowsOn, steadyOnly, tally, type Line, type LobbyFriend, type LobbyMatch, type Mode, type Stats } from "./lobby";
+import { wilson } from "./noise";
 import { inFriendsSet, isHidden } from "./playlist-filter";
 import { playlistInfo } from "./playlists";
 import type { Result } from "./result";
@@ -15,7 +16,20 @@ import type { Result } from "./result";
 export interface WL { w: number; l: number; n: number }
 export type Streak = { result: Result; length: number } | null;
 export interface PlaylistRow extends WL { label: string }
-export interface PerMatch { matches: number; winPct: number | null; score: number; goals: number; assists: number; saves: number; shots: number }
+type PerMatchStat = "score" | "goals" | "assists" | "saves" | "shots";
+/**
+ * Per-match means over a side's matches. Wins and losses are null for a friend's own column (their result is
+ * yours); `sd` is each stat's sample SD, null under 2 matches, for the noise test against other matches.
+ */
+export interface PerMatch extends Record<PerMatchStat, number> {
+  matches: number;
+  wins: number | null;
+  losses: number | null;
+  winPct: number | null;
+  sd: Record<PerMatchStat, number | null>;
+}
+
+export type BestWorst = "few" | "overlap" | "shown";
 
 export interface ModeView {
   mode: Mode;
@@ -46,6 +60,8 @@ export interface FriendView {
     bestWinStreak: number;
     best: PlaylistRow | null;
     worst: PlaylistRow | null;
+    /** Why best and worst are null: "few" with under 2 rows past BEST_MIN, "overlap" with no clear gap. */
+    bestWorst: BestWorst;
     timeMs: number;
     overtime: WL;
     modes: ModeView[];
@@ -68,7 +84,7 @@ export interface FriendView {
 }
 
 /** Pages read playlist rows with at least this many decided matches for best and worst. */
-const BEST_MIN = 5;
+export const BEST_MIN = 5;
 
 /** Every friend on one side together: all with you, or all against you. */
 const onOneSide = (m: LobbyMatch, ids: readonly string[]) => rowsOn(m, ids, "with") ?? rowsOn(m, ids, "against");
@@ -100,10 +116,37 @@ function playlistRows(ms: readonly LobbyMatch[]): PlaylistRow[] {
   return groups.sort((a, b) => rowOrder(a[0]) - rowOrder(b[0])).map((g) => ({ label: playlistLabel(g[0]), ...record(g) }));
 }
 
+// A record, not a list, so the type checker flags a PerMatchStat left out.
+const PER_MATCH_STATS = Object.keys({ score: 0, goals: 0, assists: 0, saves: 0, shots: 0 } satisfies Record<PerMatchStat, 0>) as PerMatchStat[];
+
 function perMatch(lines: readonly Line[], results: WL | null): PerMatch {
   const n = lines.length;
-  const avg = (k: keyof Stats) => sum(lines.map((l) => l[k])) / n;
-  return { matches: n, winPct: results && winPct(results), score: avg("score"), goals: avg("goals"), assists: avg("assists"), saves: avg("saves"), shots: avg("shots") };
+  // The casts hold: PER_MATCH_STATS has every PerMatchStat.
+  const of = (f: (xs: number[]) => number | null) => Object.fromEntries(PER_MATCH_STATS.map((k) => [k, f(lines.map((l) => l[k]))]));
+  return {
+    matches: n,
+    wins: results?.w ?? null,
+    losses: results?.l ?? null,
+    winPct: results && winPct(results),
+    ...(of((xs) => sum(xs) / n) as Record<PerMatchStat, number>),
+    sd: of(sampleSd) as Record<PerMatchStat, number | null>,
+  };
+}
+
+/**
+ * Best is the row with the highest Wilson 95% floor and worst the one with the lowest ceiling, shown only when
+ * that floor lies wholly above that ceiling: a max-and-min pick over several playlists finds a gap in noise alone,
+ * so it takes the stricter test. Ranking on the floor, not the raw win %, keeps a thin 5–0 (wide range) from
+ * hiding a clear gap between two well-played rows. Ties keep the win % order of `ranked`.
+ */
+function bestAndWorst(ranked: readonly PlaylistRow[]): { best: PlaylistRow | null; worst: PlaylistRow | null; bestWorst: BestWorst } {
+  if (ranked.length < 2) return { best: null, worst: null, bestWorst: "few" };
+  const ranged = ranked.map((r) => ({ r, range: wilson(r.w, r.w + r.l) }));
+  const best = ranged.reduce((a, b) => (b.range[0] > a.range[0] ? b : a));
+  const worst = ranged.reduceRight((a, b) => (b.range[1] < a.range[1] ? b : a));
+  return best.range[0] > worst.range[1]
+    ? { best: best.r, worst: worst.r, bestWorst: "shown" }
+    : { best: null, worst: null, bestWorst: "overlap" };
 }
 
 const stats = ({ score, goals, assists, saves, shots, demos }: Line): Stats => ({ score, goals, assists, saves, shots, demos });
@@ -124,7 +167,7 @@ export function friendView(matches: readonly LobbyMatch[], ids: readonly string[
   const ranked = playlistRows(withMs.filter((m) => !isPrivate(m)))
     .filter((r) => r.w + r.l >= BEST_MIN)
     .sort((a, b) => (winPct(b) ?? 0) - (winPct(a) ?? 0) || b.n - a.n);
-  const [best, worst] = ranked.length >= 2 ? [ranked[0] ?? null, ranked.at(-1) ?? null] : [null, null];
+  const { best, worst, bestWorst } = bestAndWorst(ranked);
   const withStreaks = streaks(withMs);
 
   const modes = MODE_ORDER.flatMap((mode): ModeView[] => {
@@ -163,6 +206,7 @@ export function friendView(matches: readonly LobbyMatch[], ids: readonly string[
       bestWinStreak: withStreaks.bestWinStreak,
       best,
       worst,
+      bestWorst,
       timeMs: sum(withMs.map((m) => m.endedAt - m.startedAt)),
       overtime: overtime(withMs),
       modes,

@@ -448,7 +448,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     const friend = reader.readFriends().find((f) => f.id === id);
     if (!friend) return null;
     const view = friendView(reader.readLobbies([id]), [id], sessionLookup());
-    logger.info(C, "friend_detail", { id, with: view.with.record.n, against: view.against.record.n, uncounted: view.uncounted, modes: view.with.modes.map((m) => m.mode) });
+    logger.info(C, "friend_detail", { id, with: view.with.record.n, against: view.against.record.n, uncounted: view.uncounted, bestWorst: view.with.bestWorst, modes: view.with.modes.map((m) => m.mode) });
     return { friend: { ...friend, lastSeenName: reader.readLastNames([id]).get(id) ?? null }, view };
   }
 
@@ -462,7 +462,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     const view = friendView(reader.readLobbies(ids), ids, sessionLookup());
     const seen = reader.readLastNames(ids);
     const row = (f: typeof x) => ({ ...f, lastSeenName: seen.get(f.id) ?? null });
-    logger.info(C, "pair_detail", { ids, with: view.with.record.n, against: view.against.record.n, uncounted: view.uncounted, modes: view.with.modes.map((m) => m.mode) });
+    logger.info(C, "pair_detail", { ids, with: view.with.record.n, against: view.against.record.n, uncounted: view.uncounted, bestWorst: view.with.bestWorst, modes: view.with.modes.map((m) => m.mode) });
     return { friends: [row(x), row(y)], view };
   }
 

@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { carryRest, decided, evenShare, hiddenLine, modeSwitch, namedPairs, overtimeNote, pageOf, pickKind, pickMode, pickSize, recordText, shareTitle, sideCopy, winPctText } from "./friends";
+import { carryRest, decided, diffJudged, evenShare, hiddenLine, modeSwitch, namedPairs, overtimeNote, pageOf, pickKind, pickMode, pickSize, recordText, scorebugLabel, shareTitle, sideCopy, winPctText, type PerMatchWire } from "./friends";
 
 describe("pager", () => {
   test("ten a page, clamped to the pages there are", () => {
@@ -141,5 +141,45 @@ describe("hidden matches line", () => {
     // Side-neutral: the count holds hidden matches with the friend on your team or the other.
     expect(hiddenLine(5)).toBe("5 matches in modes that don't count");
     expect(hiddenLine(1)).toBe("1 match in a mode that doesn't count");
+  });
+});
+
+describe("diffJudged", () => {
+  const sd = { score: 50, goals: 0.5, assists: 0.5, saves: 0.5, shots: 1 };
+  const pm = (over: Partial<PerMatchWire>): PerMatchWire => ({ matches: 30, wins: 15, losses: 15, winPct: 0.5, score: 300, goals: 1, assists: 1, saves: 1, shots: 3, sd, ...over });
+  const others = pm({ matches: 100, wins: 40, losses: 60, winPct: 0.4 });
+
+  test("a big gap on many matches is coloured, with the tier word for screen readers", () => {
+    expect(diffJudged(pm({ wins: 24, losses: 6 }), others, "win")).toEqual({ cls: "up", sentence: "Higher than usual · up 40 pts from other matches (40%) · 30 matches", srWord: "Higher than usual" });
+    expect(diffJudged(pm({ score: 200 }), others, "score")).toMatchObject({ cls: "down", srWord: "Lower than usual" });
+  });
+
+  test("the same gap on 4 matches is too few, and muted", () => {
+    expect(diffJudged(pm({ matches: 4, wins: 3, losses: 1 }), others, "win")).toEqual({ cls: "muted", sentence: "Too few to tell · 4 matches (10 needed)", srWord: "Too few to tell" });
+    expect(diffJudged(pm({ matches: 4, score: 400 }), others, "score")).toMatchObject({ cls: "muted", sentence: "Too few to tell · 4 matches (5 needed)" });
+  });
+
+  test("an equal mean is usual, and muted", () => {
+    expect(diffJudged(pm({}), others, "score")).toMatchObject({ cls: "muted", sentence: "About your usual · other matches (300) · 30 matches", srWord: "About your usual" });
+  });
+
+  test("no other matches, or no decided match with them, gives nothing to judge", () => {
+    expect(diffJudged(pm({}), null, "score")).toBeNull();
+    expect(diffJudged(pm({ wins: 0, losses: 0 }), others, "win")).toBeNull();
+  });
+
+  test("a thin or steady baseline reads 'your other matches' once", () => {
+    expect(diffJudged(pm({}), pm({ matches: 6 }), "score")?.sentence).toBe("Too few to tell · too few in your other matches · 30 matches");
+    expect(diffJudged(pm({}), pm({ matches: 6, wins: 3, losses: 3 }), "win")?.sentence).toBe("Too few to tell · too few in your other matches · 30 matches");
+    expect(diffJudged(pm({ assists: 1.2 }), pm({ matches: 100, sd: { ...sd, assists: 0 } }), "assists")?.sentence).toBe("Too few to tell · your other matches don't vary enough · 30 matches");
+  });
+});
+
+describe("scorebugLabel", () => {
+  test("each side's record and win %, with too few to tell under 10 decided", () => {
+    expect(scorebugLabel({ w: 20, l: 10, n: 30 }, { w: 2, l: 1, n: 3 }, "Against Sam")).toBe(
+      "Together 20 won, 10 lost, 67% won; Against Sam 2 won, 1 lost, 67% won, too few to tell · 3 matches (10 needed)",
+    );
+    expect(scorebugLabel({ w: 0, l: 0, n: 0 }, { w: 0, l: 0, n: 0 }, "Against Sam")).toBe("Together 0 won, 0 lost; Against Sam 0 won, 0 lost");
   });
 });

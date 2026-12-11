@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { amountText, comparedSample, comparisonText, meanJudged, nText, pillTone, rateJudged, sampleOf, shootingJudged, tierSentence, toneOf, vsAverage, winJudged } from "./tiers";
+import { amountText, comparedSample, comparisonText, fewJudged, meanJudged, nText, pillTone, rateJudged, sampleOf, shootingJudged, tierSentence, toneOf, vsAverage, winJudged } from "./tiers";
 import { agg, none } from "./test-aggregate";
 
 const vs30 = { unit: "match", against: "30-day avg" } as const;
@@ -192,5 +192,24 @@ describe("sampleOf and comparedSample", () => {
     expect(comparedSample({ mean: 1, sd: 1, n: 9 })).toBeNull();
     expect(comparedSample({ mean: 1, sd: 1, n: 10 })).toEqual({ mean: 1, sd: 1, n: 10 });
     expect(comparedSample(null)).toBeNull();
+  });
+});
+
+describe("fewJudged", () => {
+  test("too few only between 0 and MIN_N: none at 0 (the tile shows –) or from 10", () => {
+    expect(fewJudged(0, "match")).toBeNull();
+    expect(fewJudged(1, "match")?.tier).toBe("few");
+    expect(fewJudged(9, "match")?.few).toBe("n");
+    expect(fewJudged(10, "match")).toBeNull();
+  });
+  test("worded by n in its unit", () => {
+    const sentence = (n: number, unit: "match" | "shot" | "goal" | "demo") => {
+      const j = fewJudged(n, unit);
+      return j && tierSentence(j);
+    };
+    expect(sentence(7, "match")).toBe("Too few to tell · 7 matches (10 needed)");
+    expect(sentence(1, "goal")).toBe("Too few to tell · 1 goal (10 needed)");
+    expect(sentence(7, "demo")).toBe("Too few to tell · 7 demos (10 needed)");
+    expect(sentence(3, "shot")).toBe("Too few to tell · 3 shots (10 needed)");
   });
 });

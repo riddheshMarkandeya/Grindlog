@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { TiltView } from "../../shared/schemas/responses";
-import { tiltDisplay, TILT_NOTE } from "./tilt";
+import { STREAK_HINT, tiltDisplay, TILT_NOTE } from "./tilt";
 
 /** Counts from [won, played] pairs, as the prototype's demo slides wrote them. */
 const view = (games: [number, number][], streaks: [number, number][], sessions = 0, endedOnLoss = 0): TiltView => ({
@@ -76,4 +76,8 @@ describe("note", () => {
     expect(tiltDisplay(TILT).note).toBe(`You ended 24 of 32 sessions on a loss. ${TILT_NOTE}`);
     expect(tiltDisplay(NOSIGN).note).toBe(TILT_NOTE);
   });
+});
+
+test("the streak chart says it leaves out each session's first match", () => {
+  expect(STREAK_HINT).toBe("Each session's first decided match has no run before it, so it's left out here.");
 });

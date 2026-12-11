@@ -21,6 +21,9 @@ const PHRASE: Record<BucketKey, string> = {
 
 export const TILT_NOTE = "Win % can't see all tilt: ranked matchmaking gives you easier opponents after losses, and the games you'd have played tilted aren't here if you stopped instead.";
 
+/** Under the "After…" chart: a run needs a match before it, so the first of each session is in no streak column. */
+export const STREAK_HINT = "Each session's first decided match has no run before it, so it's left out here.";
+
 type Tone = "below" | "above" | "neutral";
 
 export interface TiltColumn {

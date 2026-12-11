@@ -130,9 +130,9 @@ export interface ClutchStats {
   scoredFirst: WL;
   concededFirst: WL;
   forfeits: WL;
-  /** Wins from 2+ down out of the matches 2+ down; blown leads likewise. */
+  /** Wins from 2+ down out of the matches 2+ down; leads held are the wins out of the matches 2+ up. */
   comebacks: { n: number; of: number };
-  blownLeads: { n: number; of: number };
+  leadsHeld: { n: number; of: number };
   /** By the biggest deficit (lead) a match reached: 1, 2, 3+; never behind (ahead) is in neither. */
   ladder: { down: Rungs; up: Rungs };
   best: ClutchRef | null;
@@ -275,7 +275,7 @@ export function clutchStats(matches: readonly ClutchMatch[], goals: readonly Clu
     concededFirst: wl(),
     forfeits: wl(),
     comebacks: { n: 0, of: 0 },
-    blownLeads: { n: 0, of: 0 },
+    leadsHeld: { n: 0, of: 0 },
     ladder: { down: [wl(), wl(), wl()], up: [wl(), wl(), wl()] },
     best: null,
     worst: null,
@@ -310,7 +310,10 @@ export function clutchStats(matches: readonly ClutchMatch[], goals: readonly Clu
     if (o.maxDeficit > 0) add(rungOf(s.ladder.down, o.maxDeficit));
     if (o.maxLead > 0) add(rungOf(s.ladder.up, o.maxLead));
     if (o.maxDeficit >= SWING_MIN_GOALS) s.comebacks.of++;
-    if (o.maxLead >= SWING_MIN_GOALS) s.blownLeads.of++;
+    if (o.maxLead >= SWING_MIN_GOALS) {
+      s.leadsHeld.of++;
+      if (won) s.leadsHeld.n++;
+    }
     const ref = (at: string, by: number): ClutchRef => ({ guid: m.guid, startedAt: m.startedAt, score: scoreOf(...fin), at, by });
     // Ties go to the newest match.
     const beats = (cur: ClutchRef | null, by: number) => !cur || by > cur.by || (by === cur.by && m.startedAt > cur.startedAt);
@@ -318,10 +321,7 @@ export function clutchStats(matches: readonly ClutchMatch[], goals: readonly Clu
       s.comebacks.n++;
       if (beats(s.best, o.maxDeficit)) s.best = ref(c.comebackFrom, o.maxDeficit);
     }
-    if (c.blownFrom) {
-      s.blownLeads.n++;
-      if (beats(s.worst, o.maxLead)) s.worst = ref(c.blownFrom, o.maxLead);
-    }
+    if (c.blownFrom && beats(s.worst, o.maxLead)) s.worst = ref(c.blownFrom, o.maxLead);
   }
   return s.matches === 0 ? null : { stats: { ...s, skippedOrder: skipped.length, skippedClock: skippedClock.length }, skipped, skippedClock };
 }
