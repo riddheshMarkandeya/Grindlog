@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { aggregate, type MyMatch, type MyRow } from "../../shared/aggregate";
 import { TRIGGERS, type TriggerId } from "./copy";
-import { moodOf, THRESHOLDS, triggersFor, type SessionFacts } from "./triggers";
+import { demoZs, moodOf, triggersFor, type SessionFacts } from "./triggers";
 import type { Demo } from "../../shared/demos";
 
 const ME = "Epic|me|0";
@@ -68,6 +68,7 @@ const facts = (matches: MyMatch[], over: Partial<SessionFacts> = {}): SessionFac
   endedAt: at(21),
   matches,
   aggregate: aggregate(matches),
+  baseline: aggregate([]),
   friendsPresent: [SAMMY],
   teammate: "anyone",
   goals: [],
@@ -200,17 +201,9 @@ describe("triggersFor", () => {
     expect(fired(facts([match(), loss(), loss(), loss()]))).not.toContain("ended_loss");
   });
 
-  test("demos given and crossbars", () => {
-    expect(firedOne(facts([match({}, { demos: 3 }), match({}, { demos: 2 })]), "demos_given")?.values).toEqual({ n: 5 });
-    expect(fired(facts([match({}, { demos: 4 })]))).not.toContain("demos_given");
+  test("crossbars", () => {
     expect(firedOne(facts([match({}, { woodworkHits: 2 })]), "crossbar")?.values).toEqual({ n: 2 });
     expect(fired(facts([match({}, { woodworkHits: 1 })]))).not.toContain("crossbar");
-  });
-
-  test("demoed a lot: the session's demos taken from the threshold, over the matches where taken was measured", () => {
-    const t = THRESHOLDS.demosTaken;
-    expect(firedOne(facts([match({}, { demosTaken: t - 1 }), match({}, { demosTaken: 1 }), match({}, { demosTaken: null })]), "demoed_a_lot")?.values).toEqual({ n: t });
-    expect(fired(facts([match({}, { demosTaken: t - 1 }), match({}, { demosTaken: null })]))).not.toContain("demoed_a_lot");
   });
 
   test("a marathon is 3 hours of session, whatever the filter shows", () => {
@@ -232,6 +225,54 @@ describe("triggersFor", () => {
     const ids = fired(facts(ms, { startedAt: at(1) - 4 * HOUR, endedAt: at(2) }));
     expect(ids.length).toBeGreaterThan(10);
     for (const id of ids) expect(TRIGGERS[id].inert).toBeUndefined();
+  });
+});
+
+/** `k` matches with this row each. */
+const times = (k: number, row: Partial<MyRow>) => Array.from({ length: k }, () => match({}, row));
+/** A baseline of `k` matches alternating 0 and 1 of a stat: mean 0.5, SD 0.527 at k = 10. */
+const varied = (k: number, stat: "demos" | "demosTaken") => aggregate(Array.from({ length: k }, (_, i) => match({}, { [stat]: i % 2 })));
+
+describe("demo quips: the per-match rate past the house bar against the baseline, never the count", () => {
+  test("demos given fires on 2 a match over 5 against a 0.5 baseline (z ≈ 3.2), showing the count", () => {
+    expect(firedOne(facts(times(5, { demos: 2 }), { baseline: varied(10, "demos") }), "demos_given")?.values).toEqual({ n: 10 });
+  });
+
+  test("demos given stays quiet on the same 10 spread over 20 matches at the usual rate", () => {
+    const usual = Array.from({ length: 20 }, (_, i) => match({}, { demos: i % 2 }));
+    expect(fired(facts(usual, { baseline: varied(10, "demos") }))).not.toContain("demos_given");
+  });
+
+  test("demos given stays quiet under 5 session matches, a baseline under 10, or a baseline with no spread", () => {
+    expect(fired(facts(times(4, { demos: 3 }), { baseline: varied(10, "demos") }))).not.toContain("demos_given");
+    expect(fired(facts(times(5, { demos: 2 }), { baseline: varied(9, "demos") }))).not.toContain("demos_given");
+    expect(fired(facts(times(5, { demos: 2 }), { baseline: aggregate(times(10, { demos: 0 })) }))).not.toContain("demos_given");
+    expect(fired(facts(times(5, { demos: 2 })))).not.toContain("demos_given");
+  });
+
+  test("demoed a lot fires the same way, its n over only the matches where taken was measured", () => {
+    const session = [...times(5, { demosTaken: 2 }), match({}, { demosTaken: null })];
+    const base = aggregate([...Array.from({ length: 10 }, (_, i) => match({}, { demosTaken: i % 2 })), match({}, { demosTaken: null })]);
+    expect(firedOne(facts(session, { baseline: base }), "demoed_a_lot")?.values).toEqual({ n: 10 });
+  });
+
+  test("demoed a lot stays quiet at the usual rate, under 5 measured, under 10 measured in the baseline, or with no spread", () => {
+    const base = varied(10, "demosTaken");
+    const usual = Array.from({ length: 20 }, (_, i) => match({}, { demosTaken: i % 2 }));
+    expect(fired(facts(usual, { baseline: base }))).not.toContain("demoed_a_lot");
+    expect(fired(facts([...times(4, { demosTaken: 3 }), match({}, { demosTaken: null })], { baseline: base }))).not.toContain("demoed_a_lot");
+    const nineMeasured = aggregate([...Array.from({ length: 9 }, (_, i) => match({}, { demosTaken: i % 2 })), ...times(3, { demosTaken: null })]);
+    expect(fired(facts(times(5, { demosTaken: 2 }), { baseline: nineMeasured }))).not.toContain("demoed_a_lot");
+    expect(fired(facts(times(5, { demosTaken: 2 }), { baseline: aggregate(times(10, { demosTaken: 0 })) }))).not.toContain("demoed_a_lot");
+  });
+
+  test("demoZs: z and n on each side; null z where taken was never measured", () => {
+    const zs = demoZs(aggregate(times(5, { demos: 2, demosTaken: null })), aggregate(times(10, { demosTaken: null })));
+    expect(zs.taken).toEqual({ z: null, n: 0 });
+    expect(zs.given).toEqual({ z: null, n: 5 });
+    const live = demoZs(aggregate(times(5, { demos: 2 })), varied(10, "demos"));
+    expect(live.given.z).toBeGreaterThan(3);
+    expect(live.given.n).toBe(5);
   });
 });
 

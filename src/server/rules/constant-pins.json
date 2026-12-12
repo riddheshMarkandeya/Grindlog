@@ -184,6 +184,14 @@
       "BASELINE_MIN_N": 10
     }
   },
+  "demo_remarks": {
+    "version": 1,
+    "constants": {
+      "SESSION_MIN_N": 5,
+      "BASELINE_MIN_N": 10,
+      "NOISE_Z": 2.5
+    }
+  },
   "trends_tiers": {
     "version": 1,
     "constants": {

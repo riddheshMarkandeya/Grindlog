@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { aggregate, baseline, byPlaylist, type MyMatch, type MyRow } from "./aggregate";
+import { aggregate, baseline, byPlaylist, comparedSample, sampleOf, type MyMatch, type MyRow } from "./aggregate";
 
 const me = (over: Partial<MyRow> = {}): MyRow => ({
   playerKey: "Epic|me|0",
@@ -223,6 +223,27 @@ describe("aggregate demos taken", () => {
   test("no match has taken: null, never a fake 0", () => {
     expect(aggregate([win({ me: me({ demos: 2, demosTaken: null }) })]).demosTaken).toBeNull();
     expect(aggregate([]).demosTaken).toBeNull();
+  });
+});
+
+describe("sampleOf and comparedSample", () => {
+  test("a stat's mean, SD and match count; demos taken over its own matches", () => {
+    // goals 1, 2, 3: mean 2, SD 1, n 3. Taken 0, 1, 2 over three of the four matches: mean 1, SD 1, n 3.
+    const a = aggregate([
+      win({ me: me({ goals: 1, demosTaken: 0 }) }),
+      win({ me: me({ goals: 2, demosTaken: 1 }) }),
+      win({ me: me({ goals: 3, demosTaken: 2 }) }),
+      win({ me: me({ goals: 2, demosTaken: null }) }),
+    ]);
+    expect(sampleOf(aggregate([win({ me: me({ goals: 1 }) }), win({ me: me({ goals: 2 }) }), win({ me: me({ goals: 3 }) })]), "goals")).toEqual({ mean: 2, sd: 1, n: 3 });
+    expect(sampleOf(a, "demosTaken")).toEqual({ mean: 1, sd: 1, n: 3 });
+    expect(sampleOf(aggregate([win({ me: me({ demosTaken: null }) })]), "demosTaken")).toBeNull();
+    expect(sampleOf(aggregate([]), "goals")).toBeNull();
+  });
+  test("a baseline under 10 of its own matches compares with nothing", () => {
+    expect(comparedSample({ mean: 1, sd: 1, n: 9 })).toBeNull();
+    expect(comparedSample({ mean: 1, sd: 1, n: 10 })).toEqual({ mean: 1, sd: 1, n: 10 });
+    expect(comparedSample(null)).toBeNull();
   });
 });
 

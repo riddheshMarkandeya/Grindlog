@@ -9,7 +9,7 @@ import type { Db } from "../db/sqlite";
 import type { Logger } from "../log";
 import { MOOD_LINES, TRIGGERS } from "./copy";
 import { pick, type StoredPick } from "./pick";
-import { moodOf, triggersFor } from "./triggers";
+import { demoZs, moodOf, triggersFor } from "./triggers";
 
 const C = "remarks";
 /** Lines shown in this many of the latest sessions aren't picked again while others are left. */
@@ -49,6 +49,7 @@ export function createRemarks({ tracker, pages, logger, now = Date.now, rng = Ma
     if (!detail?.matches.length) return null;
     const f = keyOf(filter, teammate, pages.account());
     const mood = moodOf(detail.aggregate, detail.baseline);
+    const demo = demoZs(detail.aggregate, detail.baseline);
     const fired = triggersFor({ ...detail, teammate, demos: pages.demos(detail.matches.map((m) => m.guid)) });
     return tracker.transaction(() => {
       const row = tracker.get<PickRow>("SELECT mood_band, mood_line, quip_trigger, quip_line, picked_at FROM remark_picks WHERE session_key = ? AND filter = ?", key, f);
@@ -78,6 +79,11 @@ export function createRemarks({ tracker, pages, logger, now = Date.now, rng = Ma
           computedBand: mood.band,
           z: mood.z,
           n: mood.n,
+          // The demo quips fire on these past NOISE_Z; a null z is a gate (few session or baseline matches, no spread).
+          demoZ: demo.given.z,
+          demoN: demo.given.n,
+          takenZ: demo.taken.z,
+          takenN: demo.taken.n,
           // Under BASELINE_MIN_N decided matches the mood is the fresh set (too little history).
           baseMatches: detail.baseline.matches,
           baseDecided: (detail.baseline.wins ?? 0) + (detail.baseline.losses ?? 0),

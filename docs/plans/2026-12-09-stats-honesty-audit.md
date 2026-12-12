@@ -406,8 +406,9 @@ and match length is flat (7.0–7.7 min). **Nothing to show yet.**
    - Tilt's streak chart says it leaves out each session's first match, and the `TILT_Z` comment's "1 in 11" is
      corrected (row 12).
    - Friends "against" n, and best/worst playlist only when the ranges don't overlap (row 13).
-- **WP5, the "a lot" remarks.** demos_given and demoed_a_lot fire on the two-sample z of the per-match rate against the
-   baseline, not on a count (row 18).
+- **WP5, the "a lot" remarks.** Done 2026-12-11: demos_given and demoed_a_lot fire on the two-sample z of the per-match
+  rate against the baseline at NOISE_Z, not on a count (row 18; rule `demo_remarks`; `git log --grep="stats honesty WP5"`).
+  On the dev install demoed_a_lot fires in no real session yet; the user kept the bar.
 
 Not built: win % by demo difference (Watch list). Kept as they are: rows 14–17.
 

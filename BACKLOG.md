@@ -13,8 +13,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 4. ~~Boost pickup stats~~ Moved 2026-12-09 into the replay analysis item: `BoostPickup` is a SPECTATOR event in
    the official doc and is in only 4 of 473 stored matches (spectating or replay playback). Next: the stats
    honesty audit.
-5. The stats honesty audit. The audit is done (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`). Next:
-   its work packages, in the order of the audit item below. WP1, the prototype and WP2–WP4 are done; next is WP5.
+5. ~~The stats honesty audit~~ Done: the audit (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`) and
+   WP1–WP5 built by 2026-12-11 (`git log --grep="stats honesty WP"`). Next: Season recap.
 6. Season recap (`/wayfinder`). S25 starts 2026-12-09, so S24's recap is the first; landing near then is nice,
    not required.
 7. Release v0.1.8.
@@ -118,23 +118,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   period on Trends, as a density view, since ~1,900 goals as dots would just be clutter. Lowest priority: the
   recap's "Where the goals came from" already shows scored and conceded per session and match. Record:
   `docs/plans/2026-11-23-analytics-map.md`.
-- [ ] **[feature, Med, Substantial]** Stats honesty audit fixes. The audit was done and ruled on 2026-12-09: today's
-  ±10% "What stood out" flags as much on shuffled noise as on real sessions. House method: two-proportion z for rates and
-  two-sample z for per-match stats, both at 2.5, with 5+ matches; three wording tiers. Build these in order, each with its own short plan. Record (findings table,
-  verdicts, work packages): `docs/plans/2026-12-09-stats-honesty-audit.md`.
-  - ~~Prototype: how the tiers look~~ Done 2026-12-10: CE, the tier pill on the tile's top edge, with the full
-    sentence on hover (verdict in the audit plan; branch `prototype/noise-tiers` 59a65c8).
-  - ~~WP2 Recap~~ Done 2026-12-10: Win % and Shooting % on the two-proportion tier, every per-game card on its own tier
-    (no cap), the CE pill, mood bands at z 1 and 2.5 plus a `fresh` set for a thin baseline
-    (`docs/plans/2026-12-10-wp2-recap-tiers.md`). The shared `src/web/logic/tiers.ts` and `TierPill` are for WP3 and WP4.
-  - ~~WP3 Trends~~ Done 2026-12-10: tiles on the tiers against the previous period (the pill sentence is a button
-    card's `aria-describedby`), a team-size note on per-game lines, a chance range on every By match line (per-game
-    over one team size only), and the Auto window picked on the chart (`docs/plans/2026-12-10-wp3-trends-tiers.md`).
-  - ~~WP4 Clutch, Demos, Tilt and Friends~~ Done 2026-12-11: a FEW pill under 10 on Clutch and Demos tiles, ladder
-    rungs and the Friends scorebug; "Comeback wins" and "Leads held"; Tilt's streak hint; best/worst playlist only on
-    Wilson non-overlap; the Friends Diff coloured only past the bar (`docs/plans/2026-12-11-wp4-clutch-friends-tiers.md`).
-  - **[feature, Low, Standard]** WP5: demos_given and demoed_a_lot fire on the per-match rate against the baseline,
-    not on a count.
 - [ ] **[design, Low, Substantial]** Per-mode playlist categories vs a mode-matched baseline (user, 2026-12-09;
   deferred). Classic mixes 2v2 and 3v3, which inflates per-game spread and lets an all-3v3 session "stand out"
   against a mostly-2v2 baseline (audit M1, M8). Option A: categories per mode (1v1, 2v2, 3v3, each ranked and
@@ -201,6 +184,11 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   `docs/plans/2026-12-07-demo-stats.md`.
 
 ## Watch list
+- [ ] **[design, Low, Standard]** Trigger: a demos_given or demoed_a_lot firing (`remark_picked` with `demoZ` or
+  `takenZ` from 2.5) on a session whose team sizes or modes differ from its baseline's, e.g. Rumble or Quads in Extra
+  against other Extra modes. The demo quips, like the Recap Demos card, compare per-match rates with no mode match;
+  only Classic 2v2/3v3 was measured (0 of 1 real firing mixed). Then skip or flag the z on a mode mismatch. Record:
+  rule `demo_remarks` (stats honesty WP5 commit).
 - [ ] **[performance, Low, Standard]** Trigger: a `range` log line with `ms` over 50 (about 30 at 422 matches on
   2026-12-10). The chance range is 1,000 shuffles per request, synchronous and linear in history: reuse one shuffle
   buffer, or cache by period, filter, window, metric and latest match. Record:

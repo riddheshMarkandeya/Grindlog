@@ -7,10 +7,11 @@ import { teammateValue, type TeammateFilter } from "../../shared/teammate-filter
 import { periodParams, playedDaysParams } from "../../shared/schemas/params";
 import type { AggregateWire } from "../../shared/schemas/responses";
 import { isRateMetric, nextSpec, previousSpec, type MetricId, type TrendStats } from "../../shared/trends";
+import { comparedSample, sampleOf } from "../../shared/aggregate";
 import { dayLabel, decimal, monthLabel, netText } from "./format";
 import { parseFilter, parseTeammate } from "./filter-options";
 import { pct } from "./recap";
-import { comparedSample, meanJudged, sampleOf, shootingJudged, winJudged, type Judged } from "./tiers";
+import { meanJudged, shootingJudged, winJudged, type Judged } from "./tiers";
 import type { IconKey } from "./icons";
 
 /** Below this many played matches in total, the page shows the "not enough data yet" note. */

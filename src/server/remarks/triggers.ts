@@ -1,11 +1,11 @@
 // What a session gives the remark picker: its mood band, and the quip triggers that fired with
 // the numbers their lines show. Thresholds are first guesses from the copy, kept here rather than
 // as settings; the inert triggers have no check here, so they never fire.
-import type { Aggregate, MyMatch } from "../../shared/aggregate";
+import { comparedSample, sampleOf, type Aggregate, type MyMatch, type StatId } from "../../shared/aggregate";
 import { matchClutch, type ClutchGoal, type MatchClutch } from "../../shared/clutch";
 import { BASELINE_MIN_N } from "../../shared/constants";
 import { revengeCount, type MatchDemos } from "../../shared/demos";
-import { NOISE_Z, twoProportionZ } from "../../shared/noise";
+import { NOISE_Z, twoProportionZ, twoSampleZ } from "../../shared/noise";
 import type { TeammateFilter } from "../../shared/teammate-filter";
 import type { Band, GoalKind, TriggerId } from "./copy";
 
@@ -19,9 +19,6 @@ export const THRESHOLDS = {
   mvpHaulShare: 0.4,
   hardShotKmh: 130,
   streak: 3,
-  demosGiven: 5,
-  /** Fires in about as many real sessions as demosGiven: 15 of 40 on the dev install for both (2026-12-08). */
-  demosTaken: 6,
   crossbars: 2,
   marathonMs: 3 * 3_600_000,
   /** Matches with one friend before a duo line; the copy says 3 for good, and bad takes the same. */
@@ -80,6 +77,8 @@ export interface SessionFacts {
   endedAt: number;
   matches: readonly MyMatch[];
   aggregate: Aggregate;
+  /** The same-filter baseline before the session, for the demo quips. */
+  baseline: Aggregate;
   /** Friends on your team in the session under the playlist filter, by display name. */
   friendsPresent: readonly { id: string; name: string }[];
   teammate: TeammateFilter;
@@ -114,6 +113,24 @@ function shutOut(m: MyMatch): boolean {
   const team = m.me?.teamNum;
   if (team === null || team === undefined || m.scoreTeam0 === null || m.scoreTeam1 === null) return false;
   return (team === 0 ? m.scoreTeam0 : m.scoreTeam1) === 0;
+}
+
+export interface DemoZ { z: number | null; n: number }
+
+function demoZ(session: Aggregate, baseline: Aggregate, id: StatId): DemoZ {
+  const s = sampleOf(session, id);
+  const b = comparedSample(sampleOf(baseline, id));
+  return { z: s && b ? twoSampleZ(s, b) : null, n: s?.n ?? 0 };
+}
+
+/**
+ * The session's per-match demos given and taken against the baseline's by the two-sample z, under the Recap Demos
+ * card's gates (5 session matches, 10 in the baseline, a baseline with spread); null z where a gate fails. The card's
+ * under-3% "settled" step is left out: past NOISE_Z on integer counts, a move that small would need a baseline SD
+ * near 0.1.
+ */
+export function demoZs(session: Aggregate, baseline: Aggregate): { given: DemoZ; taken: DemoZ } {
+  return { given: demoZ(session, baseline, "demos"), taken: demoZ(session, baseline, "demosTaken") };
 }
 
 export function triggersFor(facts: SessionFacts): Fired[] {
@@ -162,11 +179,11 @@ export function triggersFor(facts: SessionFacts): Fired[] {
   // Ending on a loss streak is the loss-streak line's to tell.
   add(agg.endedOn?.result === "win" && (agg.losses ?? 0) > 0, "ended_win");
   add(agg.endedOn?.result === "loss" && agg.endedOn.length < THRESHOLDS.streak, "ended_loss");
-  const demos = agg.totals.demos ?? 0;
-  add(demos >= THRESHOLDS.demosGiven, "demos_given", { n: demos });
+  const dz = demoZs(agg, facts.baseline);
+  add(dz.given.z !== null && dz.given.z >= NOISE_Z, "demos_given", { n: agg.totals.demos ?? 0 });
   // Over the matches where taken was measured; one stored before demo_events isn't a zero.
   const taken = agg.demosTaken?.total ?? 0;
-  add(taken >= THRESHOLDS.demosTaken, "demoed_a_lot", { n: taken });
+  add(dz.taken.z !== null && dz.taken.z >= NOISE_Z, "demoed_a_lot", { n: taken });
   const paidBack = revengeCount(matches, facts.demos);
   add(paidBack >= 1, "revenge", { n: paidBack });
   const crossbars = agg.woodworkHits ?? 0;

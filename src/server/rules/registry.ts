@@ -1024,6 +1024,17 @@ export const RULES: readonly Rule[] = [
     refs: [PLAN_HONESTY_AUDIT, PLAN_WP2_RECAP],
   },
   {
+    id: "demo_remarks",
+    area: "queries",
+    rule: "The demos_given and demoed_a_lot quips fire when the session's per-match demos given (n = session matches) or taken (n = matches with taken measured) is higher than the same-filter baseline's by the two-sample z of noise_tier, from NOISE_Z, with SESSION_MIN_N session matches and BASELINE_MIN_N baseline matches of its own; no z (a gate failed, or a baseline with no spread) never fires. The line still shows the count. A finished session whose stored demo quip no longer fires re-picks its quip.",
+    constants: { SESSION_MIN_N, BASELINE_MIN_N, NOISE_Z },
+    checks: [],
+    evidence: "The stats honesty audit (2026-12-09), row 18 (M6): the old count triggers (5 given, 6 taken) tracked session length, so demoed_a_lot fired in 55% of long sessions and 11% of short ones, though 6 taken in 15 matches is the usual ~0.4 a match. The user chose NOISE_Z 2.5, the bar the Recap Demos card says \"Higher than usual\" at (2026-12-11). On the dev install's 41 finished Classic sessions, demos_given went from 14 sessions to 1 (z 5.0, not a 2v2/3v3 mix) and demoed_a_lot from 14 to 0 (top z 1.9); 11 sessions have no z under the gates. The user kept 2.5 with demoed_a_lot firing nowhere yet: one-sided at 2.5, noise alone fires in about 0.6% of sessions (2026-12-11).",
+    version: 1,
+    applied: "read",
+    refs: [PLAN_HONESTY_AUDIT],
+  },
+  {
     id: "trends_tiers",
     area: "queries",
     rule: "Each Trends tile shows its noise_tier against the previous period under the same filters: Win % (decided matches) and Shooting % (n = shots) by the two-proportion z with MIN_N on each side; per-game stats by the two-sample z with SESSION_MIN_N in the period and BASELINE_MIN_N in the previous period (Demos taken over each side's own matches with taken). No previous period, or one with no matches, shows no tier.",

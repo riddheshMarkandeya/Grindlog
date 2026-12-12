@@ -2,7 +2,7 @@
 // with nothing behind it is left out rather than shown as a zero.
 import type { PlaylistFilter } from "../../shared/playlist-filter";
 import { isMapped, playlistInfo } from "../../shared/playlists";
-import { aggregate } from "../../shared/aggregate";
+import { aggregate, comparedSample, sampleOf, type StatId } from "../../shared/aggregate";
 import { BASELINE_DAYS, BASELINE_MIN_N } from "../../shared/constants";
 import { STOOD_OUT_MAX } from "../../shared/noise";
 import type { MatchClutch } from "../../shared/clutch";
@@ -13,7 +13,7 @@ import { teammateValue, withTeammate, type TeammateFilter } from "../../shared/t
 import { clock, dayLabel, decimal, mmss, netText, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
 import { filterLabel } from "./filter-options";
 import type { IconKey } from "./icons";
-import { comparedSample, meanJudged, pct, sampleOf, shootingJudged, vsAverage, type Judged, type StatId, type Vs } from "./tiers";
+import { meanJudged, pct, shootingJudged, vsAverage, type Judged, type Vs } from "./tiers";
 
 export { pct };
 

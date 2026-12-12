@@ -1,6 +1,6 @@
 // Aggregates over your matches. An empty set gives nulls rather than zeros, so a page never shows
 // a stat nothing was measured for.
-import { BASELINE_DAYS } from "./constants";
+import { BASELINE_DAYS, BASELINE_MIN_N } from "./constants";
 import type { FlagReason } from "./flags";
 import { daysBefore } from "./periods";
 import type { Result, ResultInput } from "./result";
@@ -94,6 +94,24 @@ export interface Aggregate {
 }
 
 export type Played = MyMatch & { me: MyRow };
+
+/** The per-match stats Recap, Trends and the demo remarks judge as means; Trends' per-game metrics are a subset. */
+export type StatId = "score" | "goals" | "assists" | "saves" | "shots" | "demos" | "demosTaken";
+
+export interface Sample { mean: number; sd: number | null; n: number }
+
+/** The fields a sample reads; structural, so the server's Aggregate and the page's wire copy both fit. */
+type Sampled = Pick<Aggregate, "perGame" | "sd" | "matches" | "demosTaken">;
+
+/** A stat's per-match mean, SD and match count; Demos taken over only the matches that have it. */
+export function sampleOf(a: Sampled, id: StatId): Sample | null {
+  if (id === "demosTaken") return a.demosTaken && { mean: a.demosTaken.perGame, sd: a.demosTaken.sd, n: a.demosTaken.matches };
+  const mean = a.perGame[id];
+  return mean === null ? null : { mean, sd: a.sd[id], n: a.matches };
+}
+
+/** The baseline side of a mean comparison: null under BASELINE_MIN_N of its own matches, so it reads too few in the baseline. */
+export const comparedSample = (b: Sample | null): Sample | null => (b !== null && b.n >= BASELINE_MIN_N ? b : null);
 
 const ratio = (num: number, den: number) => (den === 0 ? null : num / den);
 export const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);

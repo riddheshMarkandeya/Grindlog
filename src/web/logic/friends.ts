@@ -5,9 +5,10 @@
 // Contribution Diff's noise tier are here too.
 import type { WL } from "../../shared/friend-stats";
 import type { FriendDetail } from "../../shared/schemas/responses";
+import { comparedSample } from "../../shared/aggregate";
 import { pctText, plural, whole } from "./format";
 import { pct } from "./recap";
-import { comparedSample, fewJudged, meanJudged, pillTone, tierSentence, tierWord, winJudged } from "./tiers";
+import { fewJudged, meanJudged, pillTone, tierSentence, tierWord, winJudged } from "./tiers";
 
 export type Mode = NonNullable<FriendDetail["view"]["with"]["defaultMode"]>;
 type Size = "2" | "3" | "4";

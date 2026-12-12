@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { amountText, comparedSample, comparisonText, fewJudged, meanJudged, nText, pillTone, rateJudged, sampleOf, shootingJudged, tierSentence, toneOf, vsAverage, winJudged } from "./tiers";
+import { amountText, comparisonText, fewJudged, meanJudged, nText, pillTone, rateJudged, shootingJudged, tierSentence, toneOf, vsAverage, winJudged } from "./tiers";
 import { agg, none } from "./test-aggregate";
 
 const vs30 = { unit: "match", against: "30-day avg" } as const;
@@ -178,20 +178,6 @@ describe("against", () => {
     const base = agg({ matches: 100, wins: 50, losses: 50, winPct: 0.5 });
     expect(winJudged(agg({}), base, "previous period")?.against).toBe("previous period");
     expect(shootingJudged(agg({}), base, "previous period")?.against).toBe("previous period");
-  });
-});
-
-describe("sampleOf and comparedSample", () => {
-  test("a stat's mean, SD and match count; demos taken over its own matches", () => {
-    expect(sampleOf(agg({}), "goals")).toEqual({ mean: 1, sd: 1, n: 4 });
-    expect(sampleOf(agg({}), "demosTaken")).toBeNull();
-    expect(sampleOf(agg({ demosTaken: { perGame: 1.5, sd: 0.8, matches: 3, total: 4.5, netPerGame: 0 } }), "demosTaken")).toEqual({ mean: 1.5, sd: 0.8, n: 3 });
-    expect(sampleOf(agg({ perGame: { ...agg({}).perGame, goals: null } }), "goals")).toBeNull();
-  });
-  test("a baseline under 10 of its own matches compares with nothing", () => {
-    expect(comparedSample({ mean: 1, sd: 1, n: 9 })).toBeNull();
-    expect(comparedSample({ mean: 1, sd: 1, n: 10 })).toEqual({ mean: 1, sd: 1, n: 10 });
-    expect(comparedSample(null)).toBeNull();
   });
 });
 

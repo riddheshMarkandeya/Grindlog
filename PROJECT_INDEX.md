@@ -27,7 +27,7 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   `recompute.ts`, `rules-diff.ts`); `rules/`: `registry.ts` every stat rule with its version,
   `definitions.ts` renders the doc; `query/`: `read.ts` match records for pages with "you"
   joined (its `account` option narrows every match read to one id's matches; `ids.ts` `effectiveAccount` gives it
-  from the `account` setting), `sessions.ts` session cutting, `aggregate.ts` stats and the 30-day baseline; `api/`: the
+  from the `account` setting), `sessions.ts` session cutting, `aggregate.ts` stats, the 30-day baseline and `sampleOf`; `api/`: the
   dashboard API mounted on the host: `index.ts` routes and writes, `pages.ts` composes each page
   (`periodMatches` is the Trends period's match selection, shared by the period and `GET /api/range`, the By match
   line's chance range on demand),
