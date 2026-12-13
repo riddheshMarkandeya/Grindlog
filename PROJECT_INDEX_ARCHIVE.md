@@ -4,6 +4,16 @@ Older `PROJECT_INDEX.md` entries, newest first, moved here once the index passed
 The files they point to are unchanged.
 
 ## Plans
+- `docs/plans/2026-11-19-sharp-icons.md`: public release step 5 (0.1.6), sharp exe and tray icons: Bun's stray icon
+  group repointed in place, the tray reloads its icons when the scale changes; measurements, results and review log.
+- `docs/reviews/2026-11-19-sharp-icons.md`: step 5 sharp icons review summary (3 rounds, nothing deferred); manual
+  checks.
+- `docs/plans/2026-11-18-public-release-map.md`: the public release map (order agreed 2026-11-18); take the first open step.
+- `docs/plans/2026-11-18-season-file.md`: public release step 1, seasons from `seasons.json` in the repo: migration,
+  sync rules, daily fetch, the Settings switch; review log.
+- `docs/plans/2026-11-17-motion.md`: motion build: tokens and reduced motion, shared button and press, dialog
+  fade-rise, sliding indicators, chart draw/tween, page transitions and the redirect guard, Settings motion.
+- `docs/reviews/2026-11-17-motion.md`: motion build review summary.
 - `docs/plans/2026-11-16-contribution-stats.md`: friends release step 6.1, contribution stats: the `touch_thirds`
   rule and migration, `shared/contribution.ts`, the recap's Contribution and touches panels, the match page's
   touch rows, named goal hovers; implementation notes per package and review log.

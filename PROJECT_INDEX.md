@@ -194,6 +194,9 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/plans/2026-12-12-season-recap-map.md`: the season recap map (charted 2026-12-12): a story of what only Grindlog
+  knows after one Season in numbers card, click-through cards plus a reopenable one-page view, the shared counted set,
+  no quips, a 9:16 share card, a fixed card list with per-card gates and per-playlist claim lines; year recap and a playstyle classifier out. Next: Recap floor.
 - `docs/plans/2026-12-11-wp4-clutch-friends-tiers.md`: stats honesty WP4, Clutch, Demos, Tilt and Friends on the noise
   tiers: the FEW pill under MIN_N (`fewJudged`) on tiles, rungs and the scorebug; Leads held; the Tilt streak hint;
   best/worst on Wilson floor vs ceiling; the Friends Diff coloured past z 2.5 (`diffJudged`); rules `few_floor`,
@@ -243,18 +246,11 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
   setting scopes the reader's match set (not "you"), sessions per account; grill-me decisions and review log.
 - `docs/reviews/2026-11-22-account-profiles.md`: step 7 account picker review summary (2 rounds, 1 deferred to
   the Watch list).
-- `docs/plans/2026-11-19-sharp-icons.md`: public release step 5 (0.1.6), sharp exe and tray icons: Bun's stray icon
-  group repointed in place, the tray reloads its icons when the scale changes; measurements, results and review log.
-- `docs/reviews/2026-11-19-sharp-icons.md`: step 5 sharp icons review summary (3 rounds, nothing deferred); manual
-  checks.
-- `docs/plans/2026-11-18-public-release-map.md`: the public release map (order agreed 2026-11-18); take the first open step.
-- `docs/plans/2026-11-18-season-file.md`: public release step 1, seasons from `seasons.json` in the repo: migration,
-  sync rules, daily fetch, the Settings switch; review log.
-- `docs/plans/2026-11-17-motion.md`: motion build: tokens and reduced motion, shared button and press, dialog
-  fade-rise, sliding indicators, chart draw/tween, page transitions and the redirect guard, Settings motion.
-- `docs/reviews/2026-11-17-motion.md`: motion build review summary.
 
 ## Research
+- `docs/research/2026-12-12-stats-recaps.md`: how Wrapped-style recaps work (Spotify, Steam, PlayStation, Strava,
+  Duolingo, League, Valorant, Psyonix's own per-season Rocket Rundown and more): card types, story vs page, tone,
+  per-card gates for thin data, timing and reopening, 9:16 share cards, WCAG 2.2.2 for auto-advancing slides.
 - `docs/research/2026-12-09-small-sample-methods.md`: small-sample methods for the honesty audit: Wilson for small
   n, a z on per-match means against your own spread (the audit made it two-sample), shrinkage only for ranking many players, a high fixed bar for
   scanning many stats, and fixed wording tiers.

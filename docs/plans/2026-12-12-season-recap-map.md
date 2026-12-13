@@ -1,0 +1,93 @@
+# Grindlog: season recap map
+
+Charted 2026-12-12 (`/wayfinder`, BACKLOG "Next up" step 6). Research: `docs/research/2026-12-12-stats-recaps.md`.
+
+## Destination
+
+A design, ready to build, for a **Season recap**: shown for each finished season once it passes a floor, as
+cards you click through plus a one-page view you can reopen later. It tells the story only Grindlog knows,
+after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct) is the first.
+
+## Notes
+
+- **Stats honesty**: every card, gate and comparison takes the `stat-honesty` skill (n shown, "Too few to tell",
+  the noise bar at z ≥ 2.5, tiered wording; `CONTRIBUTING.md` "Adding or changing a shown stat"). Counts, firsts,
+  milestones and streaks need no noise bar; rates and comparisons do. A new gate is a stat rule.
+- **UI tickets** take `prototype`, `ui-implementation-guidelines` and, for any chart, `dataviz`.
+- **Privacy**: S24 measurements in this map are aggregates only. No friend names, ids or match guids in the repo.
+- **Precedent**: Psyonix's Rocket Rundown already gives every player a per-season recap (totals, win rate, a
+  playstyle label, community comparison, a card) about a week into the next season. Don't compete on its totals
+  past the one opening card.
+- **S24 data (2026-12-12, dev data dir, read-only)**: season 23 Sep to 8 Dec; tracking started 19 Oct, last match
+  4 Dec (local days). 471 matches over 34 days: 230 ranked 2v2, 106 casual 2v2, 83 ranked 3v3, 3 casual 3v3, 35 private, about
+  14 in other playlists. No S23 data; no S25 matches yet. Match records in `tracker.db` are kept forever (only
+  raw events thin after 90 days), so a past season's recap can always be rebuilt.
+
+## Decisions so far
+
+- **Destination and focus** (grill-me, 2026-12-12): the story of what only Grindlog knows (teammates, close games
+  and overtime, goal timing, best night, streaks, firsts, milestones, tilt). One opening **Season in numbers**
+  card holds the Rundown-style totals: matches, record, goals, assists, saves, hours, most-played playlist, and a
+  By playlist line.
+- **Format** (grill-me, 2026-12-12): cards you click through, with no auto-advance (WCAG 2.2.2), plus a one-page
+  view of every card, which is also the reopenable archive.
+- **Surfacing** (grill-me, 2026-12-12): a one-time banner you can dismiss, at the first app open after a season
+  ends and passes the floor. A "Season recap" link on the Trends season view reopens it. No header tab.
+- **Matches counted** (grill-me, 2026-12-12): the shared counted set (Classic + Duel + Extra) on every card,
+  totals included. Private, offline and hidden matches are out everywhere. A match's local start time decides its
+  season; seasons follow the seasons table, Settings edits included.
+- **Comparisons** (grill-me, 2026-12-12): none against other players. Against your own previous season only past
+  the noise bar, so S24 shows none.
+- **Partial seasons** (grill-me, 2026-12-12): shown anyway, with the coverage on the first card ("Covers 7 of 11
+  weeks, from 19 Oct").
+- **Tone** (grill-me, 2026-12-12): no quips or remarks; the cards carry the tone. No persona.
+- **Share card** (grill-me, 2026-12-12): in scope. One summary card at 9:16 (1080×1920), friends' names off by
+  default behind a toggle, nothing on it that fails the noise bar.
+- **S24 card numbers** (task, 2026-12-12): 433 counted matches (205–224, 47.8%), 50 h, 30 days, 41 sessions, 7 of
+  11 weeks. Every count card has material: totals, By playlist, a best night of 46 matches, streaks of 8 and 11,
+  14 comebacks, milestones (400 matches, 200 wins, 500 goals), rare moments. The only comparison past the bar is
+  overtime at 23–45 (|z| 2.51, fragile). Teammates (with a friend, z 1.83), close games, goal timing, Tilt and
+  2v2 vs 3v3 show nothing; firsts are empty in the first tracked season. `docs/research/2026-12-12-s24-card-numbers.md`.
+- **Card list** (grill-me, 2026-12-12): fact cards (counts) show when they have the material, on the whole counted
+  set. Claims are never cards, only lines on a related card past z ≥ 2.5, and a fail drops the line (no filler).
+  Fixed order and gates: Season in numbers (always) → Teammates (top friend first, then the others and the solo share;
+  top friend ≥ 10 matches) → Best night (busiest day ≥ 5; best session ≥ 5) → Streaks (a line only if ≥ 3) →
+  Comebacks (≥ 1; leads held needs ≥ 10 leads) → Close games (≥ 5 one-goal or overtime matches) → New records
+  (replaces Firsts: beats all earlier tracked data, firsts as a line under it, worded "new record", never "you got
+  better"; needs an earlier tracked season plus one record or first) → Moments (highest step crossed on the
+  100/250/500/1,000/every-1,000 ladder for matches, wins, goals since tracking began, with the date reached; a fixed
+  list of rare statfeed events; hardest shot; demos; needs one milestone or rare event) → a summary card that matches
+  the share card, with Share on it. Claim lines are per playlist: only playlists with ≥ 60 decided matches, against
+  the rest of that playlist's season, playlist named and n shown, at most 3 per recap, strongest |z| first. That
+  covers Teammates' with-vs-without, Close games' overtime, Goal timing (→ Close games), Tilt (→ Streaks), Ranked
+  Doubles vs Ranked Standard (each ≥ 60, → Season in numbers), and the previous-season comparison once one exists
+  (shares the cap). Dropped: Scored first (true of everyone), Clutch (its tiles have a home), Demos as a card,
+  frequency-based "rare" (would need its own measurement). The rare list and every gate constant are set at build
+  time as registry stat rules. S24 likely shows no claim lines.
+
+## Open tickets
+
+- **Recap floor**
+  Question: the minimum for a season to get a recap at all, set from S24's real count and the card gates.
+  Type: grilling. Blocked by: Card list. Status: open.
+- **Look and flow**
+  Question: how the cards look and move: click-through, the one-page view, motion and reduced motion, the banner
+  and where it's dismissed for good, the Trends link.
+  Type: prototype. Blocked by: Card list. Status: open.
+- **Share card**
+  Question: the share card's layout, what goes on it, and the names toggle. It is also the click-through's last
+  card (the summary, with Share on it). Can share a session with Look and flow.
+  Type: prototype. Blocked by: Card list. Status: open.
+
+## Not yet specified
+
+- How a partly tracked season serves as the baseline for the next one (S24 → S25's comparison).
+
+## Out of scope
+
+- A year recap: BACKLOG item, for January 2028 (2027 is the first full tracked year). The season card set should
+  be reusable for it, but nothing is built for years now.
+- Our own playstyle classifier: BACKLOG idea; Rundown's labels don't feel accurate, and the recap stands without one.
+- Quips and remarks in the recap: the user chose none.
+- Rank and MMR: the Stats API doesn't send them.
+- Comparisons with other players ("top X%"): no population in a local app, and the most criticised card type.

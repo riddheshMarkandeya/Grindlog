@@ -15,8 +15,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
    honesty audit.
 5. ~~The stats honesty audit~~ Done: the audit (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`) and
    WP1–WP5 built by 2026-12-11 (`git log --grep="stats honesty WP"`). Next: Season recap.
-6. Season recap (`/wayfinder`). S25 starts 2026-12-09, so S24's recap is the first; landing near then is nice,
-   not required.
+6. Season recap: the map (`docs/plans/2026-12-12-season-recap-map.md`, charted 2026-12-12); next: frontier ticket
+   Recap floor (Card list done; Look and flow and Share card also open). S25 started 2026-12-09, so S24's recap is the first; landing near then is nice, not required.
 7. Release v0.1.8.
 8. Replay analysis feasibility test (separate repo, time-boxed). Nothing in 2–7 waits on it, so it can move up.
 
@@ -132,11 +132,14 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     `docs/plans/2026-12-10-wp3-trends-tiers.md` (A5).
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
-- [ ] **[feature, Med, Substantial]** Season recap (user, 2026-11-26): a recap of a finished season that
-  highlights its stats, shown once the season ends and passes a minimum (such as N matches in it). Uses the
-  seasons table (`src/server/seasons.ts`, synced from `seasons.json`), the playlist scope and the audited stats,
-  hence it comes after them. Needs `/wayfinder` with `research`, `grill-me` and a `prototype`; set the gate from
-  the real S24 count.
+- [ ] **[feature, Med, Substantial]** Season recap (user, 2026-11-26): map `docs/plans/2026-12-12-season-recap-map.md`
+  (charted 2026-12-12); next: frontier ticket Recap floor.
+- [ ] **[feature, Low, Substantial]** Year recap (season recap map, 2026-12-12): a recap of a calendar year, reusing
+  the season recap's cards and gates. Trigger: January 2028 (2027 is the first full tracked year). Record:
+  `docs/plans/2026-12-12-season-recap-map.md` (Out of scope).
+- [ ] **[idea, Low, Substantial]** Our own playstyle classifier (user, 2026-12-12): Rocket Rundown's playstyle labels
+  don't feel accurate; if Grindlog labels playstyle, design its own logic from real matches (habits, not a skill
+  verdict). Out of the season recap map. Record: `docs/research/2026-12-12-stats-recaps.md`.
 - [ ] **[feature, Low, TBD]** OvertimeRL adoptable features (user, 2026-11-26): build the "Adopt" list from
   round 1 of the review of a friend's separate app: saved-shot locations on the goal map, a raw double-commit
   count, assists between friends on the pair page, and epic vs routine saves. Each item is its own Standard
