@@ -64,15 +64,17 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct)
   (shares the cap). Dropped: Scored first (true of everyone), Clutch (its tiles have a home), Demos as a card,
   frequency-based "rare" (would need its own measurement). The rare list and every gate constant are set at build
   time as registry stat rules. S24 likely shows no claim lines.
+- **Recap floor** (grill-me, 2026-12-12): a finished season gets a recap at ≥ 30 counted matches (one registry stat
+  rule; at about 30, Best night, Streaks, Comebacks and Close games can all have material). Same counted set and
+  season rules as the cards; checked only after the season ends, and again when a Settings season edit changes the
+  count. No coverage minimum (Partial seasons stands). Below it: no banner and no cut-down recap; the Trends season
+  view shows a quiet line ("Season recap needs 30 matches; this season has 12"). S24 (433) passes.
 
 ## Open tickets
 
-- **Recap floor**
-  Question: the minimum for a season to get a recap at all, set from S24's real count and the card gates.
-  Type: grilling. Blocked by: Card list. Status: open.
 - **Look and flow**
   Question: how the cards look and move: click-through, the one-page view, motion and reduced motion, the banner
-  and where it's dismissed for good, the Trends link.
+  and where it's dismissed for good, the Trends link and its below-floor line.
   Type: prototype. Blocked by: Card list. Status: open.
 - **Share card**
   Question: the share card's layout, what goes on it, and the names toggle. It is also the click-through's last
