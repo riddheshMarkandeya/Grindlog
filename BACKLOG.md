@@ -15,8 +15,9 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
    honesty audit.
 5. ~~The stats honesty audit~~ Done: the audit (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`) and
    WP1–WP5 built by 2026-12-11 (`git log --grep="stats honesty WP"`). Next: Season recap.
-6. Season recap: the map (`docs/plans/2026-12-12-season-recap-map.md`, charted 2026-12-12); next: frontier ticket
-   Unseen card states (prototype; then the fog-clears steps; every decision ticket is done). S25 started 2026-12-14, so S24's recap is the first; landing near then is nice, not required.
+6. Season recap build: WP1–WP5 below, in order, each planned in its own session from the frozen map
+   (`docs/plans/2026-12-12-season-recap-map.md`, frozen 2026-12-14). S25 started 2026-12-14, so S24's recap is the
+   first; landing near then is nice, not required.
 7. Release v0.1.8.
 8. Replay analysis feasibility test (separate repo, time-boxed). Nothing in 2–7 waits on it, so it can move up.
 
@@ -132,8 +133,24 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     `docs/plans/2026-12-10-wp3-trends-tiers.md` (A5).
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
-- [ ] **[feature, Med, Substantial]** Season recap (user, 2026-11-26): map `docs/plans/2026-12-12-season-recap-map.md`
-  (charted 2026-12-12); next: frontier ticket Unseen card states.
+- [ ] **[feature, Med, Substantial]** Season recap WP1, core and endpoint (season recap map, frozen 2026-12-14): the
+  finished-season check and match selection on `periodRange`/`periodMatches` + `isCounted`, the 30-match floor
+  rule, Season in numbers (totals, By playlist, coverage), `GET /api/recap/:season`, the dismissed season in
+  `meta`, the `recap` and `unknown_season` logs. Map: Decisions "Build rules", "Recap floor", "Partial seasons".
+  Added after the freeze (user, 2026-12-14): the recap (banner and Trends link) becomes available 3 days after the
+  season ends, not at once, so a season-date fix like S25's 9 → 14 Dec lands before anyone sees it; the 3 days are
+  a registry stat rule.
+- [ ] **[feature, Med, Substantial]** Season recap WP2, fact cards: Teammates, Best night, Streaks, Comebacks and
+  Close games (on `clutchStats`), New records with firsts; the record list, firsts, best session, solo share and
+  every gate as registry stat rules. Map: "Card list", "Unseen card states", "Build rules".
+- [ ] **[feature, Med, Substantial]** Season recap WP3, claim lines: per-playlist tests (each with groups, test and
+  positive direction written down), positive only, cap 3, the previous-season baseline; the seeded null on S24
+  first. Map: "Card list", "Partial baseline", "Build rules".
+- [ ] **[feature, Med, Substantial]** Season recap WP4, the Stage: Kinetic type cards, All cards view, reduced
+  motion, the banner on the Recap page with Dismiss, the Trends head link and below-floor quiet line. Map: "Look
+  and flow", "Unseen card states"; prototype branch `prototype/season-recap-look` (rounds 1–3, never merge).
+- [ ] **[feature, Med, Standard]** Season recap WP5, share card: the Type wall summary card, hide friends' names,
+  export on `ShareCard.tsx`'s html-to-image path from a static render. Map: "Share card layout", "Build rules".
 - [ ] **[feature, Low, Substantial]** Year recap (season recap map, 2026-12-12): a recap of a calendar year, reusing
   the season recap's cards and gates. Trigger: January 2028 (2027 is the first full tracked year). Record:
   `docs/plans/2026-12-12-season-recap-map.md` (Out of scope).

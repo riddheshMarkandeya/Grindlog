@@ -196,7 +196,8 @@ never archived, so when the total passes 50, move the oldest plan entries (a pla
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
 - `docs/plans/2026-12-12-season-recap-map.md`: the season recap map (charted 2026-12-12): a story of what only Grindlog
   knows after one Season in numbers card, click-through cards plus a reopenable one-page view, the shared counted set,
-  no quips, a 9:16 share card, a fixed card list with per-card gates and per-playlist claim lines, a 30-match floor, a Kinetic type stage and a Type wall share card; year recap and a playstyle classifier out. Next: Partial baseline.
+  no quips, a 9:16 share card, a fixed card list with per-card gates and per-playlist claim lines, a 30-match floor, a Kinetic type stage and a Type wall share card, compute on read; year recap and a playstyle classifier out. Frozen 2026-12-14;
+  built as BACKLOG Season recap WP1–WP5.
 - `docs/plans/2026-12-11-wp4-clutch-friends-tiers.md`: stats honesty WP4, Clutch, Demos, Tilt and Friends on the noise
   tiers: the FEW pill under MIN_N (`fewJudged`) on tiles, rungs and the scorebug; Leads held; the Tilt streak hint;
   best/worst on Wilson floor vs ceiling; the Friends Diff coloured past z 2.5 (`diffJudged`); rules `few_floor`,

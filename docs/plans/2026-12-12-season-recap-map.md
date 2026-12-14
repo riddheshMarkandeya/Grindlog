@@ -2,11 +2,14 @@
 
 Charted 2026-12-12 (`/wayfinder`, BACKLOG "Next up" step 6). Research: `docs/research/2026-12-12-stats-recaps.md`.
 
+**Frozen 2026-12-14.** Every ticket is resolved and Decisions so far is the design. Edits stop here; later changes
+go in the build work packages' own plans (BACKLOG, "Season recap WP1–WP5").
+
 ## Destination
 
 A design, ready to build, for a **Season recap**: shown for each finished season once it passes a floor, as
 cards you click through plus a one-page view you can reopen later. It tells the story only Grindlog knows,
-after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct) is the first.
+after one opening card of Rocket Rundown-style totals. S24 (tracked from 19 Oct) is the first.
 
 ## Notes
 
@@ -48,7 +51,8 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct)
   the noise bar. Revised 2026-12-13 (user): friends' names on by default, a "Hide friends' names" box removes them.
 - **S24 card numbers** (task, 2026-12-12): 433 counted matches (205–224, 47.8%), 50 h, 30 days, 41 sessions, 7 of
   11 weeks. Every count card has material: totals, By playlist, a best night of 46 matches, streaks of 8 and 11,
-  14 comebacks, milestones (400 matches, 200 wins, 500 goals), rare moments. The only comparison past the bar is
+  14 comebacks, milestones (400 matches, 200 wins, 500 goals), rare moments (milestones and rare moments no
+  longer have a card: Moments was dropped; figures measured to 8 Dec, see the S25 note). The only comparison past the bar is
   overtime at 23–45 (|z| 2.51, fragile). Teammates (with a friend, z 1.83), close games, goal timing, Tilt and
   2v2 vs 3v3 show nothing; firsts are empty in the first tracked season. `docs/research/2026-12-12-s24-card-numbers.md`.
 - **Card list** (grill-me, 2026-12-12): fact cards (counts) show when they have the material, on the whole counted
@@ -57,10 +61,9 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct)
   top friend ≥ 10 matches) → Best night (busiest day ≥ 5; best session ≥ 5) → Streaks (a line only if ≥ 3) →
   Comebacks (≥ 1; leads held needs ≥ 10 leads) → Close games (≥ 5 one-goal or overtime matches) → New records
   (replaces Firsts: beats all earlier tracked data, firsts as a line under it, worded "new record", never "you got
-  better"; needs an earlier tracked season plus one record or first) → Moments (highest step crossed on the
-  100/250/500/1,000/every-1,000 ladder for matches, wins, goals since tracking began, with the date reached; a fixed
-  list of rare statfeed events; hardest shot; demos; needs one milestone or rare event) → a summary card that matches
-  the share card, with Share on it. Claim lines are per playlist: only playlists with ≥ 60 decided matches, against
+  better"; needs an earlier tracked season plus one record or first) → a summary card that matches
+  the share card, with Share on it. (Moments, once between New records and the summary, was dropped 2026-12-14;
+  see the revision at the end of this entry.) Claim lines are per playlist: only playlists with ≥ 60 decided matches, against
   the rest of that playlist's season, playlist named and n shown, at most 3 per recap, strongest |z| first. That
   covers Teammates' with-vs-without, Close games' overtime, Goal timing (→ Close games), Tilt (→ Streaks), Ranked
   Doubles vs Ranked Standard (each ≥ 60, → Season in numbers), and the previous-season comparison once one exists
@@ -95,18 +98,56 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct)
   on real n, so partial only makes the bar harder); no coverage minimum. "Previous" is only the season directly
   before; both need ≥ 60 decided matches in the playlist, else no line and no substitute. Win rate per playlist
   only, a positive-only line on Season in numbers (never a card), sharing the 3-line cap. Wording names the
-  baseline and its n, coverage only when partial: "Ranked Doubles: won 56% of 180, up from 47% of 230 in S24
-  (tracked 7 of 11 weeks)".
+  baseline and its n, coverage only when partial: "Ranked Doubles: won 60% of 200, up from 47% of 230 in S24
+  (tracked 8 of 12 weeks)" (z 2.70; the example first recorded here, 56% of 180, reaches only z 1.8 and would
+  never show; fixed 2026-12-14).
+- **Unseen card states** (prototype round 3, 2026-12-14; `/prototype/season-recap-3` on the branch): **New records**
+  is a **Board**: "N new records" as the hero, then one equal row per record (the number, what it was, "was 46,
+  Sat 15 Nov (S24)"), then "Firsts since tracking began" as dated lines. Records are single-occasion bests only (a
+  day, a win run, a comeback's deficit), never season totals, which grow with matches played (proposed in round 3,
+  not objected to). **Claim lines on Season in numbers** sit **under their own playlist's bar** ("Won 60% of 200,
+  up from 47% of 230 in S24"), the coverage note once; the Ranked Doubles vs Ranked Standard line goes under the
+  better one. A **thin recap** needs no special layout: gated cards drop out and the share card's type wall leaves
+  out the lines it lacks, the build sizing the rest to fill the card. **Trends head**: the "Season recap" link
+  sits at the end of the grey title line; below the floor the quiet line takes its place; a running season shows
+  neither.
+- **Build rules** (plan-reviewer pass and user, 2026-12-14; the fog-clears review):
+  - *Data*: computed on read from stored matches (user: the simple option), nothing snapshotted; a rule version
+    bump can move an old recap, the same as Trends. One endpoint, `GET /api/recap/:season`.
+  - *Season and matches*: "finished" means the season's `periodRange` is not running and its end has passed (a
+    season ends only when the next season's row exists, so with the season feed off and no manual edit there is no
+    recap; that's accepted). Matches come through `periodMatches`/`periodRange` plus `isCounted`, so the recap's
+    totals equal Trends' season totals, days split at `DAY_CUTOFF_HOUR`; Trends' playlist and teammate filters
+    never apply. Deleting the next season makes the season running again, which hides banner and link.
+  - *Banner state*: the dismissed season id lives server-side in the `meta` table (every tab and browser agrees),
+    keyed by season id so it survives date edits. The banner shows on the Recap page only, for the latest
+    finished season past the floor, never expires on its own.
+  - *Entry points*: banner and the Trends link both open the Stage at card 1. The Stage is a `<dialog>` (Esc
+    closes, focus returns to the opener); no route of its own.
+  - *Reuse*: Comebacks and Close games on `clutchStats` (`src/shared/clutch.ts`: `SWING_MIN_GOALS`, its close-game
+    definition); Streaks on `bestWinStreak`'s definition; By playlist rows on `PlaylistRecords` and `logic/tiers`
+    (a win % under `MIN_N` reads "Too few to tell"); claims on `src/shared/noise.ts`; share export on
+    `src/web/pages/recap/ShareCard.tsx` (html-to-image at 3× from a 360×640 node gives 1080×1920, copy and
+    Download PNG, its `FAILED` strings and `share/export` log), capturing a static final-state render off screen,
+    never the animated card. Hidden names read "WITH A FRIEND"; the file name extends `shareFilename`; claim lines
+    never go on the type wall.
+  - *Definitions left to the build plans* (each a registry stat rule, decided in its work package's plan with the
+    `stat-honesty` checklist): the record list (start: busiest day, longest win run, biggest comeback deficit) and
+    what counts as a first ("earlier" = counted matches before the season's `range.from`); best session's measure
+    (by matches played, not win %, so the top of 41 sessions never reads as form); the solo share; hours (from match
+    durations) and days (local days with a counted match); the coverage formula (weeks rounded to whole, tracking
+    start = first counted match ever, partial when tracking started after the season did). Each claim gets its
+    (group A, group B, test, positive direction) written down, and since the per-playlist claims scan about 20
+    tests per recap, the claims plan runs the skill's seeded permutation null on S24 and records noise lines per
+    recap before shipping.
+  - *Logging*: server `recap` event (season id, counted n, floor pass or fail, cards kept and gated, each claim
+    tested with n, z and kept or dropped, `rules_version`); `unknown_season` when the season was deleted after the
+    banner showed (the web shows Trends' "isn't in the season table" EmptyState); web events for banner shown and
+    dismissed, the seasons query failing, and export, copy and save failures on the existing share log.
 
 ## Open tickets
 
-- **Unseen card states**
-  Question: how do the decided-but-never-drawn states look in the Kinetic Stage: (1) the New records card with its
-  "first" lines; (2) Season in numbers carrying claim lines, including the previous-season line with its coverage
-  bracket and the 3-line cap filled; (3) a thin recap just past the floor (~35 matches, 3–4 cards); (4) the Trends
-  season head's "Season recap" link and the below-floor quiet line? Round 3 on `prototype/season-recap-look`, made-up
-  data. If it resolves, run the fog-clears steps in the same session.
-  Type: prototype. Blocked by: none. Status: open.
+- None left.
 
 ## Not yet specified
 
