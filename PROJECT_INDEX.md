@@ -196,7 +196,7 @@ never archived, so when the total passes 50, move the oldest plan entries (a pla
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
 - `docs/plans/2026-12-12-season-recap-map.md`: the season recap map (charted 2026-12-12): a story of what only Grindlog
   knows after one Season in numbers card, click-through cards plus a reopenable one-page view, the shared counted set,
-  no quips, a 9:16 share card, a fixed card list with per-card gates and per-playlist claim lines, a 30-match floor; year recap and a playstyle classifier out. Next: Look and flow.
+  no quips, a 9:16 share card, a fixed card list with per-card gates and per-playlist claim lines, a 30-match floor, a Kinetic type stage and a Type wall share card; year recap and a playstyle classifier out. Next: Partial baseline.
 - `docs/plans/2026-12-11-wp4-clutch-friends-tiers.md`: stats honesty WP4, Clutch, Demos, Tilt and Friends on the noise
   tiers: the FEW pill under MIN_N (`fewJudged`) on tiles, rungs and the scorebug; Leads held; the Tilt streak hint;
   best/worst on Wilson floor vs ceiling; the Friends Diff coloured past z 2.5 (`diffJudged`); rules `few_floor`,
@@ -248,6 +248,9 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
   the Watch list).
 
 ## Research
+- `docs/research/2026-12-13-recap-visuals-and-motion.md`: how Wrapped-style recaps are built visually and in code
+  (Spotify's Lottie/Rive, Ente Rewind's one-colour-one-pattern cards and wave transition, GitHub Unwrapped's Remotion
+  scenes) and offline CSS/SVG techniques (`@property` gradients, feTurbulence grain, View Transitions, count-ups).
 - `docs/research/2026-12-12-stats-recaps.md`: how Wrapped-style recaps work (Spotify, Steam, PlayStation, Strava,
   Duolingo, League, Valorant, Psyonix's own per-season Rocket Rundown and more): card types, story vs page, tone,
   per-card gates for thin data, timing and reopening, 9:16 share cards, WCAG 2.2.2 for auto-advancing slides.

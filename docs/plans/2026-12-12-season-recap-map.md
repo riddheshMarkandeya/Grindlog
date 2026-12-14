@@ -41,8 +41,8 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct)
 - **Partial seasons** (grill-me, 2026-12-12): shown anyway, with the coverage on the first card ("Covers 7 of 11
   weeks, from 19 Oct").
 - **Tone** (grill-me, 2026-12-12): no quips or remarks; the cards carry the tone. No persona.
-- **Share card** (grill-me, 2026-12-12): in scope. One summary card at 9:16 (1080×1920), friends' names off by
-  default behind a toggle, nothing on it that fails the noise bar.
+- **Share card** (grill-me, 2026-12-12): in scope. One summary card at 9:16 (1080×1920), nothing on it that fails
+  the noise bar. Revised 2026-12-13 (user): friends' names on by default, a "Hide friends' names" box removes them.
 - **S24 card numbers** (task, 2026-12-12): 433 counted matches (205–224, 47.8%), 50 h, 30 days, 41 sessions, 7 of
   11 weeks. Every count card has material: totals, By playlist, a best night of 46 matches, streaks of 8 and 11,
   14 comebacks, milestones (400 matches, 200 wins, 500 goals), rare moments. The only comparison past the bar is
@@ -63,27 +63,41 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct)
   Doubles vs Ranked Standard (each ≥ 60, → Season in numbers), and the previous-season comparison once one exists
   (shares the cap). Dropped: Scored first (true of everyone), Clutch (its tiles have a home), Demos as a card,
   frequency-based "rare" (would need its own measurement). The rare list and every gate constant are set at build
-  time as registry stat rules. S24 likely shows no claim lines.
+  time as registry stat rules. S24 likely shows no claim lines. Revised 2026-12-13/14 (Look and flow review): claim
+  lines are positive only, so a negative one (S24's overtime 23–45) never shows; Moments is dropped (milestones and
+  rare-play counts read as totals; tried as ordinals, then dropped by the user).
 - **Recap floor** (grill-me, 2026-12-12): a finished season gets a recap at ≥ 30 counted matches (one registry stat
   rule; at about 30, Best night, Streaks, Comebacks and Close games can all have material). Same counted set and
   season rules as the cards; checked only after the season ends, and again when a Settings season edit changes the
   count. No coverage minimum (Partial seasons stands). Below it: no banner and no cut-down recap; the Trends season
   view shows a quiet line ("Season recap needs 30 matches; this season has 12"). S24 (433) passes.
+- **Look and flow** (prototype, 2026-12-12 to 14; branch `prototype/season-recap-look`, `/prototype/season-recap`
+  and `-2`; `docs/research/2026-12-13-recap-visuals-and-motion.md`): the **Stage**, a full-screen overlay, one card at a
+  time: Back/Next, ←/→/Space, a click (left third back), progress segments, no auto-advance; "All cards" is a grid
+  of thumbnails (the one-page view). The **Kinetic type** look: near-black, the card's name as giant outlined words
+  drifting behind, the kicker word by word, the number slamming in and counting up, cards sliding sideways; a
+  recap-only hue per card (the recap's own palette, inside the recap only); green/red only on results, in dark chips.
+  An opening "S24" title card, then the cards, then the summary. Reduced motion: final states with a ~150 ms fade,
+  no slides, slams, count-ups or moving words. Banner: "See your season" plus a labelled **Dismiss** button, the only
+  thing that removes it for good; the Trends season head has a "Season recap" link, and below the floor its quiet
+  line. Card fixes: Streaks shows the win run only (losing run as a small note); Comebacks says "trailed by 2 or
+  more goals" and highlights the biggest comeback with its score; By playlist's tail is "N other playlists", set
+  apart. Poster stripes, Badges and Broadcast stay on the branch as ideas.
+- **Share card layout** (prototype, 2026-12-13/14): **Type wall**, the season as stacked display lines, filled and
+  outlined in turn (433 / MATCHES / 205 WINS / 46 IN ONE NIGHT / 8 STRAIGHT WINS / 14 COMEBACKS / 254 WITH {friend}),
+  in the Kinetic look, your name and the season on top. It is also the summary card, with Share and the hide-names
+  box. Poster, Big lines, Record tilt and Ticker bands stay on the branch.
 
 ## Open tickets
 
-- **Look and flow**
-  Question: how the cards look and move: click-through, the one-page view, motion and reduced motion, the banner
-  and where it's dismissed for good, the Trends link and its below-floor line.
-  Type: prototype. Blocked by: Card list. Status: open.
-- **Share card**
-  Question: the share card's layout, what goes on it, and the names toggle. It is also the click-through's last
-  card (the summary, with Share on it). Can share a session with Look and flow.
-  Type: prototype. Blocked by: Card list. Status: open.
+- **Partial baseline**
+  Question: when a season compares with a partly tracked previous one (S25 against S24's 7 of 11 weeks), is that
+  a fair baseline for the previous-season claim line, and how does the card say what it was compared with?
+  Type: grilling. Blocked by: none. Status: open.
 
 ## Not yet specified
 
-- How a partly tracked season serves as the baseline for the next one (S24 → S25's comparison).
+- None left.
 
 ## Out of scope
 
