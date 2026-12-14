@@ -22,6 +22,9 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct)
   4 Dec (local days). 471 matches over 34 days: 230 ranked 2v2, 106 casual 2v2, 83 ranked 3v3, 3 casual 3v3, 35 private, about
   14 in other playlists. No S23 data; no S25 matches yet. Match records in `tracker.db` are kept forever (only
   raw events thin after 90 days), so a past season's recap can always be rebuilt.
+- **S25 start moved (2026-12-14, user)**: S25 started 14 Dec, not 9 Dec, so S24 runs 23 Sep to 13 Dec. The S24
+  figures above and in Decisions were measured against the 8 Dec end (coverage "7 of 11 weeks"); the build
+  recomputes them, coverage included, and any matches from 9 to 13 Dec now count in S24.
 
 ## Decisions so far
 
@@ -79,7 +82,8 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct)
   recap-only hue per card (the recap's own palette, inside the recap only); green/red only on results, in dark chips.
   An opening "S24" title card, then the cards, then the summary. Reduced motion: final states with a ~150 ms fade,
   no slides, slams, count-ups or moving words. Banner: "See your season" plus a labelled **Dismiss** button, the only
-  thing that removes it for good; the Trends season head has a "Season recap" link, and below the floor its quiet
+  thing that removes it for good, and a newer season's recap replaces an undismissed one (one banner at a time,
+  always the latest); the Trends season head has a "Season recap" link, and below the floor its quiet
   line. Card fixes: Streaks shows the win run only (losing run as a small note); Comebacks says "trailed by 2 or
   more goals" and highlights the biggest comeback with its score; By playlist's tail is "N other playlists", set
   apart. Poster stripes, Badges and Broadcast stay on the branch as ideas.
@@ -87,13 +91,22 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 20 Oct)
   outlined in turn (433 / MATCHES / 205 WINS / 46 IN ONE NIGHT / 8 STRAIGHT WINS / 14 COMEBACKS / 254 WITH {friend}),
   in the Kinetic look, your name and the season on top. It is also the summary card, with Share and the hide-names
   box. Poster, Big lines, Record tilt and Ticker bands stay on the branch.
+- **Partial baseline** (grill-me, 2026-12-14): a partly tracked previous season is a fair baseline (the z-test runs
+  on real n, so partial only makes the bar harder); no coverage minimum. "Previous" is only the season directly
+  before; both need ≥ 60 decided matches in the playlist, else no line and no substitute. Win rate per playlist
+  only, a positive-only line on Season in numbers (never a card), sharing the 3-line cap. Wording names the
+  baseline and its n, coverage only when partial: "Ranked Doubles: won 56% of 180, up from 47% of 230 in S24
+  (tracked 7 of 11 weeks)".
 
 ## Open tickets
 
-- **Partial baseline**
-  Question: when a season compares with a partly tracked previous one (S25 against S24's 7 of 11 weeks), is that
-  a fair baseline for the previous-season claim line, and how does the card say what it was compared with?
-  Type: grilling. Blocked by: none. Status: open.
+- **Unseen card states**
+  Question: how do the decided-but-never-drawn states look in the Kinetic Stage: (1) the New records card with its
+  "first" lines; (2) Season in numbers carrying claim lines, including the previous-season line with its coverage
+  bracket and the 3-line cap filled; (3) a thin recap just past the floor (~35 matches, 3–4 cards); (4) the Trends
+  season head's "Season recap" link and the below-floor quiet line? Round 3 on `prototype/season-recap-look`, made-up
+  data. If it resolves, run the fog-clears steps in the same session.
+  Type: prototype. Blocked by: none. Status: open.
 
 ## Not yet specified
 

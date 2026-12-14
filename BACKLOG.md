@@ -16,7 +16,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 5. ~~The stats honesty audit~~ Done: the audit (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`) and
    WP1–WP5 built by 2026-12-11 (`git log --grep="stats honesty WP"`). Next: Season recap.
 6. Season recap: the map (`docs/plans/2026-12-12-season-recap-map.md`, charted 2026-12-12); next: frontier ticket
-   Partial baseline (Look and flow and Share card done: Kinetic type, Type wall). S25 started 2026-12-09, so S24's recap is the first; landing near then is nice, not required.
+   Unseen card states (prototype; then the fog-clears steps; every decision ticket is done). S25 started 2026-12-14, so S24's recap is the first; landing near then is nice, not required.
 7. Release v0.1.8.
 8. Replay analysis feasibility test (separate repo, time-boxed). Nothing in 2–7 waits on it, so it can move up.
 
@@ -133,7 +133,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
 - [ ] **[feature, Med, Substantial]** Season recap (user, 2026-11-26): map `docs/plans/2026-12-12-season-recap-map.md`
-  (charted 2026-12-12); next: frontier ticket Partial baseline.
+  (charted 2026-12-12); next: frontier ticket Unseen card states.
 - [ ] **[feature, Low, Substantial]** Year recap (season recap map, 2026-12-12): a recap of a calendar year, reusing
   the season recap's cards and gates. Trigger: January 2028 (2027 is the first full tracked year). Record:
   `docs/plans/2026-12-12-season-recap-map.md` (Out of scope).
@@ -185,8 +185,19 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   text. Start a joined match in an unknown phase until the first RoundStarted/CountdownBegin/GoalScored, or store
   null there. Small reach: only demos before a joined match's first kickoff. From WP1 review round 1 of
   `docs/plans/2026-12-07-demo-stats.md`.
+- [ ] **[misc, Med, Trivial]** Patch notes check, recurring (user, 2026-12-14): read every new post at
+  https://www.rocketleague.com/news/tag/patch-notes (each season start, plus mid-season patches) and note what's
+  added, removed or changed that touches Grindlog: the season start date (`seasons.json`), playlists and modes
+  (the scope rule, `tournament_playlist`), match flow (early ends, forfeits, overtime), Stats API or stat changes,
+  and anything that moves a measured stat. Each hit becomes its own item or Watch list entry. The site refuses
+  automated fetches (403), so the user pastes the notes in. Last checked: v2.80, S25 (2026-12-14), which gave the
+  S25 start and the Casual Mercy Rule watch item below.
 
 ## Watch list
+- [ ] **[design, Low, Standard]** Trigger: the first casual match that ends early on the S25 Mercy Rule experiment
+  (a team leads by 5; patch notes v2.80, 2026-12-14; none seen yet). Expected to look like a normal match end in the
+  Stats API, only shorter. Check it stored as a normal decided match (not a forfeit or a match with no end), then
+  whether its short length skews match length, hours or per-minute rates enough to matter.
 - [ ] **[design, Low, Standard]** Trigger: a demos_given or demoed_a_lot firing (`remark_picked` with `demoZ` or
   `takenZ` from 2.5) on a session whose team sizes or modes differ from its baseline's, e.g. Rumble or Quads in Extra
   against other Extra modes. The demo quips, like the Recap Demos card, compare per-match rates with no mode match;
