@@ -777,3 +777,26 @@ The Friends Contribution Diff is coloured only past noise_tier: Win % by the two
 - **Constants**: `NOISE_Z` = 2.5, `MIN_N` = 10, `SESSION_MIN_N` = 5, `BASELINE_MIN_N` = 10
 - **Evidence**: The stats honesty audit (2026-12-09) didn't list it, but the Diff column coloured every with-vs-other gap with no noise check, so 1–0 with a friend read green. Added to WP4 by the user (2026-12-11), with 'other matches' as the baseline and no top-3 cap (extending WP2's ruling for the Recap cards: every row is shown anyway).
 - **Decided in**: `docs/plans/2026-12-09-stats-honesty-audit.md`, `docs/plans/2026-12-11-wp4-clutch-friends-tiers.md`
+
+### `season_recap_floor` · v1 · read
+
+A finished season gets a recap at RECAP_FLOOR or more counted matches (the counted set under playlist_filters, in the season under season_range); under it there is no recap, only a quiet line with the count. There is no coverage minimum: a partly tracked season over the floor gets one, saying how many weeks it covers.
+
+- **Constants**: `RECAP_FLOOR` = 30
+- **Evidence**: At about 30 matches the recap's material cards (Best night, Streaks, Comebacks, Close games) can all have something to show; under it most would be gated and the story would be thin (season recap map, Recap floor, decided 2026-12-12).
+- **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp1-core.md`
+
+### `season_recap_wait` · v1 · read
+
+A finished season's recap opens RECAP_WAIT_DAYS local days after the next season starts, at the day cutoff (calendar days, so DST doesn't move it). Until then nothing shows: no banner, link or quiet line. A running season, the open-ended newest one and one not begun have no recap.
+
+- **Constants**: `RECAP_WAIT_DAYS` = 3
+- **Evidence**: Season dates are fixed by hand after the fact: S25's start moved from 9 to 14 Dec once the real date was known, which moved matches between seasons. Waiting lets a fix land before anyone sees a recap with the wrong count (user, 2026-12-14).
+- **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp1-core.md`
+
+### `season_recap_numbers` · v1 · read
+
+Season in numbers counts the season's counted matches (Classic, Duel and Extra; private, offline, hidden and spectated out; a match is in the season its local start time falls in), no Trends filter applied: matches, the W–L record (no-result in neither), goals, assists and saves as Trends' aggregate gives them; hours from summed match durations (a match with no end time adds none); days as distinct local days with a match; most played as the playlist with most matches, a tie to the lower id. Coverage: the season's weeks are its days / 7 rounded; when your first counted match ever came after the season's first day, the weeks from that day to the season's end, rounded and at least 1; partial only when those are fewer than the season's.
+
+- **Evidence**: Totals must agree with Trends over the same matches, so they share its aggregate and season range (season recap map, Build rules and Matches counted). Rounding weeks means a start a day late still reads as the full season (WP1 plan review). S24 tracked from 19 Oct reads 8 of 12 weeks.
+- **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp1-core.md`

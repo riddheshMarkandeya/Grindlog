@@ -8,6 +8,7 @@ import type { SeasonInput } from "../shared/schemas/tables";
 import type { Db } from "./db/sqlite";
 import type { Logger } from "./log";
 import type { QueryReader } from "./query/read";
+import { dismissKey } from "./recap-meta";
 
 const C = "seasons";
 
@@ -82,6 +83,8 @@ export function createSeasons({ tracker, reader, logger }: { tracker: Db; reader
       // A file season deleted stays deleted: the sync checks this list before adding.
       tracker.run("INSERT OR IGNORE INTO seasons_dismissed (file_name) SELECT file_name FROM seasons WHERE id = ? AND file_name IS NOT NULL", id);
       tracker.run("DELETE FROM seasons WHERE id = ?", id);
+      // Ids can be reused (no AUTOINCREMENT), so a new season must not inherit this one's dismissed recap.
+      tracker.run("DELETE FROM meta WHERE key = ?", dismissKey(id));
       logger.info(C, "deleted", { id, name: season.name, start: season.startDate });
       return { ok: true, seasons: reader.readSeasons() };
     });

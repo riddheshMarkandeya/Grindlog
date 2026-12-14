@@ -239,5 +239,17 @@
       "SESSION_MIN_N": 5,
       "BASELINE_MIN_N": 10
     }
+  },
+  "season_recap_floor": {
+    "version": 1,
+    "constants": {
+      "RECAP_FLOOR": 30
+    }
+  },
+  "season_recap_wait": {
+    "version": 1,
+    "constants": {
+      "RECAP_WAIT_DAYS": 3
+    }
   }
 }

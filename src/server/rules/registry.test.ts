@@ -9,7 +9,7 @@ import { CHECK_IDS } from "../recorder/checks";
 import { PLAYER_EXTRAS } from "../recorder/extras";
 import { memoryLogger } from "../testing";
 import { pinsOf, renderDefinitions, unbumpedConstants, type Pins } from "./definitions";
-import { DENSE_PLAYER_COLUMNS, DENSE_RULE_IDS, MIXED_WITH_DENSE, RECORDED_RULE_VERSIONS, RULES } from "./registry";
+import { DENSE_PLAYER_COLUMNS, DENSE_RULE_IDS, MIXED_WITH_DENSE, RECORDED_RULE_VERSIONS, RULES, ruleVersions } from "./registry";
 
 const ROOT = join(import.meta.dirname, "..", "..", "..");
 
@@ -107,5 +107,12 @@ describe("the rule registry", () => {
     const pins = JSON.parse(readFileSync(join(import.meta.dirname, "constant-pins.json"), "utf8")) as Pins;
     expect(unbumpedConstants(RULES, pins), "constants changed or unlisted without a version bump: bump these rules").toEqual([]);
     expect(pins, "constant-pins.json is out of date: run `bun run definitions`").toEqual(pinsOf(RULES));
+  });
+});
+
+describe("rule versions for a log line", () => {
+  test("names each rule's current version, and an unknown id fails loudly rather than dropping out", () => {
+    expect(ruleVersions(["season_range", "local_day"])).toEqual({ season_range: 1, local_day: 1 });
+    expect(() => ruleVersions(["no_such_rule"])).toThrow("no_such_rule");
   });
 });

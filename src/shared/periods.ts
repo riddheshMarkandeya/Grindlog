@@ -37,6 +37,10 @@ export function shiftDay(day: string, n: number): string {
   return format(t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate());
 }
 
+/** Calendar days from `a` to `b` (negative when `b` is earlier), on the dates alone. */
+export const daysBetween = (a: string, b: string): number =>
+  Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
 /** The `YYYY-MM` month a `YYYY-MM-DD` day is in: what the session list and its month steps mean by a month. */
 export const monthOf = (day: string): string => day.slice(0, 7);
 

@@ -240,17 +240,22 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
    */
   const mine = (r: PeriodRange) => reader.readMyMatches({ from: r.from ?? undefined, to: r.to }).filter(played);
 
+  /** A period's range and played matches, in start order, before any filter. Null for an unknown season. */
+  function periodRows(spec: PeriodSpec, at: number, seasons: readonly Season[]): { range: PeriodRange; rows: Played[] } | null {
+    const range = periodRange(spec, { now: at, seasons });
+    return range ? { range, rows: mine(range) } : null;
+  }
+
   /**
    * The period's played matches (`rows`) and those under the filters (`matches`), in start order, with the filter
    * test the rest of the period reuses. Null for an unknown season. The line and its chance range both start here,
    * so they run over the same matches.
    */
   function periodMatches(spec: PeriodSpec, filter: PlaylistFilter, teammate: TeammateFilter, at: number, seasons: readonly Season[]) {
-    const range = periodRange(spec, { now: at, seasons });
-    if (!range) return null;
-    const rows = mine(range);
+    const sel = periodRows(spec, at, seasons);
+    if (!sel) return null;
     const wanted = yours(filter, teammate);
-    return { range, rows, wanted, matches: rows.filter(wanted) };
+    return { ...sel, wanted, matches: sel.rows.filter(wanted) };
   }
 
   /** The last `size` − 1 matches before the period under the filters: all its first windows reach back to, read alone. */
@@ -509,6 +514,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     sessionDetail,
     matchDetail,
     period,
+    periodRows,
     range,
     playedDays,
     seasons: (): Season[] => reader.readSeasons(),

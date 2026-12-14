@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { dayOf, dayStart, monthOf, nextMonthStart, periodRange, shiftDay, type Season } from "./periods";
+import { dayOf, dayStart, daysBetween, monthOf, nextMonthStart, periodRange, shiftDay, type Season } from "./periods";
 
 // Local time is the process's zone; each block pins one. Expected instants are written in UTC
 // from the zone's known offsets (New York: EST −5, EDT −4; London: GMT 0, BST +1).
@@ -26,6 +26,18 @@ describe("shiftDay", () => {
     ["2026-10-21", 0, "2026-10-21"],
   ] as const)("%s %+d is %s", (day, n, out) => {
     expect(shiftDay(day, n)).toBe(out);
+  });
+});
+
+describe("daysBetween", () => {
+  test.each([
+    ["2026-09-23", "2026-12-14", 82],
+    ["2026-03-28", "2026-03-30", 2],
+    ["2026-12-31", "2027-01-01", 1],
+    ["2026-10-19", "2026-10-19", 0],
+    ["2026-12-14", "2026-09-23", -82],
+  ] as const)("%s to %s is %d", (a, b, out) => {
+    expect(daysBetween(a, b)).toBe(out);
   });
 });
 

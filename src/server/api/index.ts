@@ -20,6 +20,9 @@ import {
   rangeResponse,
   playedDaysResponse,
   remarksResponse,
+  recapLatestResponse,
+  recapNotReady,
+  recapResponse,
   seasonConflict,
   seasonsResponse,
   sessionDetailResponse,
@@ -49,6 +52,7 @@ import type { FixResult } from "../stats-setup";
 import type { Updates } from "../update/view";
 import { createEventHub, type EventHubOptions } from "./events";
 import { createPages } from "./pages";
+import { createRecap, type DismissResult } from "./recap";
 import { matchRoute, type Route } from "./router";
 import { serveStatic } from "./static";
 
@@ -114,6 +118,14 @@ function seasonWritten(write: SeasonWrite): Response {
   return Response.json(body, { status: 409 });
 }
 
+/** A dismiss answers with the banner's season after it; 409 names the state a recap that isn't showing is in. */
+function recapDismissed(result: DismissResult): Response {
+  if (result.ok) return ok(recapLatestResponse, result.latest);
+  if (result.error === "not_found") return notFound();
+  const body: z.infer<typeof recapNotReady> = { error: result.error, state: result.state };
+  return Response.json(body, { status: 409 });
+}
+
 /** A write answers with what the page shows after it: the friend cards, or the never-suggest list. */
 function friendWritten(write: FriendWrite, answer: () => Response): Response {
   if (write.ok) return answer();
@@ -127,6 +139,7 @@ export function createApi({ tracker, reader, status, staticDir, logger, now = Da
   const settings = stores.settings ?? createSettings({ tracker, logger });
   const ids = stores.ids ?? createIds({ tracker, logger });
   const seasons = createSeasons({ tracker, reader, logger });
+  const recap = createRecap({ reader, tracker, pages, logger, now });
   /** Your ids named as in their latest match (players rename), else as my_ids first saw them. */
   const latestNames = (list: IdRow[]): IdRow[] => {
     const names = reader.readLastNames(list.map((i) => i.primaryId));
@@ -248,6 +261,9 @@ export function createApi({ tracker, reader, status, staticDir, logger, now = Da
       handler: ({ query, params }) => seasonWritten(seasons.edit(parse(seasonIdParams, params).id, parse(seasonInput, query))),
     },
     { method: "POST", path: "/api/seasons/:id/delete", handler: ({ params }) => seasonWritten(seasons.remove(parse(seasonIdParams, params).id)) },
+    { method: "GET", path: "/api/recap/latest", handler: () => ok(recapLatestResponse, recap.latest()) },
+    { method: "GET", path: "/api/recap/:id", handler: ({ params }) => orNotFound(recapResponse, recap.get(parse(seasonIdParams, params).id)) },
+    { method: "POST", path: "/api/recap/:id/dismiss", handler: ({ params }) => recapDismissed(recap.dismiss(parse(seasonIdParams, params).id)) },
     { method: "GET", path: "/api/ids", handler: () => ok(idsResponse, { ids: latestNames(ids.list()) }) },
     {
       method: "POST",

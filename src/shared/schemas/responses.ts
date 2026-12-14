@@ -9,6 +9,7 @@ import type { SessionContribution } from "../contribution";
 import { MODE_ORDER } from "../lobby";
 import type { FriendView } from "../friend-stats";
 import type { Season } from "../periods";
+import type { SeasonNumbers } from "../recap";
 import type { TrendStats } from "../trends";
 
 const counted = z.object({ goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number(), demos: z.number(), score: z.number() });
@@ -369,6 +370,42 @@ export const playedDaysResponse = z.object({
 });
 
 export const seasonsResponse = z.object({ seasons: z.array(z.object({ id: z.number(), name: z.string(), startDate: z.string() }) satisfies z.ZodType<Season>) });
+
+const recapSeason = z.object({ id: z.number(), name: z.string() });
+const coverage = z.discriminatedUnion("partial", [
+  z.object({ partial: z.literal(false), weeks: z.number(), of: z.number() }),
+  z.object({ partial: z.literal(true), weeks: z.number(), of: z.number(), from: z.string() }),
+]);
+const seasonNumbers = z.object({
+  matches: z.number(),
+  wins: z.number(),
+  losses: z.number(),
+  noResult: z.number(),
+  goals: z.number(),
+  assists: z.number(),
+  saves: z.number(),
+  playedMs: z.number(),
+  days: z.number(),
+  mostPlayed: z.number().nullable(),
+  byPlaylist: z.array(z.object({ playlistId: z.number().nullable(), matches: z.number(), wins: z.number(), losses: z.number() })),
+  coverage,
+}) satisfies z.ZodType<SeasonNumbers>;
+
+/** A season's recap: nothing yet while it runs or waits, a quiet count under the floor, else the cards. */
+export const recapResponse = z.discriminatedUnion("state", [
+  z.object({ state: z.literal("running"), season: recapSeason }),
+  z.object({ state: z.literal("waiting"), season: recapSeason, availableAt: z.number() }),
+  z.object({ state: z.literal("below_floor"), season: recapSeason, availableAt: z.number(), counted: z.number(), floor: z.number() }),
+  z.object({ state: z.literal("ready"), season: recapSeason, availableAt: z.number(), counted: z.number(), dismissed: z.boolean(), numbers: seasonNumbers }),
+]);
+export type RecapResponse = z.infer<typeof recapResponse>;
+
+/** The season the banner offers: the newest ready recap, null when there is none or it was dismissed. */
+export const recapLatestResponse = z.object({ banner: recapSeason.nullable() });
+export type RecapLatestResponse = z.infer<typeof recapLatestResponse>;
+
+/** A dismiss refused because the recap isn't showing: the state it is in. */
+export const recapNotReady = z.object({ error: z.literal("not_ready"), state: z.enum(["running", "waiting", "below_floor"]) });
 
 /** The players the tracker counts as you, or asks about. `pending` counts as you until answered. */
 export const idsResponse = z.object({

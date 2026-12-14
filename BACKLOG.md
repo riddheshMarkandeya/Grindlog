@@ -133,7 +133,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     `docs/plans/2026-12-10-wp3-trends-tiers.md` (A5).
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
-- [ ] **[feature, Med, Substantial]** Season recap WP1, core and endpoint (season recap map, frozen 2026-12-14): the
+- [x] **[feature, Med, Substantial]** Season recap WP1, core and endpoint (season recap map, frozen 2026-12-14): the
   finished-season check and match selection on `periodRange`/`periodMatches` + `isCounted`, the 30-match floor
   rule, Season in numbers (totals, By playlist, coverage), `GET /api/recap/:season`, the dismissed season in
   `meta`, the `recap` and `unknown_season` logs. Map: Decisions "Build rules", "Recap floor", "Partial seasons".

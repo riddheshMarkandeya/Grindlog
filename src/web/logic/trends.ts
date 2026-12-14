@@ -1,7 +1,7 @@
 // The Trends page's state and text: the period, filters, metric, strip year and x axis in the query string,
 // the quick picks, ‹ › and their bounds, the header's lines, the tiles and the year strip's layout.
 // Days are local `YYYY-MM-DD` with the 4am cutoff; the page passes today as `dayOf(Date.now())`.
-import { calendarSpan, monthOf, monthStart, nextMonthStart, seasonsByStart, shiftDay, weekStart, type PeriodSpec, type Season } from "../../shared/periods";
+import { calendarSpan, daysBetween, monthOf, monthStart, nextMonthStart, seasonsByStart, shiftDay, weekStart, type PeriodSpec, type Season } from "../../shared/periods";
 import { filterValue, type PlaylistFilter } from "../../shared/playlist-filter";
 import { teammateValue, type TeammateFilter } from "../../shared/teammate-filter";
 import { periodParams, playedDaysParams } from "../../shared/schemas/params";
@@ -320,8 +320,6 @@ export interface YearStrip {
   /** The end of today, when it falls in the year. */
   today: number | null;
 }
-
-const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
 
 /** The strip's layout, in percent of the year. `selected` is the period's days, `to` exclusive. */
 export function yearStrip({

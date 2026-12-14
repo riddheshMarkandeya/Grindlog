@@ -17,6 +17,7 @@ import { ANSWER_SECONDS, LATE_SECONDS, SWING_MIN_GOALS } from "../../shared/clut
 import { DEMO_NEAR_SECONDS, REVENGE_MAX_SECONDS, REVENGE_MIN_SECONDS } from "../../shared/demos";
 import { BEST_MIN } from "../../shared/friend-stats";
 import { FIRM_N, MIN_N, NOISE_Z, SESSION_MIN_N, STOOD_OUT_MAX } from "../../shared/noise";
+import { RECAP_FLOOR, RECAP_WAIT_DAYS } from "../../shared/recap";
 import { TILT_Z } from "../../shared/tilt";
 import { AUTO_FITS, RANGE_COVERAGE, RANGE_SEED, RANGE_SHUFFLES, WINDOWS } from "../../shared/trends";
 import { CLOSE_UNDER, LONG_FROM } from "../../shared/goal-range";
@@ -93,6 +94,8 @@ const PLAN_GOAL_TIMELINE = "docs/plans/2026-11-24-goal-timeline.md";
 const PLAN_LATE_GOALS = "docs/plans/2026-11-25-late-goals.md";
 const PLAN_DEMO_STATS = "docs/plans/2026-12-07-demo-stats.md";
 const PLAN_HONESTY_AUDIT = "docs/plans/2026-12-09-stats-honesty-audit.md";
+const RECAP_MAP = "docs/plans/2026-12-12-season-recap-map.md";
+const PLAN_RECAP_WP1 = "docs/plans/2026-12-14-season-recap-wp1-core.md";
 const PLAN_WP1_NOISE = "docs/plans/2026-12-09-wp1-noise-module.md";
 const PLAN_WP2_RECAP = "docs/plans/2026-12-10-wp2-recap-tiers.md";
 const PLAN_WP3_TRENDS = "docs/plans/2026-12-10-wp3-trends-tiers.md";
@@ -1102,6 +1105,38 @@ export const RULES: readonly Rule[] = [
     applied: "read",
     refs: [PLAN_HONESTY_AUDIT, PLAN_WP4_CLUTCH_FRIENDS],
   },
+  {
+    id: "season_recap_floor",
+    area: "queries",
+    rule: "A finished season gets a recap at RECAP_FLOOR or more counted matches (the counted set under playlist_filters, in the season under season_range); under it there is no recap, only a quiet line with the count. There is no coverage minimum: a partly tracked season over the floor gets one, saying how many weeks it covers.",
+    constants: { RECAP_FLOOR },
+    checks: [],
+    evidence: "At about 30 matches the recap's material cards (Best night, Streaks, Comebacks, Close games) can all have something to show; under it most would be gated and the story would be thin (season recap map, Recap floor, decided 2026-12-12).",
+    version: 1,
+    applied: "read",
+    refs: [RECAP_MAP, PLAN_RECAP_WP1],
+  },
+  {
+    id: "season_recap_wait",
+    area: "queries",
+    rule: "A finished season's recap opens RECAP_WAIT_DAYS local days after the next season starts, at the day cutoff (calendar days, so DST doesn't move it). Until then nothing shows: no banner, link or quiet line. A running season, the open-ended newest one and one not begun have no recap.",
+    constants: { RECAP_WAIT_DAYS },
+    checks: [],
+    evidence: "Season dates are fixed by hand after the fact: S25's start moved from 9 to 14 Dec once the real date was known, which moved matches between seasons. Waiting lets a fix land before anyone sees a recap with the wrong count (user, 2026-12-14).",
+    version: 1,
+    applied: "read",
+    refs: [RECAP_MAP, PLAN_RECAP_WP1],
+  },
+  {
+    id: "season_recap_numbers",
+    area: "queries",
+    rule: "Season in numbers counts the season's counted matches (Classic, Duel and Extra; private, offline, hidden and spectated out; a match is in the season its local start time falls in), no Trends filter applied: matches, the W–L record (no-result in neither), goals, assists and saves as Trends' aggregate gives them; hours from summed match durations (a match with no end time adds none); days as distinct local days with a match; most played as the playlist with most matches, a tie to the lower id. Coverage: the season's weeks are its days / 7 rounded; when your first counted match ever came after the season's first day, the weeks from that day to the season's end, rounded and at least 1; partial only when those are fewer than the season's.",
+    checks: [],
+    evidence: "Totals must agree with Trends over the same matches, so they share its aggregate and season range (season recap map, Build rules and Matches counted). Rounding weeks means a start a day late still reads as the full season (WP1 plan review). S24 tracked from 19 Oct reads 8 of 12 weeks.",
+    version: 1,
+    applied: "read",
+    refs: [RECAP_MAP, PLAN_RECAP_WP1],
+  },
 ];
 
 /** The dense rules' ids: a thinned match keeps their versions from when it was thinned. */
@@ -1122,3 +1157,14 @@ export const MIXED_WITH_DENSE: readonly string[] = ["live_play_window", "target_
 export const RECORDED_RULE_VERSIONS: Readonly<Record<string, number>> = Object.fromEntries(
   RULES.filter((r) => r.applied === "recorded").map((r) => [r.id, r.version]),
 );
+
+/** The current versions of the named rules, for a log line that must say which rules produced it. Throws on an unknown id. */
+export function ruleVersions(ids: readonly string[]): Record<string, number> {
+  return Object.fromEntries(
+    ids.map((id) => {
+      const rule = RULES.find((r) => r.id === id);
+      if (!rule) throw new Error(`unknown rule id: ${id}`);
+      return [id, rule.version];
+    }),
+  );
+}

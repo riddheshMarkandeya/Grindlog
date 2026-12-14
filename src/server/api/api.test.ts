@@ -22,6 +22,9 @@ import {
   rangeResponse,
   playedDaysResponse,
   remarksResponse,
+  recapLatestResponse,
+  recapNotReady,
+  recapResponse,
   seasonConflict,
   seasonsResponse,
   sessionDetailResponse,
@@ -514,6 +517,44 @@ describe("seasons", () => {
     expect((await post("/api/seasons/99/delete")).status).toBe(404);
     expect((await post("/api/seasons/1/delete", {})).status).toBe(403);
     expect((await get(seasonsResponse, "/api/seasons")).seasons).toHaveLength(3);
+  });
+});
+
+describe("season recap", () => {
+  const post = (path: string, headers: Record<string, string> = { [REQUEST_HEADER]: "1" }) => fetch(url(path), { method: "POST", headers });
+  // The seeded seasons: S22 (1), S23 (2), S24 (3, open-ended and running at T0).
+  const S23 = { id: 2, name: "S23" };
+
+  test("a running season, one below the floor, and no banner", async () => {
+    expect(await get(recapResponse, "/api/recap/3")).toEqual({ state: "running", season: { id: 3, name: "S24" } });
+    expect(await get(recapResponse, "/api/recap/2")).toMatchObject({ state: "below_floor", season: S23, counted: 0, floor: 30 });
+    expect(await get(recapLatestResponse, "/api/recap/latest"), "latest is its own route, not an id").toEqual({ banner: null });
+  });
+
+  test("404 and a log line for an unknown season; 400 for a non-number id", async () => {
+    expect((await fetch(url("/api/recap/99"))).status).toBe(404);
+    expect((await post("/api/recap/99/dismiss")).status).toBe(404);
+    expect(logger.lines.filter((l) => l.event === "unknown_season").map((l) => l.fields)).toEqual([
+      { season: 99, route: "get" },
+      { season: 99, route: "dismiss" },
+    ]);
+    expect((await fetch(url("/api/recap/abc"))).status).toBe(400);
+  });
+
+  test("dismiss: 409 before the recap is ready, then a round trip that hides the banner", async () => {
+    let res = await post("/api/recap/2/dismiss");
+    expect(res.status).toBe(409);
+    expect(recapNotReady.parse(await res.json())).toEqual({ error: "not_ready", state: "below_floor" });
+    const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
+    const july = Date.UTC(2026, 6, 1, 18);
+    for (let i = 0; i < 30; i++) writer.save(record(`J${String(i)}`, july + i * 60 * MIN, {}, { endedAt: july + i * 60 * MIN + 5 * MIN }));
+    expect(await get(recapLatestResponse, "/api/recap/latest")).toEqual({ banner: S23 });
+    expect(await get(recapResponse, "/api/recap/2")).toMatchObject({ state: "ready", counted: 30, dismissed: false, numbers: { matches: 30 } });
+    expect((await post("/api/recap/2/dismiss", {})).status, "the request header is required").toBe(403);
+    res = await post("/api/recap/2/dismiss");
+    expect(res.status).toBe(200);
+    expect(recapLatestResponse.parse(await res.json())).toEqual({ banner: null });
+    expect(await get(recapResponse, "/api/recap/2")).toMatchObject({ state: "ready", dismissed: true });
   });
 });
 

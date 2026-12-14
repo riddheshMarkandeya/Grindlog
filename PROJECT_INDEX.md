@@ -30,7 +30,9 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   from the `account` setting), `sessions.ts` session cutting, `aggregate.ts` stats, the 30-day baseline and `sampleOf`; `api/`: the
   dashboard API mounted on the host: `index.ts` routes and writes, `pages.ts` composes each page
   (`periodMatches` is the Trends period's match selection, shared by the period and `GET /api/range`, the By match
-  line's chance range on demand),
+  line's chance range on demand; `periodRows` the same before any filter, which the season recap reads),
+  `recap.ts` the season recap (`GET /api/recap/:id`, `GET /api/recap/latest`, `POST /api/recap/:id/dismiss`; the
+  dismissed season in `meta` under `recap-meta.ts`'s key, dropped with its season),
   `events.ts` SSE (`status`, `match_ended`, `session_break`, `records_recomputed`), `router.ts` (a `quiet` route
   logs no 2xx request lines), `static.ts` built web app (every file `Cache-Control: no-cache`); `remarks/`: the recap headline,
   `copy.ts` line pool, `triggers.ts` mood and quip triggers (mood bands by the two-proportion z), `pick.ts` the pure picker, `store.ts`
@@ -52,7 +54,8 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   rename, keeping the failed ones in `<data>/failed-update/<version>/`); `db/backup.ts` also backs up raw.db
   before a migration (`raw-…-premigration.db`, kept 24 h), once per schema version (dropped once the DB opens at
   that version with no migration due), after a free-space check
-  (`LowDiskError`); `shared/update-text.ts` the last-update sentence the tray and Settings share,
+  (`LowDiskError`); `shared/recap.ts` the pure season recap core (states running / waiting / below_floor / ready,
+  `RECAP_FLOOR`, `RECAP_WAIT_DAYS`, Season in numbers and coverage); `shared/update-text.ts` the last-update sentence the tray and Settings share,
   `src/web/` (the dashboard: Vite + React + React Router + TanStack Query; `main.tsx`, `App.tsx`
   routes, `api.ts` fetch + Zod parse; `events/`: `hub.ts` one `/api/events` stream fanned out to
   tabs from a SharedWorker (`worker.ts`, in-page fallback in `client.ts`; it reads each status's `version`
@@ -194,6 +197,10 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/plans/2026-12-14-season-recap-wp1-core.md`: season recap WP1, the server core: `shared/recap.ts` (states
+  running / waiting / below_floor / ready, the 30 floor, the 3-day wait, Season in numbers, coverage) and
+  `api/recap.ts` (`GET /api/recap/:id`, `GET /api/recap/latest`, `POST /api/recap/:id/dismiss`).
+- `docs/reviews/2026-12-14-season-recap-wp1-core.md`: season recap WP1 review summary (2 rounds, nothing deferred).
 - `docs/plans/2026-12-12-season-recap-map.md`: the season recap map (charted 2026-12-12): a story of what only Grindlog
   knows after one Season in numbers card, click-through cards plus a reopenable one-page view, the shared counted set,
   no quips, a 9:16 share card, a fixed card list with per-card gates and per-playlist claim lines, a 30-match floor, a Kinetic type stage and a Type wall share card, compute on read; year recap and a playstyle classifier out. Frozen 2026-12-14;
@@ -241,12 +248,6 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
 - `docs/reviews/2026-11-24-goal-clock.md`: goal clock review summary (2 rounds; a second check, `clock_overtime_flagged`, added).
 - `docs/reviews/2026-11-24-goal-timeline-wp1.md`: goal timeline WP1 review summary (2 rounds; the regulation-start fill now needs a start-tick first reading).
 - `docs/reviews/2026-11-24-tilt.md`: Tilt review summary (2 rounds, 1 disputed: one average line on the streak chart).
-- `docs/plans/2026-11-23-analytics-map.md`: the analytics map (agreed 2026-11-23): close games, tilt, goal clock;
-  take the first open step.
-- `docs/plans/2026-11-22-account-profiles.md`: public release step 7, the header's account picker: the `account`
-  setting scopes the reader's match set (not "you"), sessions per account; grill-me decisions and review log.
-- `docs/reviews/2026-11-22-account-profiles.md`: step 7 account picker review summary (2 rounds, 1 deferred to
-  the Watch list).
 
 ## Research
 - `docs/research/2026-12-13-recap-visuals-and-motion.md`: how Wrapped-style recaps are built visually and in code

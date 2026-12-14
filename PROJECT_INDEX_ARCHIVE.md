@@ -4,6 +4,12 @@ Older `PROJECT_INDEX.md` entries, newest first, moved here once the index passed
 The files they point to are unchanged.
 
 ## Plans
+- `docs/plans/2026-11-23-analytics-map.md`: the analytics map (agreed 2026-11-23): close games, tilt, goal clock;
+  take the first open step.
+- `docs/plans/2026-11-22-account-profiles.md`: public release step 7, the header's account picker: the `account`
+  setting scopes the reader's match set (not "you"), sessions per account; grill-me decisions and review log.
+- `docs/reviews/2026-11-22-account-profiles.md`: step 7 account picker review summary (2 rounds, 1 deferred to
+  the Watch list).
 - `docs/plans/2026-11-19-sharp-icons.md`: public release step 5 (0.1.6), sharp exe and tray icons: Bun's stray icon
   group repointed in place, the tray reloads its icons when the scale changes; measurements, results and review log.
 - `docs/reviews/2026-11-19-sharp-icons.md`: step 5 sharp icons review summary (3 rounds, nothing deferred); manual
