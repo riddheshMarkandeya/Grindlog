@@ -53,10 +53,12 @@ export interface SeasonNumbers {
  * How much of a finished season tracking saw. Tracking started on `trackingStartDay`, the day of
  * your first counted match ever. Weeks round to whole, so a start a day late still reads as full.
  */
-function coverageOf(range: PeriodRange, trackingStartDay: string): Coverage {
+export function coverageOf(range: PeriodRange, trackingStartDay: string): Coverage {
   const startDay = dayOf(range.from ?? range.to);
   const endDay = dayOf(range.to);
   const of = Math.max(1, Math.round(daysBetween(startDay, endDay) / 7));
+  // Tracking that began after the range ended saw none of it; inside the range, any part reads as at least a week.
+  if (trackingStartDay > endDay) return { partial: true, weeks: 0, of, from: trackingStartDay };
   const weeks = trackingStartDay <= startDay ? of : Math.max(1, Math.round(daysBetween(trackingStartDay, endDay) / 7));
   return weeks < of ? { partial: true, weeks, of, from: trackingStartDay } : { partial: false, weeks: of, of };
 }

@@ -18,6 +18,7 @@ import { DEMO_NEAR_SECONDS, REVENGE_MAX_SECONDS, REVENGE_MIN_SECONDS } from "../
 import { BEST_MIN } from "../../shared/friend-stats";
 import { FIRM_N, MIN_N, NOISE_Z, SESSION_MIN_N, STOOD_OUT_MAX } from "../../shared/noise";
 import { RECAP_FLOOR, RECAP_WAIT_DAYS } from "../../shared/recap";
+import { CLAIM_GROUP_MIN, CLAIM_MAX, CLAIM_PLAYLIST_MIN } from "../../shared/recap-claims";
 import { BEST_SESSION_MIN, BUSIEST_DAY_MIN, CLOSE_MIN, COMEBACK_MIN, LEADS_HELD_MIN, TOP_FRIEND_MIN, WIN_RUN_MIN } from "../../shared/recap-cards";
 import { TILT_Z } from "../../shared/tilt";
 import { AUTO_FITS, RANGE_COVERAGE, RANGE_SEED, RANGE_SHUFFLES, WINDOWS } from "../../shared/trends";
@@ -98,6 +99,7 @@ const PLAN_HONESTY_AUDIT = "docs/plans/2026-12-09-stats-honesty-audit.md";
 const RECAP_MAP = "docs/plans/2026-12-12-season-recap-map.md";
 const PLAN_RECAP_WP1 = "docs/plans/2026-12-14-season-recap-wp1-core.md";
 const PLAN_RECAP_WP2 = "docs/plans/2026-12-14-season-recap-wp2-fact-cards.md";
+const PLAN_RECAP_WP3 = "docs/plans/2026-12-15-season-recap-wp3-claim-lines.md";
 const PLAN_WP1_NOISE = "docs/plans/2026-12-09-wp1-noise-module.md";
 const PLAN_WP2_RECAP = "docs/plans/2026-12-10-wp2-recap-tiers.md";
 const PLAN_WP3_TRENDS = "docs/plans/2026-12-10-wp3-trends-tiers.md";
@@ -1204,6 +1206,17 @@ export const RULES: readonly Rule[] = [
     version: 1,
     applied: "read",
     refs: [RECAP_MAP, PLAN_RECAP_WP2],
+  },
+  {
+    id: "season_recap_claims",
+    area: "queries",
+    rule: "Claim lines on a ready recap, over the counted set with no-results left out. Each playlist with CLAIM_PLAYLIST_MIN or more decided matches this season is tested on its own: teammates (on Teammates): win % of matches with at least one friend on your team against solo matches; overtime (on Close games): win % of overtime matches against the rest; late_goals (on Close games): your team's share of the goals in regulation's last LATE_SECONDS against its share of the other clock-checked goals (overtime goals among them), counted in goals; previous_season (on Season in numbers): this season's win % against the season directly before's, only with CLAIM_PLAYLIST_MIN decided there too, a partly tracked season before being a fair baseline (its coverage sent only when partial). ranked_split (on Season in numbers): with both Ranked Doubles and Ranked Standard at CLAIM_PLAYLIST_MIN decided, the better win % against the other (Doubles on a tie). Each side needs CLAIM_GROUP_MIN, else the test isn't run. Every test is the two-proportion z (noise_tier), one-sided: a line only at z ≥ NOISE_Z in the positive direction (A higher) and when its card shows. At most CLAIM_MAX lines, largest z first, ties by the kind order above, then playlist id. Tilt is not a claim (user, 2026-12-15).",
+    constants: { CLAIM_PLAYLIST_MIN, CLAIM_GROUP_MIN, CLAIM_MAX, NOISE_Z, LATE_SECONDS },
+    checks: [],
+    evidence: "Seeded permutation null on the dev data (seed 20261215, 1,000 shuffles, every host card shown; results shuffled within each playlist with Ranked Doubles and Standard pooled and both seasons pooled, late goals' scoring team shuffled within each match): S24 whole, 10 tests over 3 playlists, 0.041 lines per recap (4.1% with any), against the bar of ~0.11; S24 split at 15 Nov (previous_season live in Ranked Doubles), 0.013. Per test on noise: teammates 0.60%, overtime 0.40%, late_goals 0.13%, previous_season 0.70%, ranked_split 1.30% (it takes the better side, so it is two-sided: ~1.24% expected). Real S24: no line passes (largest z 1.57). Tilt was dropped because ranked matchmaking inflates 'won more right after a loss' (user, 2026-12-15).",
+    version: 1,
+    applied: "read",
+    refs: [RECAP_MAP, PLAN_RECAP_WP3],
   },
 ];
 

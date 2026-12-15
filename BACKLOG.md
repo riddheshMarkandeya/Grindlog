@@ -145,9 +145,11 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   registry stat rules. Firsts dropped (user, 2026-12-14: not interesting enough); New records needs a previous
   season with a recap. Map: "Card list", "Unseen card states", "Build rules". Plan:
   `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`.
-- [ ] **[feature, Med, Substantial]** Season recap WP3, claim lines: per-playlist tests (each with groups, test and
+- [x] **[feature, Med, Substantial]** Season recap WP3, claim lines: per-playlist tests (each with groups, test and
   positive direction written down), positive only, cap 3, the previous-season baseline; the seeded null on S24
-  first. Map: "Card list", "Partial baseline", "Build rules".
+  first. Tilt dropped as a claim (user, 2026-12-15: a positive tilt line can only be "won more right after a
+  loss", which ranked matchmaking inflates); Teammates compares any friend vs none. Map: "Card list", "Partial
+  baseline", "Build rules". Plan: `docs/plans/2026-12-15-season-recap-wp3-claim-lines.md`.
 - [ ] **[feature, Med, Substantial]** Season recap WP4, the Stage: Kinetic type cards, All cards view, reduced
   motion, the banner on the Recap page with Dismiss, the Trends head link and below-floor quiet line. Map: "Look
   and flow", "Unseen card states"; prototype branch `prototype/season-recap-look` (rounds 1–3, never merge).

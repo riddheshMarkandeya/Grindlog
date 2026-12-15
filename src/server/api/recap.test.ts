@@ -8,6 +8,7 @@ import { createRecordWriter } from "../records/save";
 import { createSeasons } from "../seasons";
 import { openStorage, type Storage } from "../storage";
 import { memoryLogger, player, record, THEM, ME } from "../testing";
+import { recapResponse } from "../../shared/schemas/responses";
 import { createPages } from "./pages";
 import { createRecap } from "./recap";
 
@@ -46,11 +47,11 @@ function seed(seasons: [number, string][]) {
   for (const [id, start] of seasons) storage.tracker.run("INSERT INTO seasons (id, name, start_date) VALUES (?, ?, ?)", id, `S${String(id)}`, start);
   const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
   let k = 0;
-  /** `count` matches of yours, 6 minutes long, an hour apart from `at`; every third a loss. */
-  const play = (count: number, at: number, playlistId = RANKED) => {
+  /** `count` matches of yours, 6 minutes long, an hour apart from `at`; every third a loss unless `lost` says otherwise. */
+  const play = (count: number, at: number, playlistId = RANKED, lost = (i: number) => i % 3 === 2) => {
     for (let i = 0; i < count; i++) {
       const start = at + i * 60 * MIN;
-      writer.save(record(`G${String(++k)}`, start, {}, { endedAt: start + 6 * MIN, playlistId, winnerTeamNum: i % 3 === 2 ? 1 : 0 }));
+      writer.save(record(`G${String(++k)}`, start, {}, { endedAt: start + 6 * MIN, playlistId, winnerTeamNum: lost(i) ? 1 : 0 }));
     }
   };
   const watch = (at: number) => {
@@ -267,6 +268,8 @@ describe("the recap log line", () => {
         earlier: 0,
         records: [],
         claims: [],
+        previous: null,
+        claimPlaylists: { tested: [], under: 1 },
         rules: {
           season_recap_floor: 1,
           season_recap_wait: 1,
@@ -277,6 +280,7 @@ describe("the recap log line", () => {
           season_recap_comebacks: 1,
           season_recap_close_games: 1,
           season_recap_records: 1,
+          season_recap_claims: 1,
           season_range: 1,
           playlist_filters: 5,
           local_day: 1,
@@ -285,6 +289,8 @@ describe("the recap log line", () => {
           clutch_playlists: 2,
           streaks: 1,
           session_cut: 1,
+          noise_tier: 1,
+          stood_out: 2,
         },
       },
       expect.objectContaining({ season: 3, state: "running", counted: 0, availableAt: null, clampedDurations: null, cards: { kept: [], gated: [] }, earlier: null }),
@@ -340,5 +346,75 @@ describe("the fact cards", () => {
     const got = build(t(11, 10)).recap.get(2);
     if (got?.state !== "ready") throw new Error(`expected ready, got ${String(got?.state)}`);
     expect(got.cards.newRecords).toBeNull();
+  });
+});
+
+describe("claim lines", () => {
+  /** Every third a win: 20 of 60. */
+  const mostlyLost = (i: number) => i % 3 !== 2;
+
+  test("this season against the season directly before by start order, not by id; full coverage isn't sent", () => {
+    // Ids out of start order: S2 starts first, so S1's season before is S2.
+    const { play, build, lines } = seed([
+      [2, "2026-09-01"],
+      [1, "2026-10-01"],
+      [3, "2026-11-01"],
+    ]);
+    play(60, t(9, 5, 12), RANKED, mostlyLost);
+    play(60, t(10, 5, 12));
+    const got = build(t(11, 10)).recap.get(1);
+    if (got?.state !== "ready") throw new Error(`expected ready, got ${String(got?.state)}`);
+    expect(got.claims).toEqual([
+      { kind: "previous_season", card: "numbers", playlistId: RANKED, a: { k: 40, n: 60 }, b: { k: 20, n: 60 }, previous: { season: { id: 2, name: "S2" }, coverage: null } },
+    ]);
+    expect(recapResponse.parse(got), "the wire schema keeps the claim whole").toEqual(got);
+    const log = lines("recap").at(-1);
+    expect(log).toMatchObject({
+      previous: { season: { id: 2, name: "S2" }, decided: { [RANKED]: 60 }, coverage: { partial: false } },
+      claimPlaylists: { tested: [RANKED], under: 0 },
+    });
+    expect(log?.claims).toEqual([
+      { kind: "teammates", playlistId: RANKED, a: { k: 0, n: 0 }, b: { k: 40, n: 60 }, z: null, kept: false, reason: "group_min" },
+      { kind: "overtime", playlistId: RANKED, a: { k: 0, n: 0 }, b: { k: 40, n: 60 }, z: null, kept: false, reason: "group_min" },
+      // The fixture's matches each have one goal a side, none late.
+      { kind: "late_goals", playlistId: RANKED, a: { k: 0, n: 0 }, b: { k: 60, n: 120 }, z: null, kept: false, reason: "group_min" },
+      { kind: "previous_season", playlistId: RANKED, a: { k: 40, n: 60 }, b: { k: 20, n: 60 }, z: expect.closeTo(3.65, 2) as number, kept: true, reason: null },
+    ]);
+  });
+
+  test("a season before tracked from part-way is a fair baseline, sent with its coverage", () => {
+    const { play, build } = seed(THREE);
+    play(60, t(9, 20, 12), RANKED, mostlyLost);
+    play(60, t(10, 5, 12));
+    const got = build(t(11, 10)).recap.get(2);
+    if (got?.state !== "ready") throw new Error("expected ready");
+    expect(got.claims[0]).toMatchObject({ kind: "previous_season", previous: { season: { id: 1, name: "S1" }, coverage: { partial: true, weeks: 2, of: 4, from: "2026-09-20" } } });
+    expect(recapResponse.parse(got)).toEqual(got);
+  });
+
+  test("a season before with no matches gives no previous-season test; the season's goals are read once", () => {
+    const empty = seed(THREE);
+    empty.play(60, t(10, 5, 12));
+    const got = empty.build(t(11, 10)).recap.get(2);
+    if (got?.state !== "ready") throw new Error("expected ready");
+    expect(got.claims).toEqual([]);
+    expect(empty.lines("recap").at(-1)?.previous).toMatchObject({ season: { id: 1 }, decided: {}, coverage: { partial: true, weeks: 0 } });
+    expect(empty.goalReads).toEqual([60]);
+  });
+
+  test("59 decided in the playlist the season before: no previous-season test", () => {
+    const { play, build, lines } = seed(THREE);
+    play(59, t(9, 5, 12), RANKED, mostlyLost);
+    play(60, t(10, 5, 12));
+    build(t(11, 10)).recap.get(2);
+    const claims = lines("recap").at(-1)?.claims as { kind: string }[];
+    expect(claims.map((c) => c.kind)).toEqual(["teammates", "overtime", "late_goals"]);
+  });
+
+  test("the first season has no season before", () => {
+    const { play, build, lines } = seed(THREE);
+    play(60, t(9, 5, 12));
+    build(t(10, 10)).recap.get(1);
+    expect(lines("recap").at(-1)).toMatchObject({ previous: null });
   });
 });

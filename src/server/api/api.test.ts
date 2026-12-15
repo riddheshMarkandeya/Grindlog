@@ -549,7 +549,7 @@ describe("season recap", () => {
     const july = Date.UTC(2026, 6, 1, 18);
     for (let i = 0; i < 30; i++) writer.save(record(`J${String(i)}`, july + i * 60 * MIN, {}, { endedAt: july + i * 60 * MIN + 5 * MIN }));
     expect(await get(recapLatestResponse, "/api/recap/latest")).toEqual({ banner: S23 });
-    expect(await get(recapResponse, "/api/recap/2")).toMatchObject({ state: "ready", counted: 30, dismissed: false, numbers: { matches: 30 }, cards: { teammates: null, newRecords: null } });
+    expect(await get(recapResponse, "/api/recap/2")).toMatchObject({ state: "ready", counted: 30, dismissed: false, numbers: { matches: 30 }, cards: { teammates: null, newRecords: null }, claims: [] });
     expect((await post("/api/recap/2/dismiss", {})).status, "the request header is required").toBe(403);
     res = await post("/api/recap/2/dismiss");
     expect(res.status).toBe(200);

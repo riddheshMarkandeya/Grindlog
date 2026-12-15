@@ -11,6 +11,7 @@ import type { FriendView } from "../friend-stats";
 import type { Season } from "../periods";
 import type { SeasonNumbers } from "../recap";
 import type { RecapCards } from "../recap-cards";
+import type { RecapClaim } from "../recap-claims";
 import type { TrendStats } from "../trends";
 
 const counted = z.object({ goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number(), demos: z.number(), score: z.number() });
@@ -373,9 +374,10 @@ export const playedDaysResponse = z.object({
 export const seasonsResponse = z.object({ seasons: z.array(z.object({ id: z.number(), name: z.string(), startDate: z.string() }) satisfies z.ZodType<Season>) });
 
 const recapSeason = z.object({ id: z.number(), name: z.string() });
+const partialCoverage = z.object({ partial: z.literal(true), weeks: z.number(), of: z.number(), from: z.string() });
 const coverage = z.discriminatedUnion("partial", [
   z.object({ partial: z.literal(false), weeks: z.number(), of: z.number() }),
-  z.object({ partial: z.literal(true), weeks: z.number(), of: z.number(), from: z.string() }),
+  partialCoverage,
 ]);
 const seasonNumbers = z.object({
   matches: z.number(),
@@ -420,12 +422,31 @@ const recapCards = z.object({
     .nullable(),
 }) satisfies z.ZodType<RecapCards>;
 
+const side = z.object({ k: z.number(), n: z.number() });
+const claimBase = {
+  card: z.enum(["numbers", ...recapCards.keyof().options]),
+  playlistId: z.number(),
+  a: side,
+  b: side,
+};
+const recapClaims = z.array(
+  z.discriminatedUnion("kind", [
+    z.object({ kind: z.enum(["teammates", "overtime", "late_goals"]), ...claimBase }),
+    z.object({
+      kind: z.literal("previous_season"),
+      ...claimBase,
+      previous: z.object({ season: recapSeason, coverage: partialCoverage.nullable() }),
+    }),
+    z.object({ kind: z.literal("ranked_split"), ...claimBase, otherPlaylistId: z.number() }),
+  ]),
+) satisfies z.ZodType<RecapClaim[]>;
+
 /** A season's recap: nothing yet while it runs or waits, a quiet count under the floor, else the cards. */
 export const recapResponse = z.discriminatedUnion("state", [
   z.object({ state: z.literal("running"), season: recapSeason }),
   z.object({ state: z.literal("waiting"), season: recapSeason, availableAt: z.number() }),
   z.object({ state: z.literal("below_floor"), season: recapSeason, availableAt: z.number(), counted: z.number(), floor: z.number() }),
-  z.object({ state: z.literal("ready"), season: recapSeason, availableAt: z.number(), counted: z.number(), dismissed: z.boolean(), numbers: seasonNumbers, cards: recapCards }),
+  z.object({ state: z.literal("ready"), season: recapSeason, availableAt: z.number(), counted: z.number(), dismissed: z.boolean(), numbers: seasonNumbers, cards: recapCards, claims: recapClaims }),
 ]);
 export type RecapResponse = z.infer<typeof recapResponse>;
 

@@ -3,9 +3,12 @@
 // recompute shows on the next request. Matches come from Trends' own period path with no filter,
 // narrowed to the counted set, so the totals agree with Trends.
 import type { Played } from "../../shared/aggregate";
+import type { ClutchGoal } from "../../shared/clutch";
 import { dayOf, periodRange, seasonsByStart, type PeriodRange, type Season } from "../../shared/periods";
 import { isCounted } from "../../shared/playlist-filter";
-import { RECAP_FLOOR, recapStatus, seasonNumbers, type RecapStatus } from "../../shared/recap";
+import { coverageOf, RECAP_FLOOR, recapStatus, seasonNumbers, type RecapStatus } from "../../shared/recap";
+import { previousSpec } from "../../shared/trends";
+import { recapClaims, type ClaimLog, type ClaimsInput } from "../../shared/recap-claims";
 import { recapCards, type CardName, type ClutchSkipped, type GatedCard, type NewRecord, type RecapCards } from "../../shared/recap-cards";
 import type { RecapLatestResponse, RecapResponse } from "../../shared/schemas/responses";
 import type { Db } from "../db/sqlite";
@@ -18,7 +21,7 @@ import type { createPages } from "./pages";
 
 const C = "recap";
 
-/** The rules a recap rests on: its own, and the season range, counted set, local day, clutch, streaks and sessions its cards build on. */
+/** The rules a recap rests on: its own, and the season range, counted set, local day, clutch, streaks, sessions and noise method its cards and claims build on. */
 const RECAP_RULES = [
   "season_recap_floor",
   "season_recap_wait",
@@ -29,6 +32,7 @@ const RECAP_RULES = [
   "season_recap_comebacks",
   "season_recap_close_games",
   "season_recap_records",
+  "season_recap_claims",
   "season_range",
   "playlist_filters",
   "local_day",
@@ -37,6 +41,8 @@ const RECAP_RULES = [
   "clutch_playlists",
   "streaks",
   "session_cut",
+  "noise_tier",
+  "stood_out",
 ] as const;
 
 export type DismissResult = { ok: true; latest: RecapLatestResponse } | { ok: false; error: "not_found" } | { ok: false; error: "not_ready"; state: Exclude<RecapStatus["state"], "ready"> };
@@ -60,8 +66,29 @@ interface RecapLog {
   busiestDayClamped: number | null;
   earlier: number | null;
   records: ReturnType<typeof recordLog>[];
+  /** Every claim test run, kept or not, and why not. */
+  claims: ClaimLog[];
+  /** The season before the claims compared against, with its decided matches per playlist; null when there's none. */
+  previous: ReturnType<typeof previousLog> | null;
+  /** Playlists past the claim gate, and how many fell under it. */
+  claimPlaylists: { tested: number[]; under: number } | null;
 }
-const NOT_READY_LOG: RecapLog = { clampedDurations: null, cards: { kept: [], gated: [] }, clutchSkipped: null, busiestDayClamped: null, earlier: null, records: [] };
+const NOT_READY_LOG: RecapLog = {
+  clampedDurations: null,
+  cards: { kept: [], gated: [] },
+  clutchSkipped: null,
+  busiestDayClamped: null,
+  earlier: null,
+  records: [],
+  claims: [],
+  previous: null,
+  claimPlaylists: null,
+};
+function previousLog(p: NonNullable<ClaimsInput["previous"]>) {
+  const decided: Record<number, number> = {};
+  for (const m of p.matches) if (m.result !== null && m.playlistId !== null) decided[m.playlistId] = (decided[m.playlistId] ?? 0) + 1;
+  return { season: p.season, decided, coverage: p.coverage };
+}
 const keptCards = (cards: RecapCards): CardName[] => (Object.keys(cards) as CardName[]).filter((k) => cards[k] !== null);
 
 export function createRecap({
@@ -123,11 +150,11 @@ export function createRecap({
   }
 
   /** A ready season's fact cards, and what the log needs to say about them. */
-  function cardsOf(counted: Played[], seasons: readonly Season[], at: number, earlier: Played[]) {
+  function cardsOf(counted: Played[], goals: readonly ClutchGoal[], seasons: readonly Season[], at: number, earlier: Played[]) {
     const results = reader.readResults();
     return recapCards({
       counted,
-      goals: reader.readGoals(counted.map((m) => m.guid)),
+      goals,
       sessions: cutSessions(results, reader.readBreaks()),
       friends: reader.readFriends(),
       earlier,
@@ -136,7 +163,19 @@ export function createRecap({
     });
   }
 
-  /** A ready season's recap body, and what the log says about its numbers and cards. */
+  /**
+   * The season directly before by start date, with its counted matches on the same path as any season's and how
+   * much of it tracking saw; null for the first season.
+   */
+  function previousOf(id: number, seasons: readonly Season[], at: number, trackingStartDay: string): ClaimsInput["previous"] {
+    const spec = previousSpec({ kind: "season", id }, seasons);
+    const prev = spec?.kind === "season" ? seasons.find((s) => s.id === spec.id) : undefined;
+    const state = prev ? stateOf(prev, at, seasons) : null;
+    if (!prev || !state) return null;
+    return { season: { id: prev.id, name: prev.name }, matches: state.counted, coverage: coverageOf(state.range, trackingStartDay) };
+  }
+
+  /** A ready season's recap body, and what the log says about its numbers, cards and claims. */
   function readyRecap(
     status: Extract<RecapStatus, { state: "ready" }>,
     head: { id: number; name: string },
@@ -145,17 +184,31 @@ export function createRecap({
   ) {
     const earlier = earlierThan(range);
     // Tracking started at your first counted match ever: the earliest earlier one, else the season's first.
-    const first = earlier[0]?.startedAt ?? counted[0]?.startedAt ?? range.to;
-    const built = seasonNumbers(counted, range, dayOf(first));
-    const cards = cardsOf(counted, found.seasons, found.at, earlier);
-    const body: RecapResponse = { ...status, season: head, dismissed: isDismissed(head.id), numbers: built.numbers, cards: cards.cards };
+    const trackingStartDay = dayOf(earlier[0]?.startedAt ?? counted[0]?.startedAt ?? range.to);
+    const built = seasonNumbers(counted, range, trackingStartDay);
+    const goals = reader.readGoals(counted.map((m) => m.guid));
+    const cards = cardsOf(counted, goals, found.seasons, found.at, earlier);
+    const previous = previousOf(head.id, found.seasons, found.at, trackingStartDay);
+    const shown = ["numbers" as const, ...keptCards(cards.cards)];
+    const claims = recapClaims({ counted, goals, shownCards: new Set(shown), previous });
+    const body: RecapResponse = {
+      ...status,
+      season: head,
+      dismissed: isDismissed(head.id),
+      numbers: built.numbers,
+      cards: cards.cards,
+      claims: claims.claims,
+    };
     const log: RecapLog = {
       clampedDurations: built.clampedDurations,
-      cards: { kept: ["numbers", ...keptCards(cards.cards)], gated: cards.gated },
+      cards: { kept: shown, gated: cards.gated },
       clutchSkipped: cards.clutchSkipped,
       busiestDayClamped: cards.busiestDayClamped,
       earlier: earlier.length,
       records: (cards.cards.newRecords ?? []).map(recordLog),
+      claims: claims.tested,
+      previous: previous && previousLog(previous),
+      claimPlaylists: claims.playlists,
     };
     return { body, log };
   }
@@ -176,7 +229,6 @@ export function createRecap({
       floor: RECAP_FLOOR,
       availableAt: "availableAt" in status ? status.availableAt : null,
       ...log,
-      claims: [],
       rules: ruleVersions(RECAP_RULES),
     });
     return body;

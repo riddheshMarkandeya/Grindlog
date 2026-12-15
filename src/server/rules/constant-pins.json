@@ -289,5 +289,15 @@
     "constants": {
       "RECAP_FLOOR": 30
     }
+  },
+  "season_recap_claims": {
+    "version": 1,
+    "constants": {
+      "CLAIM_PLAYLIST_MIN": 60,
+      "CLAIM_GROUP_MIN": 10,
+      "CLAIM_MAX": 3,
+      "NOISE_Z": 2.5,
+      "LATE_SECONDS": 30
+    }
   }
 }

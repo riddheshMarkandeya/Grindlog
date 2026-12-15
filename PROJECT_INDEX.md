@@ -56,7 +56,9 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   that version with no migration due), after a free-space check
   (`LowDiskError`); `shared/recap.ts` the pure season recap core (states running / waiting / below_floor / ready,
   `RECAP_FLOOR`, `RECAP_WAIT_DAYS`, Season in numbers and coverage); `shared/recap-cards.ts` the recap's fact cards
-  (Teammates, Best night, Streaks, Comebacks, Close games, New records), each gate a registry rule, a gated card null; `shared/update-text.ts` the last-update sentence the tray and Settings share,
+  (Teammates, Best night, Streaks, Comebacks, Close games, New records), each gate a registry rule, a gated card null;
+  `shared/recap-claims.ts` the recap's claim lines (tested win-rate comparisons on a shown card, positive only at z
+  2.5, cap 3, every test returned for the log); `shared/update-text.ts` the last-update sentence the tray and Settings share,
   `src/web/` (the dashboard: Vite + React + React Router + TanStack Query; `main.tsx`, `App.tsx`
   routes, `api.ts` fetch + Zod parse; `events/`: `hub.ts` one `/api/events` stream fanned out to
   tabs from a SharedWorker (`worker.ts`, in-page fallback in `client.ts`; it reads each status's `version`
@@ -198,12 +200,16 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/plans/2026-12-15-season-recap-wp3-claim-lines.md`: season recap WP3, claim lines on a `ready` recap:
+  `shared/recap-claims.ts` (teammates, overtime, late goals, previous season per playlist; Ranked Doubles vs
+  Standard), positive only at z 2.5, cap 3, the seeded permutation null; Tilt dropped (user 2026-12-15).
 - `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`: season recap WP2, the fact cards' data on a `ready` recap:
   `shared/recap-cards.ts` (Teammates, Best night, Streaks, Comebacks, Close games, New records, each gated; firsts
   dropped, user 2026-12-14) and six registry rules.
 - `docs/plans/2026-12-14-season-recap-wp1-core.md`: season recap WP1, the server core: `shared/recap.ts` (states
   running / waiting / below_floor / ready, the 30 floor, the 3-day wait, Season in numbers, coverage) and
   `api/recap.ts` (`GET /api/recap/:id`, `GET /api/recap/latest`, `POST /api/recap/:id/dismiss`).
+- `docs/reviews/2026-12-15-season-recap-wp3-claim-lines.md`: season recap WP3 review summary (2 rounds, nothing deferred).
 - `docs/reviews/2026-12-14-season-recap-wp1-core.md`: season recap WP1 review summary (2 rounds, nothing deferred).
 - `docs/plans/2026-12-12-season-recap-map.md`: the season recap map (charted 2026-12-12): a story of what only Grindlog
   knows after one Season in numbers card, click-through cards plus a reopenable one-page view, the shared counted set,

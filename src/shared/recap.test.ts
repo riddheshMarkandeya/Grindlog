@@ -158,6 +158,7 @@ describe("season in numbers", () => {
     ["2026-09-25", { partial: true, weeks: 11, of: 12, from: "2026-09-25" }],
     ["2026-10-19", { partial: true, weeks: 8, of: 12, from: "2026-10-19" }], // S24's shape
     ["2026-12-13", { partial: true, weeks: 1, of: 12, from: "2026-12-13" }], // at least one week
+    ["2027-02-01", { partial: true, weeks: 0, of: 12, from: "2027-02-01" }], // tracking began after it: none of it seen
   ] as const)("coverage with tracking from %s", (from, coverage) => {
     expect(seasonNumbers([match(utc(12, 13, 20), 5, RANKED, "win")], r, from).numbers.coverage).toEqual(coverage);
   });
