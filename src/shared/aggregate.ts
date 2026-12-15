@@ -125,20 +125,30 @@ export function sampleSd(xs: readonly number[]): number | null {
   return Math.sqrt(sum(xs.map((x) => (x - mean) ** 2)) / (xs.length - 1));
 }
 
-/** The run at the latest decided match, and the longest runs of wins and of losses. */
+/**
+ * The run at the latest decided match, and the longest runs of wins and of losses. bestWinEndedAt is the start of
+ * the longest win run's last match (the first run to reach that length); no-result matches neither break nor end a run.
+ */
 export function streaks(played: readonly { startedAt: number; result: Result | null }[]) {
   let bestWin = 0;
+  let bestWinEndedAt: number | null = null;
   let bestLoss = 0;
   let run: Aggregate["endedOn"] = null;
-  for (const { result } of [...played].sort((a, b) => a.startedAt - b.startedAt)) {
+  for (const { startedAt, result } of [...played].sort((a, b) => a.startedAt - b.startedAt)) {
     if (result === null) continue;
     const length: number = run !== null && run.result === result ? run.length + 1 : 1;
     run = { result, length };
-    if (result === "win") bestWin = Math.max(bestWin, run.length);
-    else bestLoss = Math.max(bestLoss, run.length);
+    if (result === "loss") bestLoss = Math.max(bestLoss, length);
+    else if (length > bestWin) {
+      bestWin = length;
+      bestWinEndedAt = startedAt;
+    }
   }
-  return { bestWinStreak: bestWin, bestLossStreak: bestLoss, endedOn: run };
+  return { bestWinStreak: bestWin, bestWinEndedAt, bestLossStreak: bestLoss, endedOn: run };
 }
+
+// Picked, not spread: streaks() carries fields (bestWinEndedAt) no aggregate shows.
+const pickStreaks = ({ bestWinStreak, bestLossStreak, endedOn }: ReturnType<typeof streaks>) => ({ bestWinStreak, bestLossStreak, endedOn });
 
 const NO_EXTRAS = { extrasMatches: 0, hardestShotKmh: null, fastestGoalKmh: null, woodworkHits: null, aerialTouches: null, boostAvg: null, supersonicShare: null, emptyBoostShare: null };
 
@@ -219,7 +229,7 @@ export function aggregate(rows: readonly MyMatch[]): Aggregate {
     perGame: Object.fromEntries(COUNTED.map((k) => [k, totals[k] / n])) as Record<Counted, number>,
     sd: Object.fromEntries(COUNTED.map((k) => [k, sampleSd(played.map((m) => m.me[k]))])) as Record<Counted, number | null>,
     shootingPct: ratio(totals.goals, totals.shots),
-    ...streaks(played),
+    ...pickStreaks(streaks(played)),
     ...extras(played),
     demosTaken: demosTaken(played),
     statfeed,

@@ -251,5 +251,43 @@
     "constants": {
       "RECAP_WAIT_DAYS": 3
     }
+  },
+  "season_recap_teammates": {
+    "version": 1,
+    "constants": {
+      "TOP_FRIEND_MIN": 10
+    }
+  },
+  "season_recap_best_night": {
+    "version": 1,
+    "constants": {
+      "BUSIEST_DAY_MIN": 5,
+      "BEST_SESSION_MIN": 5
+    }
+  },
+  "season_recap_streaks": {
+    "version": 1,
+    "constants": {
+      "WIN_RUN_MIN": 3
+    }
+  },
+  "season_recap_comebacks": {
+    "version": 1,
+    "constants": {
+      "COMEBACK_MIN": 1,
+      "LEADS_HELD_MIN": 10
+    }
+  },
+  "season_recap_close_games": {
+    "version": 1,
+    "constants": {
+      "CLOSE_MIN": 5
+    }
+  },
+  "season_recap_records": {
+    "version": 1,
+    "constants": {
+      "RECAP_FLOOR": 30
+    }
   }
 }

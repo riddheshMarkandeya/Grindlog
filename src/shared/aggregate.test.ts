@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
-import { aggregate, baseline, byPlaylist, comparedSample, sampleOf, type MyMatch, type MyRow } from "./aggregate";
+import { aggregate, baseline, byPlaylist, comparedSample, sampleOf, streaks, type MyMatch, type MyRow } from "./aggregate";
 
 const me = (over: Partial<MyRow> = {}): MyRow => ({
   playerKey: "Epic|me|0",
@@ -129,6 +129,21 @@ describe("aggregate", () => {
   test("no decided matches: streaks 0, ended on nothing", () => {
     const a = aggregate([noResult()]);
     expect([a.bestWinStreak, a.bestLossStreak, a.endedOn]).toEqual([0, 0, null]);
+  });
+
+  test("the best win run is dated by its last match, the first run to reach that length", () => {
+    // W W L W W (none) L: two runs of 2; the first ends on the second match.
+    const rows = [win(), win(), loss(), win(), win(), noResult(), loss()];
+    expect(streaks([...rows].reverse()).bestWinEndedAt).toBe(rows[1]?.startedAt);
+    // A no-result inside a run neither breaks it nor dates it.
+    const through = [win(), noResult(), win(), noResult()];
+    expect(streaks(through)).toMatchObject({ bestWinStreak: 2, bestWinEndedAt: through[2]?.startedAt });
+    expect(streaks([loss()]).bestWinEndedAt).toBeNull();
+  });
+
+  test("aggregate's streak fields stay the three it always had", () => {
+    const keys = Object.keys(aggregate([win()])).filter((k) => /streak|endedon|endedat/i.test(k));
+    expect(keys.sort()).toEqual(["bestLossStreak", "bestWinStreak", "endedOn"]);
   });
 
   test("statfeed counts are summed", () => {

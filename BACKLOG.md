@@ -140,9 +140,11 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   Added after the freeze (user, 2026-12-14): the recap (banner and Trends link) becomes available 3 days after the
   season ends, not at once, so a season-date fix like S25's 9 → 14 Dec lands before anyone sees it; the 3 days are
   a registry stat rule.
-- [ ] **[feature, Med, Substantial]** Season recap WP2, fact cards: Teammates, Best night, Streaks, Comebacks and
-  Close games (on `clutchStats`), New records with firsts; the record list, firsts, best session, solo share and
-  every gate as registry stat rules. Map: "Card list", "Unseen card states", "Build rules".
+- [x] **[feature, Med, Substantial]** Season recap WP2, fact cards: Teammates, Best night, Streaks, Comebacks and
+  Close games (on `clutchStats`), New records; the record list, best session, solo share and every gate as
+  registry stat rules. Firsts dropped (user, 2026-12-14: not interesting enough); New records needs a previous
+  season with a recap. Map: "Card list", "Unseen card states", "Build rules". Plan:
+  `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`.
 - [ ] **[feature, Med, Substantial]** Season recap WP3, claim lines: per-playlist tests (each with groups, test and
   positive direction written down), positive only, cap 3, the previous-season baseline; the seeded null on S24
   first. Map: "Card list", "Partial baseline", "Build rules".
@@ -211,6 +213,10 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   S25 start and the Casual Mercy Rule watch item below.
 
 ## Watch list
+- [ ] **[test-coverage, Low, Standard]** Trigger: a second timeout. `record.test.ts` "toRecord on the fixtures >
+  early-end" timed out once at 5203 ms (bound 5000) under the full `bun run check` on 2026-12-14 (WP2 review); it
+  passed alone (20/20) and in the next full run. Then time the fixture's load, or raise its timeout like the other
+  fixture tests.
 - [ ] **[design, Low, Standard]** Trigger: the first casual match that ends early on the S25 Mercy Rule experiment
   (a team leads by 5; patch notes v2.80, 2026-12-14; none seen yet). Expected to look like a normal match end in the
   Stats API, only shorter. Check it stored as a normal decided match (not a forfeit or a match with no end), then

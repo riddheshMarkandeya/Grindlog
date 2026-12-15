@@ -61,6 +61,18 @@ function coverageOf(range: PeriodRange, trackingStartDay: string): Coverage {
   return weeks < of ? { partial: true, weeks, of, from: trackingStartDay } : { partial: false, weeks: of, of };
 }
 
+/** Summed match durations; a match with no end time (`endedAt` 0, no events) adds none and is counted in `clamped`. */
+export function playedTime(ms: readonly Played[]): { playedMs: number; clamped: number } {
+  let playedMs = 0;
+  let clamped = 0;
+  for (const m of ms) {
+    const d = m.endedAt - m.startedAt;
+    if (d < 0) clamped++;
+    else playedMs += d;
+  }
+  return { playedMs, clamped };
+}
+
 /**
  * The Season in numbers card over a finished season's counted matches. The counts come from the same
  * `aggregate` Trends uses, so they agree with it. `clampedDurations` is how many matches had no end
@@ -68,13 +80,7 @@ function coverageOf(range: PeriodRange, trackingStartDay: string): Coverage {
  */
 export function seasonNumbers(counted: readonly Played[], range: PeriodRange, trackingStartDay: string): { numbers: SeasonNumbers; clampedDurations: number } {
   const all = aggregate(counted);
-  let playedMs = 0;
-  let clampedDurations = 0;
-  for (const m of counted) {
-    const ms = m.endedAt - m.startedAt;
-    if (ms < 0) clampedDurations++;
-    else playedMs += ms;
-  }
+  const { playedMs, clamped: clampedDurations } = playedTime(counted);
   // A stable sort keeps byPlaylist's id order within a tie, so the lower id leads.
   const rows = byPlaylist(counted)
     .map(({ playlistId, aggregate: a }) => ({ playlistId, matches: a.matches, wins: a.wins ?? 0, losses: a.losses ?? 0 }))

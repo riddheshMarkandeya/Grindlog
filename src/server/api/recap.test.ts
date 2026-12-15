@@ -56,7 +56,10 @@ function seed(seasons: [number, string][]) {
   const watch = (at: number) => {
     writer.save(record(`W${String(++k)}`, at, { players: [player(THEM, 0), player("Epic|x|0", 1)], goals: [], statfeed: [] }, { endedAt: at + 5 * MIN }));
   };
-  const reader = createQueryReader({ tracker: storage.tracker, logger: memoryLogger() });
+  const real = createQueryReader({ tracker: storage.tracker, logger: memoryLogger() });
+  // Counts goal reads, so a test can see which paths read them.
+  const goalReads: number[] = [];
+  const reader = { ...real, readGoals: (guids: readonly string[]) => (goalReads.push(guids.length), real.readGoals(guids)) };
   const logger = memoryLogger();
   const build = (at: number) => {
     const now = () => at;
@@ -65,7 +68,7 @@ function seed(seasons: [number, string][]) {
   };
   const seasonStore = createSeasons({ tracker: storage.tracker, reader, logger: memoryLogger() });
   const lines = (event: string) => logger.lines.filter((l) => l.cat === "recap" && l.event === event).map((l) => l.fields);
-  return { play, watch, build, seasonStore, lines };
+  return { play, watch, build, seasonStore, lines, goalReads };
 }
 
 /** S1 from 1 Sep, S2 from 1 Oct, S3 from 1 Nov (open-ended). S1's recap opens 4 Oct 04:00, S2's 4 Nov 04:00. */
@@ -154,7 +157,7 @@ describe("states", () => {
 
 describe("the banner's season", () => {
   test("the newest ready recap; a waiting or below-floor newer season is passed over", () => {
-    const { play, build, lines } = seed(THREE);
+    const { play, build, lines, goalReads } = seed(THREE);
     play(30, t(9, 5, 12));
     play(10, t(10, 5, 12));
     // S2 below the floor, S3 running.
@@ -174,6 +177,7 @@ describe("the banner's season", () => {
     // S2 ready now, and it replaces S1 though S1 was never dismissed.
     expect(build(t(11, 10)).recap.latest()).toEqual({ banner: { id: 2, name: "S2" } });
     expect(lines("recap"), "latest builds no recap").toEqual([]);
+    expect(goalReads, "latest reads no goals").toEqual([]);
   });
 
   test("dismissed is gone for good, with no falling back to an older recap", () => {
@@ -247,11 +251,94 @@ describe("the recap log line", () => {
         floor: 30,
         availableAt: t(10, 4, 4),
         clampedDurations: 1,
-        cards: { kept: ["numbers"], gated: [] },
+        cards: {
+          kept: ["numbers", "bestNight"],
+          gated: [
+            { card: "teammates", reason: "below_min", value: 0 },
+            { card: "bestNight.bestSession", reason: "below_min", value: 1 },
+            { card: "streaks", reason: "below_min", value: 2 },
+            { card: "comebacks", reason: "below_min", value: 0 },
+            { card: "closeGames", reason: "below_min", value: 0 },
+            { card: "newRecords", reason: "no_earlier_recap", value: 0 },
+          ],
+        },
+        clutchSkipped: { season: 0, earlier: null },
+        busiestDayClamped: 1,
+        earlier: 0,
+        records: [],
         claims: [],
-        rules: { season_recap_floor: 1, season_recap_wait: 1, season_recap_numbers: 1, season_range: 1, playlist_filters: 5, local_day: 1 },
+        rules: {
+          season_recap_floor: 1,
+          season_recap_wait: 1,
+          season_recap_numbers: 1,
+          season_recap_teammates: 1,
+          season_recap_best_night: 1,
+          season_recap_streaks: 1,
+          season_recap_comebacks: 1,
+          season_recap_close_games: 1,
+          season_recap_records: 1,
+          season_range: 1,
+          playlist_filters: 5,
+          local_day: 1,
+          clutch_goal_order: 2,
+          clutch_one_goal: 1,
+          clutch_playlists: 2,
+          streaks: 1,
+          session_cut: 1,
+        },
       },
-      expect.objectContaining({ season: 3, state: "running", counted: 0, availableAt: null, clampedDurations: null, cards: { kept: [], gated: [] } }),
+      expect.objectContaining({ season: 3, state: "running", counted: 0, availableAt: null, clampedDurations: null, cards: { kept: [], gated: [] }, earlier: null }),
     ]);
+  });
+});
+
+describe("the fact cards", () => {
+  test("a ready season sends every card, gated ones null", () => {
+    const { play, build } = seed(THREE);
+    // An hour apart from noon: 16 on 5 Sep (to 04:00), 14 on the 6th; every third a loss.
+    play(30, t(9, 5, 12));
+    const got = build(t(10, 10)).recap.get(1);
+    if (got?.state !== "ready") throw new Error(`expected ready, got ${String(got?.state)}`);
+    expect(got.cards).toMatchObject({
+      teammates: null,
+      bestNight: { busiestDay: { day: "2026-09-05", matches: 16 }, bestSession: null },
+      streaks: null,
+      comebacks: null,
+      closeGames: null,
+      newRecords: null,
+    });
+  });
+
+  test("a previous season with a recap gives a record; private matches before the season aren't earlier data", () => {
+    const { play, build, lines } = seed(THREE);
+    play(30, t(9, 5, 12));
+    play(5, t(9, 20, 12), PRIVATE);
+    play(20, t(10, 5, 5));
+    play(20, t(10, 8, 5));
+    const got = build(t(11, 10)).recap.get(2);
+    if (got?.state !== "ready") throw new Error(`expected ready, got ${String(got?.state)}`);
+    const s1 = { id: 1, name: "S1" };
+    // S1's best win run is 2 (W W L); S2's first block ends on a win and the second opens W W: a run of 4.
+    expect(got.cards.newRecords).toEqual([
+      { kind: "busiest_day", value: 20, at: t(10, 5, 5), was: { value: 16, at: t(9, 5, 12), season: s1 } },
+      { kind: "win_run", value: 4, at: t(10, 8, 6), was: { value: 2, at: t(9, 5, 13), season: s1 } },
+    ]);
+    expect(lines("recap").at(-1)).toMatchObject({
+      earlier: 30,
+      records: [
+        { kind: "busiest_day", value: 20, was: 16, season: 1 },
+        { kind: "win_run", value: 4, was: 2, season: 1 },
+      ],
+    });
+  });
+
+  test("an earlier season under the recap floor, counting only counted matches, sets no record", () => {
+    const { play, build } = seed(THREE);
+    play(29, t(9, 5, 12));
+    play(5, t(9, 20, 12), PRIVATE);
+    play(30, t(10, 5, 5));
+    const got = build(t(11, 10)).recap.get(2);
+    if (got?.state !== "ready") throw new Error(`expected ready, got ${String(got?.state)}`);
+    expect(got.cards.newRecords).toBeNull();
   });
 });

@@ -10,6 +10,7 @@ import { MODE_ORDER } from "../lobby";
 import type { FriendView } from "../friend-stats";
 import type { Season } from "../periods";
 import type { SeasonNumbers } from "../recap";
+import type { RecapCards } from "../recap-cards";
 import type { TrendStats } from "../trends";
 
 const counted = z.object({ goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number(), demos: z.number(), score: z.number() });
@@ -391,12 +392,40 @@ const seasonNumbers = z.object({
   coverage,
 }) satisfies z.ZodType<SeasonNumbers>;
 
+const teammateLine = z.object({ id: z.string(), name: z.string(), matches: z.number(), wins: z.number(), losses: z.number() });
+const wlCount = { matches: z.number(), wins: z.number(), losses: z.number() };
+const share = z.object({ n: z.number(), of: z.number() });
+const recapCards = z.object({
+  teammates: z.object({ top: teammateLine, others: z.array(teammateLine), solo: z.object({ matches: z.number(), of: z.number() }) }).nullable(),
+  bestNight: z
+    .object({
+      busiestDay: z.object({ day: z.string(), ...wlCount, playedMs: z.number(), goals: z.number() }),
+      bestSession: z.object({ startedAt: z.number(), ...wlCount }).nullable(),
+    })
+    .nullable(),
+  streaks: z.object({ win: z.number(), winEndedAt: z.number(), loss: z.number() }).nullable(),
+  comebacks: z
+    .object({ n: z.number(), of: z.number(), leadsHeld: share.nullable(), biggest: z.object({ startedAt: z.number(), by: z.number(), at: z.string(), score: z.string() }) })
+    .nullable(),
+  closeGames: z.object({ ...wlCount, overtime: z.object({ wins: z.number(), losses: z.number() }) }).nullable(),
+  newRecords: z
+    .array(
+      z.object({
+        kind: z.enum(["busiest_day", "win_run", "comeback"]),
+        value: z.number(),
+        at: z.number(),
+        was: z.object({ value: z.number(), at: z.number(), season: recapSeason.nullable() }),
+      }),
+    )
+    .nullable(),
+}) satisfies z.ZodType<RecapCards>;
+
 /** A season's recap: nothing yet while it runs or waits, a quiet count under the floor, else the cards. */
 export const recapResponse = z.discriminatedUnion("state", [
   z.object({ state: z.literal("running"), season: recapSeason }),
   z.object({ state: z.literal("waiting"), season: recapSeason, availableAt: z.number() }),
   z.object({ state: z.literal("below_floor"), season: recapSeason, availableAt: z.number(), counted: z.number(), floor: z.number() }),
-  z.object({ state: z.literal("ready"), season: recapSeason, availableAt: z.number(), counted: z.number(), dismissed: z.boolean(), numbers: seasonNumbers }),
+  z.object({ state: z.literal("ready"), season: recapSeason, availableAt: z.number(), counted: z.number(), dismissed: z.boolean(), numbers: seasonNumbers, cards: recapCards }),
 ]);
 export type RecapResponse = z.infer<typeof recapResponse>;
 

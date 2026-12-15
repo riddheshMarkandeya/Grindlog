@@ -800,3 +800,51 @@ Season in numbers counts the season's counted matches (Classic, Duel and Extra; 
 
 - **Evidence**: Totals must agree with Trends over the same matches, so they share its aggregate and season range (season recap map, Build rules and Matches counted). Rounding weeks means a start a day late still reads as the full season (WP1 plan review). S24 tracked from 19 Oct reads 8 of 12 weeks.
 - **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp1-core.md`
+
+### `season_recap_teammates` · v1 · read
+
+Teammates counts, per added friend, the season's counted matches with that friend on your team at some point (a friend only on the other team doesn't count), no-results in the matches and in neither of W–L. The top friend has most matches, a tie to the name, then the id; the others follow in that order. The card shows at TOP_FRIEND_MIN or more matches with the top friend. Solo is the counted matches with no added friend on your team, out of all counted matches.
+
+- **Constants**: `TOP_FRIEND_MIN` = 10
+- **Evidence**: In S24 the top friend had 254 of 433 counted matches; at 10 a friend is a regular, under it the card would name someone from a handful of matches (season recap map, Card list).
+- **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`
+
+### `season_recap_best_night` · v1 · read
+
+Best night is the local day (local_day) with most counted matches, a tie to the earlier day, with its W–L, summed match durations (a match with no end time adds none) and your goals; it shows at BUSIEST_DAY_MIN or more. Its best-session line is the session (session_cut) with most of the season's counted matches, a tie to the earlier, starting at its first counted match, shown at BEST_SESSION_MIN or more. Both are by matches played, not by how they went.
+
+- **Constants**: `BUSIEST_DAY_MIN` = 5, `BEST_SESSION_MIN` = 5
+- **Evidence**: A count is a fact, not a 'played well' claim, so it needs no noise test; 5 keeps a quiet evening from being named a best night (season recap map, Card list). S24's busiest day had 46.
+- **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`
+
+### `season_recap_streaks` · v1 · read
+
+Streaks takes the season's longest win run and longest losing run over its counted matches as streaks defines them (a no-result neither extends nor breaks a run); the card shows at a win run of WIN_RUN_MIN or more, the losing run as a note.
+
+- **Constants**: `WIN_RUN_MIN` = 3
+- **Evidence**: Two wins in a row happen in almost any season; 3 is the shortest run worth a card (season recap map, Card list).
+- **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`
+
+### `season_recap_comebacks` · v1 · read
+
+Comebacks counts the season's comebacks (clutch_goal_order: a win from SWING_MIN_GOALS or more down) out of the matches that far down, and shows at COMEBACK_MIN or more. The leads-held line shows at LEADS_HELD_MIN or more matches that far up. The biggest comeback is clutch's best, a tie to the newer match, with the score at its deficit and the final score, yours first. With no match counting for clutch (clutch_playlists), Comebacks and Close games are gated.
+
+- **Constants**: `COMEBACK_MIN` = 1, `LEADS_HELD_MIN` = 10
+- **Evidence**: One comeback is a story; leads held under 10 is a share of a handful (season recap map, Card list). Matches whose goals don't add up to the score are left out, as on Clutch, and logged.
+- **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`
+
+### `season_recap_close_games` · v1 · read
+
+Close games counts the season's one-goal matches (clutch_one_goal: final score one apart, overtime included) with their W–L, and the overtime ones among them as a subset; it shows at CLOSE_MIN or more. An overtime match ending tied (left or forfeited in overtime) is in neither count.
+
+- **Constants**: `CLOSE_MIN` = 5
+- **Evidence**: The map said 'one-goal or overtime'; clutch's one-goal set leaves out only overtime matches ending tied, which weren't decided by one goal, so the card's wording holds (WP2 plan review, 2026-12-14). S24: 192 close, 87–105.
+- **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`
+
+### `season_recap_records` · v1 · read
+
+New records compares three single-occasion bests: the busiest day (season_recap_best_night), the longest win run (streaks) and the biggest comeback deficit (season_recap_comebacks). A season best is a record when strictly greater than the same measure over all counted matches before the season starts; earlier win runs are cut at season boundaries, as the season's own is. A measure with no earlier occasion sets no record, and a measure sets one only when its own card shows (so never under that card's minimum). The card needs a previous season with RECAP_FLOOR or more counted matches (matches before the first season belong to none) and at least one record. No firsts.
+
+- **Constants**: `RECAP_FLOOR` = 30
+- **Evidence**: A max beating a max is a fact, worded 'new record', never 'better'. Firsts were dropped (user, 2026-12-14: not interesting enough); the previous-season floor is the user's choice in WP2's plan review (2026-12-14), so a thin history can't make filler records.
+- **Decided in**: `docs/plans/2026-12-12-season-recap-map.md`, `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`

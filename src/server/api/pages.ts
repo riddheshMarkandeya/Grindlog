@@ -238,7 +238,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
    * Each match counts in the period it started in; a session across an edge counts in both. Null
    * for an unknown season. Buckets and the previous period follow the filter like the aggregate.
    */
-  const mine = (r: PeriodRange) => reader.readMyMatches({ from: r.from ?? undefined, to: r.to }).filter(played);
+  const mine = (r: Pick<PeriodRange, "from" | "to">) => reader.readMyMatches({ from: r.from ?? undefined, to: r.to }).filter(played);
 
   /** A period's range and played matches, in start order, before any filter. Null for an unknown season. */
   function periodRows(spec: PeriodSpec, at: number, seasons: readonly Season[]): { range: PeriodRange; rows: Played[] } | null {
@@ -515,6 +515,8 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     matchDetail,
     period,
     periodRows,
+    /** Your played matches from `from` (null: from the start) up to `to`, in start order. */
+    playedBetween: mine,
     range,
     playedDays,
     seasons: (): Season[] => reader.readSeasons(),
