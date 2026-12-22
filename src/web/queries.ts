@@ -3,7 +3,7 @@
 // lines are "remarks"; the Trends page reads "period", "range" (its line's chance range), "played-days" and "seasons"; every page reads
 // "settings"; the Settings page also reads "ids" and "autostart"; the teammate filters and the Friends page read
 // "friends", and that page also reads "friend" (one friend's page), "friend-pair" (a pair's),
-// "friend-suggestions" and "never-suggest". Page queries take the teammate filter last in their key.
+// "friend-suggestions" and "never-suggest". The season recap reads "recap" (one season's) and "recap-latest" (the banner's). Page queries take the teammate filter last in their key.
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { REQUEST_HEADER } from "../shared/constants";
 import { filterValue, type PlaylistFilter } from "../shared/playlist-filter";
@@ -26,6 +26,8 @@ import {
   periodResponse,
   rangeResponse,
   playedDaysResponse,
+  recapLatestResponse,
+  recapResponse,
   remarksResponse,
   seasonsResponse,
   sessionDetailResponse,
@@ -237,6 +239,23 @@ export function useSeasons() {
 
 export function useIds() {
   return useQuery({ queryKey: IDS_KEY, queryFn: () => getJson("/api/ids", idsResponse), select: (data) => data.ids });
+}
+
+/** A season's recap; the Trends season head and the Stage share it, so opening from Trends reuses the answer. */
+export function useSeasonRecap(id: number, enabled = true) {
+  return useQuery({ queryKey: ["recap", id], queryFn: () => getJson(`/api/recap/${String(id)}`, recapResponse), enabled });
+}
+
+export const RECAP_LATEST_KEY = ["recap-latest"] as const;
+
+/** The season the Recap page's banner offers, if any. */
+export function useRecapLatest() {
+  return useQuery({ queryKey: RECAP_LATEST_KEY, queryFn: () => getJson("/api/recap/latest", recapLatestResponse) });
+}
+
+/** Dismiss: the answer is the banner after it, so it goes straight into "recap-latest". */
+export function useDismissRecap() {
+  return useWholeWrite(RECAP_LATEST_KEY, (id: number) => postJson(`/api/recap/${String(id)}/dismiss`, WRITE, recapLatestResponse));
 }
 
 /**

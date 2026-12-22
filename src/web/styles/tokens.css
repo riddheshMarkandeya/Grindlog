@@ -11,7 +11,8 @@
      success/failure and errors.
    - --flag: a warning or a flagged match.
    - --accent: selection, focus and the current page. Never data, never decoration.
-   - Decoration uses neutrals (--ink, --line, and the black --scrim/--shadow) only.
+   - Decoration uses neutrals (--ink, --line, and the black --scrim/--shadow) only; the season recap's Stage alone
+     has its own palette (--recap-*), a hue per card.
 
    Big numbers use the global .display rule: --display, condensed, italic 800. Sizes, largest first:
    96 a scorebug count (64 a record; 88 on the wide Friends bug, whose middle is 40) ·
@@ -45,6 +46,26 @@
   --up: color-mix(in srgb, var(--win) 75%, white);
   --down: color-mix(in srgb, var(--loss) 75%, white);
   --flag: #e0a63a;
+  /* The season recap's own palette, inside its Stage only (the recap's look, at any theme): near-black, white type,
+     white glass layers, and a hue per card, which is decoration there and nowhere else. */
+  --recap-page: #070709;
+  --recap-backdrop: #000;
+  --recap-ink: #fff;
+  --recap-ink-hover: #e4e4e4;
+  --recap-on-ink: #111;
+  --recap-muted: rgb(255 255 255 / .68);
+  --recap-track: rgb(255 255 255 / .25);
+  --recap-rule: rgb(255 255 255 / .14);
+  --recap-glass: rgb(255 255 255 / .06);
+  --recap-shade: rgb(0 0 0 / .45);
+  --recap-intro: #6d4aff;
+  --recap-numbers: #7c3aed;
+  --recap-teammates: #c026d3;
+  --recap-best-night: #db2777;
+  --recap-streaks: #0f766e;
+  --recap-comebacks: #b45309;
+  --recap-close-games: #4338ca;
+  --recap-records: #0e7490;
   /* Black at any theme: the dimmed page behind a dialog, and a popover's drop shadow. */
   --scrim: rgb(0 0 0 / .67);
   --shadow: rgb(0 0 0 / .4);

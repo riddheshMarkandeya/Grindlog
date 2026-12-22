@@ -10,6 +10,7 @@ import { FriendsPage } from "./pages/friends/FriendsPage";
 import { PairPage } from "./pages/friends/PairPage";
 import { NotFoundPage } from "./pages/Placeholders";
 import { RecapIndex, RecapSession } from "./pages/recap/RecapPage";
+import { RecapLayout } from "./pages/season-recap/RecapBanner";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { TrendsPage } from "./pages/trends/TrendsPage";
 import { useSettings, useSettingsQuery } from "./queries";
@@ -53,11 +54,14 @@ export function App() {
           <LocationContext.Provider value={shown}>
             <Routes>
               <Route path="/" element={<Redirect to={`/${startPage}`} />} />
-              <Route path="/recap" element={<RecapIndex />} />
-              {/* One component for a session's three pages, so moving between them keeps it mounted. */}
-              <Route path="/recap/:session" element={<RecapSession view="overview" />} />
-              <Route path="/recap/:session/matches" element={<RecapSession view="matches" />} />
-              <Route path="/recap/:session/match/:guid" element={<RecapSession view="match" />} />
+              {/* The season recap banner sits above every Recap page, mounted once across redirects. */}
+              <Route element={<RecapLayout />}>
+                <Route path="/recap" element={<RecapIndex />} />
+                {/* One component for a session's three pages, so moving between them keeps it mounted. */}
+                <Route path="/recap/:session" element={<RecapSession view="overview" />} />
+                <Route path="/recap/:session/matches" element={<RecapSession view="matches" />} />
+                <Route path="/recap/:session/match/:guid" element={<RecapSession view="match" />} />
+              </Route>
               <Route path="/trends" element={<TrendsPage />} />
               <Route path="/friends" element={<FriendsPage />} />
               <Route path="/friends/:id" element={<FriendPage />} />

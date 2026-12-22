@@ -20,6 +20,7 @@ import { Clutch } from "./Clutch";
 import { Demos } from "./Demos";
 import { MetricTiles } from "./MetricTiles";
 import { PeriodControls } from "./PeriodControls";
+import { RecapLink } from "../season-recap/RecapLink";
 import { PeriodHeader, StatsLine } from "./PeriodHeader";
 import { Tilt } from "./Tilt";
 import { TrendChart } from "./TrendChart";
@@ -164,7 +165,16 @@ export function TrendsPage() {
         <EmptyState title="This season isn't in the season table." />
       ) : (
         <>
-          <PeriodHeader spec={state.spec} range={range} days={days} ctx={ctx} view={current} titleRef={titleRef} onStep={(spec) => { go({ spec, year: null }); }} />
+          <PeriodHeader
+            spec={state.spec}
+            range={range}
+            days={days}
+            ctx={ctx}
+            view={current}
+            titleRef={titleRef}
+            onStep={(spec) => { go({ spec, year: null }); }}
+            trailing={state.spec.kind === "season" ? <RecapLink seasonId={state.spec.id} running={range.running} /> : undefined}
+          />
           <div className={styles.period} aria-busy={period.isPlaceholderData}>
             {period.isError && !period.data ? (
               <EmptyState title="Couldn't load this period. Is the tracker running?" />

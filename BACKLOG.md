@@ -15,7 +15,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
    honesty audit.
 5. ~~The stats honesty audit~~ Done: the audit (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`) and
    WP1–WP5 built by 2026-12-11 (`git log --grep="stats honesty WP"`). Next: Season recap.
-6. Season recap build: WP1–WP5 below, in order, each planned in its own session from the frozen map
+6. Season recap build: WP1–WP5 below (WP4 as WP4a and WP4b), in order, each planned in its own session from the frozen map
    (`docs/plans/2026-12-12-season-recap-map.md`, frozen 2026-12-14). S25 started 2026-12-14, so S24's recap is the
    first; landing near then is nice, not required.
 7. Release v0.1.8.
@@ -150,11 +150,16 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   first. Tilt dropped as a claim (user, 2026-12-15: a positive tilt line can only be "won more right after a
   loss", which ranked matchmaking inflates); Teammates compares any friend vs none. Map: "Card list", "Partial
   baseline", "Build rules". Plan: `docs/plans/2026-12-15-season-recap-wp3-claim-lines.md`.
-- [ ] **[feature, Med, Substantial]** Season recap WP4, the Stage: Kinetic type cards, All cards view, reduced
-  motion, the banner on the Recap page with Dismiss, the Trends head link and below-floor quiet line. Map: "Look
-  and flow", "Unseen card states"; prototype branch `prototype/season-recap-look` (rounds 1–3, never merge).
-- [ ] **[feature, Med, Standard]** Season recap WP5, share card: the Type wall summary card, hide friends' names,
-  export on `ShareCard.tsx`'s html-to-image path from a static render. Map: "Share card layout", "Build rules".
+- [x] **[feature, Med, Substantial]** Season recap WP4a, the Stage: every card in its final (reduced-motion) state,
+  All cards view, the Type wall as the last card (display only), the banner on the Recap page with Dismiss, the
+  Trends head link and below-floor quiet line. WP4 split in two (user, 2026-12-15). Map: "Look and flow", "Unseen
+  card states". Plan: `docs/plans/2026-12-15-season-recap-wp4a-stage.md`.
+- [ ] **[feature, Med, Standard]** Season recap WP4b, Kinetic motion on WP4a's beats: drifting outlined words, the
+  kicker word by word, number slam and count-up, sideways slides, progress fill; reduced motion keeps WP4a's final
+  states. Prototype branch `prototype/season-recap-look` (rounds 1–3, never merge), `SeasonRecapRound2.tsx`.
+- [ ] **[feature, Med, Standard]** Season recap WP5, share card: Share and hide friends' names on the Type wall
+  (WP4a already renders it, user 2026-12-15), export on `ShareCard.tsx`'s html-to-image path from a static render.
+  Map: "Share card layout", "Build rules".
 - [ ] **[feature, Low, Substantial]** Year recap (season recap map, 2026-12-12): a recap of a calendar year, reusing
   the season recap's cards and gates. Trigger: January 2028 (2027 is the first full tracked year). Record:
   `docs/plans/2026-12-12-season-recap-map.md` (Out of scope).

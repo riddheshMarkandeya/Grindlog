@@ -1,0 +1,4 @@
+/* The Trends head's recap link and quiet floor line, in the app's own look. */
+.link { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
+.link:hover { text-decoration: underline; }
+.quiet { font-style: italic; }

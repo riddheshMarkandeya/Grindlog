@@ -156,6 +156,11 @@ const HAT_TRICK: Parameters<typeof record>[2] = {
  * hour before the run (the day before when the run is under ~2 h past 4am), a session of only Haunted
  * Heatseeker and id 81 (e2e-h-only-a, -b) with FRIEND on your team in the first, so only hidden matches have them.
  * `hidden-all`: only that hidden-only session, so no playlist can be picked anywhere.
+ * `season-recap`: the season table replaced by three seasons relative to the run: E2E-S1 (150 days back), 12
+ * matches 140 days back, under the recap floor (its quiet line); E2E-S2 (100 days back, ending 12 days back, so its
+ * recap is ready), 40 Ranked Standard matches over two days 60 and 50 days back, each a one-goal game (Close
+ * games), lost every fifth (a 4-win run), FRIEND on your team in the first 15 (Teammates) and two of them won from
+ * 0–2 down (Comebacks); E2E-S3 from 12 days back, running, with no matches.
  * `share`: the share card's worst case. The current session is 48 matches of mixed results, one
  * left early, under a 32-character name; your saves (3 a match) stand out against three days ago's
  * (0 and 2 in turn), and you hit no woodwork but had aerial touches, so the 8th tile is the two-line
@@ -254,6 +259,10 @@ function seed(dir: string, mode: Seed): void {
       writer.save(match("e2e-h-duel", day(1, 12), 10 * HOUR, true, { playlistId: 10 }));
       return;
     }
+    if (mode === "season-recap") {
+      seedSeasonRecap(storage.tracker, writer, now);
+      return;
+    }
     if (mode === "trio") {
       // Kim and Lee together in 3 matches over 2 sessions (the Friends page's pair threshold, which
       // Trends greys by); Max on your team only without them, in the first of those sessions.
@@ -300,6 +309,26 @@ function seed(dir: string, mode: Seed): void {
     storage.close();
   }
 }
+
+/** The `season-recap` seed's seasons and matches (see `seed`). */
+function seedSeasonRecap(tracker: ReturnType<typeof openStorage>["tracker"], writer: ReturnType<typeof createRecordWriter>, now: number): void {
+  const daysBack = (n: number) => dayOf(now - n * 24 * HOUR);
+  tracker.run("DELETE FROM seasons");
+  for (const [name, back] of SEASON_RECAP_SEASONS) tracker.run("INSERT INTO seasons (name, start_date) VALUES (?, ?)", name, daysBack(back));
+  for (let i = 0; i < 12; i++) writer.save(match(`e2e-sr-small-${String(i).padStart(2, "0")}`, daysBack(140), 10 * HOUR + i * 6 * MIN, i % 2 === 0));
+  const comeback = { scoreTeam0: 3, scoreTeam1: 2 };
+  const fromBehind = { goals: [goal(1, THEM, { clock: clock(280) }), goal(1, THEM, { clock: clock(220) }), goal(0, ME, { clock: clock(150) }), goal(0, ME, { clock: clock(90) }), goal(0, ME, { clock: clock(20) })] };
+  for (let i = 0; i < 40; i++) {
+    const d = daysBack(i < 20 ? 60 : 50);
+    const players = i < 15 ? [player(ME, 0), player(FRIEND, 0, { name: "SamInGame" }), player(THEM, 1)] : [player(ME, 0), player(THEM, 1)];
+    const back = i === 3 || i === 7;
+    writer.save(match(`e2e-sr-${String(i).padStart(2, "0")}`, d, 10 * HOUR + (i % 20) * 6 * MIN, i % 5 !== 0, back ? comeback : {}, back ? { players, ...fromBehind } : { players }));
+  }
+  tracker.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, ?, ?)", FRIEND, FRIEND_NICK, now);
+}
+
+/** The `season-recap` seed's seasons and how many days before the run each starts; the spec names them too. */
+const SEASON_RECAP_SEASONS = [["E2E-S1", 150], ["E2E-S2", 100], ["E2E-S3", 12]] as const;
 
 /** The You table's e2e rows; the spec names them too. A pending guess can't be put back, so each test answers its own. */
 const TABLE_IDS = [
@@ -378,6 +407,7 @@ const SEED_DATA: Partial<Record<string, Seed>> = {
   "hidden-all": "hidden-all",
   accounts: "accounts",
   setup: "empty",
+  "season-recap": "season-recap",
 };
 
 function copyScreensData(dir: string): void {

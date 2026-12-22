@@ -81,6 +81,11 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   `global.css` the shared `.button`; `pages/trends/chart-motion.ts` the charts' draw-once and tween;
   `pages/trends/Clutch.tsx` the Trends Clutch section, its text from `logic/clutch.ts`;
   `pages/trends/Tilt.tsx` the Trends Tilt section (verdict, two column charts), its text and marks from `logic/tilt.ts`;
+  `pages/season-recap/` the season recap: `Stage.tsx` (`useStage`: the full-screen `<dialog>`, one card at a time, Back/Next,
+  ←/→/Space, a click with the left third back, All cards), `Card.tsx`, `AllCards.tsx`, `TypeWall.tsx` (the summary's 360×640
+  node, scaled to fit), `RecapBanner.tsx` (`RecapLayout`, the banner above every Recap route, with Dismiss) and
+  `RecapLink.tsx` (the Trends season head's link or quiet floor line); every string, card gate and claim line from
+  `logic/season-recap.ts` (`recapBeats`, `stepTo`, `wallSize`, `wallName`, `seasonSpan`);
   `pages/` placeholders until WP6+),
   `src/tray/` (`Tray.cs` the C# 5 tray exe: polls `/api/tray` every 2 s, icon states (reloaded when the primary monitor's scale changes), menu, balloons; `tray.manifest`
   DPI awareness; `icons/<channel>-<state>.ico` from `bun run icons`; built by `scripts/build-tray.ts`; live
@@ -200,6 +205,10 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/reviews/2026-12-21-season-recap-wp4a-stage.md`: season recap WP4a review summary (2 rounds, nothing deferred).
+- `docs/plans/2026-12-15-season-recap-wp4a-stage.md`: season recap WP4a, the Stage with every card in its final
+  state, All cards, the Type wall (display only), the Recap banner with Dismiss and the Trends link; wording in
+  `logic/season-recap.ts`; WP4 split into WP4a and WP4b (motion), sharing stays WP5 (user 2026-12-15).
 - `docs/plans/2026-12-15-season-recap-wp3-claim-lines.md`: season recap WP3, claim lines on a `ready` recap:
   `shared/recap-claims.ts` (teammates, overtime, late goals, previous season per playlist; Ranked Doubles vs
   Standard), positive only at z 2.5, cap 3, the seeded permutation null; Tilt dropped (user 2026-12-15).
@@ -247,17 +256,8 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
 - `docs/reviews/2026-12-07-demo-stats-wp1.md`: demo stats WP1 review summary (2 rounds; `demos_match_statfeed` check added).
 - `docs/plans/2026-11-27-playlist-scope-map.md`: the playlist scope map (charted 2026-11-27): Classic (2v2, 3v3)
   as the default, Duel and Extra apart, LTMs, unmapped ids and tournaments hidden; filter values `classic`, `classic-ranked`, `classic-casual`, `extra`, `private`; the 30-day comparison needs 10 baseline matches; the goal timeline keeps its own playlist set; Contribution keeps its team-size modes. Two plan reviews and a layman-readability review (Duel (1v1) entry, the chip following the Recap default, tags that say why) folded in; frozen 2026-11-28; built WP1–WP10 by 2026-12-07.
-- `docs/plans/2026-11-24-goal-timeline.md`: analytics map step C part 2, the goal timeline (variant H): the
-  `timeline_moments` and `end_clock` rules (WP1), then the match-page timeline (WP2); plan review folded in.
-- `docs/plans/2026-11-24-goal-clock.md`: analytics map step C part 1, the `goal_clock` and `regulation_length`
-  rules (stored per goal and per match), then the goal-timeline prototype; plan review folded in.
-- `docs/plans/2026-11-24-tilt.md`: analytics map step B, the Trends Tilt section: server counts over each whole
-  session, the verdict states and cutoffs, plan review folded in.
 - `docs/reviews/2026-12-06-playlist-scope-wp8.md`: playlist scope WP8 (Friends) review summary (2 rounds, 1 disputed: the Recap index fetching friends for a name).
 - `docs/reviews/2026-12-06-playlist-scope-wp6.md`: playlist scope WP6 (hidden rows in sessions) review summary (2 rounds, 2 disputed: the tag's click dead zone, Rocket Labs' label).
-- `docs/reviews/2026-11-24-goal-clock.md`: goal clock review summary (2 rounds; a second check, `clock_overtime_flagged`, added).
-- `docs/reviews/2026-11-24-goal-timeline-wp1.md`: goal timeline WP1 review summary (2 rounds; the regulation-start fill now needs a start-tick first reading).
-- `docs/reviews/2026-11-24-tilt.md`: Tilt review summary (2 rounds, 1 disputed: one average line on the streak chart).
 
 ## Research
 - `docs/research/2026-12-13-recap-visuals-and-motion.md`: how Wrapped-style recaps are built visually and in code

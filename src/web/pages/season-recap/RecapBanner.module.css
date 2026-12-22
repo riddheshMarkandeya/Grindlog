@@ -1,0 +1,5 @@
+/* The Recap page's season recap banner, in the app's own look. */
+.banner { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); margin-bottom: var(--s3); background: var(--surf); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--r); }
+.banner p { flex: 1 1 220px; margin: 0; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.error { color: var(--down); font-size: 14px; }

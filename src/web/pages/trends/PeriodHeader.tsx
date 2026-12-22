@@ -1,6 +1,6 @@
 // The period's title line (title with ‹ ›, its days, "still running", what it's compared with) and
 // its stats line (W–L, matches, sessions, best win streak, MVPs, the left-early note).
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import type { PeriodRange, PeriodSpec, Season } from "../../../shared/periods";
 import type { PeriodView } from "../../../shared/schemas/responses";
 import { plural, whole } from "../../logic/format";
@@ -17,6 +17,7 @@ export function PeriodHeader({
   view,
   titleRef,
   onStep,
+  trailing,
 }: {
   spec: PeriodSpec;
   range: PeriodRange;
@@ -27,6 +28,8 @@ export function PeriodHeader({
   view: PeriodView | undefined;
   titleRef: RefObject<HTMLHeadingElement | null>;
   onStep: (spec: PeriodSpec) => void;
+  /** Shown at the end of the grey line (a season's recap link); it brings its own separator. */
+  trailing?: ReactNode;
 }) {
   const noun = spec.kind === "week" || spec.kind === "month" || spec.kind === "season" ? spec.kind : null;
   const earlier = noun ? stepTarget(spec, -1, ctx) : null;
@@ -45,7 +48,7 @@ export function PeriodHeader({
       {noun && (
         <button type="button" className={styles.step} aria-label={`Later ${noun}`} disabled={!later} onClick={() => { if (later) onStep(later); }}>›</button>
       )}
-      <span className="muted">{parts.join(" · ")}</span>
+      <span className="muted">{parts.join(" · ")}{trailing}</span>
     </div>
   );
 }
