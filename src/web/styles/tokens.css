@@ -100,6 +100,22 @@
   --dur-tween: 320ms;
   --dur-pulse: 1s;
   --dur-status: 2.3s;
+  /* The season recap's Kinetic motion (motion on only; reduced motion keeps the --dur-2 fade): a card slides in,
+     its kicker comes word by word, the hero slams and counts up, the blocks under it rise one after another, the
+     background words drift once and stop. The count-up reads --delay-recap-hero and --dur-recap-count in JS. */
+  --dur-recap-slide: 600ms;
+  --ease-recap-slide: cubic-bezier(.7, 0, .2, 1);
+  --dur-recap-word: 500ms;
+  --stagger-recap-word: 80ms;
+  --delay-recap-hero: 600ms;
+  --dur-recap-slam: 650ms;
+  --ease-recap-slam: cubic-bezier(.2, 1.4, .4, 1);
+  --dur-recap-count: 900ms;
+  --dur-recap-rise: 600ms;
+  --stagger-recap-rise: 110ms;
+  --delay-recap-rise: 900ms;
+  --dur-recap-drift: 4s;
+  --dur-recap-seg: 500ms;
   /* Spatial amounts: the press shrink and the rise distance (dialog, page). */
   --press: .97;
   --rise: 8px;

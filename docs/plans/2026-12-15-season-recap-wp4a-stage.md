@@ -256,8 +256,10 @@ ADR (within the map).
 
 ## WP4b (next session, its own plan)
 
+Built 2026-12-22: `git log --grep="season recap WP4b"` (the words drift once instead of a marquee, user's call).
+
 Kinetic motion on WP4a's `Beat`s: two drifting outlined/solid marquee rows of `title`, kicker split word by word
-(`aria-label` keeps the text), hero slam + rAF count-up on `heroValue` (tabular), facts sliding in, cards sliding
+(a visually-hidden span keeps the text; planned as `aria-label`), hero slam + rAF count-up on `heroValue` (tabular), facts sliding in, cards sliding
 sideways with an outgoing layer (back mirrored), progress segment fill. Reduced motion keeps WP4a's final states and
 fade. Prototype refs: `prototype/season-recap-look` `SeasonRecapRound2.tsx` (`CountUp`, `Split`, keyframes).
 

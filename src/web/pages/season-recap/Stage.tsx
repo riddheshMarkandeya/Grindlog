@@ -1,14 +1,16 @@
 // The season recap's Stage: a full-screen modal <dialog>, one card at a time, then "All cards". Click-through only:
 // Back/Next, ←/→/Space, a click on the card (left third back), never auto-advance. No route: Esc or × closes it
-// and the browser puts focus back on the opener. Its content, and its queries, exist only while open.
+// and the browser puts focus back on the opener. Its content, and its queries, exist only while open. With motion on
+// (useMotion), a step slides the new card in over the old one, which leaves on an inert layer of its own.
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { ApiError } from "../../api";
-import { recapBeats, seasonSpan, stepTo, wallName, type Step } from "../../logic/season-recap";
+import { recapBeats, seasonSpan, slideDir, stepTo, wallName, type Step } from "../../logic/season-recap";
 import { cx } from "../../components/cx";
 import { useIds, useSeasonRecap, useSeasons, useSettings } from "../../queries";
 import { AllCards } from "./AllCards";
 import { Card } from "./Card";
+import { useMotion } from "./motion";
 import styles from "./SeasonRecap.module.css";
 
 export type StageFrom = "banner" | "trends";
@@ -60,6 +62,9 @@ function State({ close, children }: { close: () => void; children: ReactNode }) 
 
 interface Seen { at: number; of: number; grid: boolean }
 
+/** A card change in progress: the card just left and which way it goes. */
+interface Slide { from: number; dir: "next" | "back" }
+
 /** A dialog-level key that isn't a button's or link's own: Space on Back must press Back, not step forward. */
 const ownKey = (e: KeyboardEvent, host: HTMLElement | null) => {
   const t = e.target as HTMLElement;
@@ -78,6 +83,10 @@ function StageBody({ seasonId, from, dialog, seenRef }: {
   const settings = useSettings();
   const [index, setIndex] = useState(0);
   const [grid, setGrid] = useState(false);
+  const motion = useMotion();
+  const [slide, setSlide] = useState<Slide | null>(null);
+  // The last step was Back: the progress segment it lands on is already full, so it doesn't refill.
+  const [back, setBack] = useState(false);
   const host = useRef<HTMLDivElement>(null);
   const close = () => dialog.current?.close();
 
@@ -109,9 +118,12 @@ function StageBody({ seasonId, from, dialog, seenRef }: {
     if (notReady) console.info("[grindlog] recap/not_ready", { season: seasonId, state: data.state });
   }, [notReady, seasonId, data?.state]);
 
-  // Each card change (and the first card) puts focus on the card, whose text the live region reads.
+  // Each card change (and the first card) puts focus on the card, whose text the live region reads, and starts it at
+  // its top: the host is one scroller for every card, so a scrolled tall card would hand its offset to the next.
   useEffect(() => {
-    if (!grid && ready) host.current?.focus();
+    if (grid || !ready || !host.current) return;
+    host.current.scrollTop = 0;
+    host.current.focus();
   }, [at, grid, ready]);
 
   if (gone) return <State close={close}><p>This season isn&apos;t in the season table.</p></State>;
@@ -130,8 +142,17 @@ function StageBody({ seasonId, from, dialog, seenRef }: {
 
   const step = (action: Step) => {
     const to = stepTo(at, action, beats.length);
-    if (to.done) close();
-    else setIndex(to.index);
+    if (to.done) { close(); return; }
+    const dir = slideDir(at, to.index);
+    setSlide(motion && dir ? { from: at, dir } : null);
+    setBack(dir === "back");
+    setIndex(to.index);
+  };
+  const pick = (i: number) => {
+    setSlide(null);
+    setBack(false);
+    setIndex(i);
+    setGrid(false);
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (grid || ownKey(e, host.current)) return;
@@ -148,23 +169,42 @@ function StageBody({ seasonId, from, dialog, seenRef }: {
   };
   const beat = beats[at];
   const last = at === beats.length - 1;
+  // Only while motion is on and the card left still exists: an OS switch to reduced motion mid-slide (no animationend
+  // comes), leaving for the grid or a refetch that drops cards can't leave the layer, or the incoming slide, behind.
+  const leaving = motion && slide ? beats[slide.from] : undefined;
+  const slot = motion
+    ? cx(styles.slot, leaving !== undefined && slide !== null && (slide.dir === "back" ? styles.inBack : styles.in))
+    : cx(styles.slot, styles.fade);
   return (
-    <div className={styles.shell} onKeyDown={onKeyDown}>
+    <div className={styles.shell} onKeyDown={onKeyDown} data-motion={motion ? "" : undefined}>
       <TopBar close={close}>
         <span className={styles.segs} aria-hidden="true">
-          {beats.map((b, i) => <i key={b.id} className={cx(styles.seg, i <= at && styles.segOn)} />)}
+          {beats.map((b, i) => <i key={b.id} className={cx(styles.seg, i <= at && styles.segOn, i === at && !back && styles.segNow)}><i /></i>)}
         </span>
         <span className={cx(styles.count, "num")}>{at + 1} / {beats.length}</span>
-        <button type="button" className={styles.pill} onClick={() => { setGrid(!grid); }}>{grid ? "Card by card" : "All cards"}</button>
+        <button type="button" className={styles.pill} onClick={() => { setSlide(null); setGrid(!grid); }}>{grid ? "Card by card" : "All cards"}</button>
       </TopBar>
       <div className={styles.body}>
         {grid ? (
-          <AllCards beats={beats} at={at} pick={(i) => { setIndex(i); setGrid(false); }} />
+          <AllCards beats={beats} at={at} pick={pick} />
         ) : (
-          // The Back and Next buttons are the keyboard and reader path; this click is a pointer shortcut.
-          <div className={styles.host} ref={host} tabIndex={-1} aria-live="polite" onClick={onCardClick}>
-            {beat && <div key={beat.id} className={styles.fade}><Card beat={beat} /></div>}
-          </div>
+          <>
+            {leaving && slide && (
+              <div
+                key={slide.from}
+                className={cx(styles.leaving, slide.dir === "back" && styles.outBack)}
+                aria-hidden="true"
+                inert
+                onAnimationEnd={(e) => { if (e.target === e.currentTarget) setSlide(null); }}
+              >
+                <Card beat={leaving} />
+              </div>
+            )}
+            {/* The Back and Next buttons are the keyboard and reader path; this click is a pointer shortcut. */}
+            <div className={styles.host} ref={host} tabIndex={-1} aria-live="polite" onClick={onCardClick}>
+              {beat && <div key={beat.id} className={slot}><Card beat={beat} motion={motion} /></div>}
+            </div>
+          </>
         )}
       </div>
       {!grid && (

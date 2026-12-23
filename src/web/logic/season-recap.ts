@@ -350,3 +350,18 @@ export function stepTo(index: number, action: Step, n: number): { index: number;
   if (action === "back") return { index: Math.max(0, at - 1) };
   return { index: at };
 }
+
+/** A count-up's shown value at progress `p` (clamped to 0..1): ease-out quartic, rounded; exactly `to` at the end. */
+export function countAt(to: number, p: number): number {
+  const t = Math.min(1, Math.max(0, p));
+  return Math.round(to * (1 - (1 - t) ** 4));
+}
+
+/** Which way a card change slides: Back mirrors Next; null when the card stays. */
+export function slideDir(from: number, to: number): "next" | "back" | null {
+  if (to === from) return null;
+  return to > from ? "next" : "back";
+}
+
+/** A kicker's words for the word-by-word entrance; a doubled space leaves no blank word. */
+export const kickerWords = (text: string): string[] => text.split(" ").filter((w) => w !== "");

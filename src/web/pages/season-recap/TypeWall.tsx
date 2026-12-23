@@ -14,9 +14,9 @@ export function TypeWall({ wall }: { wall: WallBlock }) {
   useLayoutEffect(() => {
     const el = fit.current;
     if (!el) return;
+    // Layout size, not the bounding box: the wall card's pop-in scales its wrapper, which must not change the fit.
     const measure = () => {
-      const r = el.getBoundingClientRect();
-      setK(Math.min(1, r.width / W, r.height / H));
+      setK(Math.min(1, el.clientWidth / W, el.clientHeight / H));
     };
     measure();
     const ro = new ResizeObserver(measure);

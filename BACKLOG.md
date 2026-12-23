@@ -154,9 +154,10 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   All cards view, the Type wall as the last card (display only), the banner on the Recap page with Dismiss, the
   Trends head link and below-floor quiet line. WP4 split in two (user, 2026-12-15). Map: "Look and flow", "Unseen
   card states". Plan: `docs/plans/2026-12-15-season-recap-wp4a-stage.md`.
-- [ ] **[feature, Med, Standard]** Season recap WP4b, Kinetic motion on WP4a's beats: drifting outlined words, the
+- [x] **[feature, Med, Standard]** Season recap WP4b, Kinetic motion on WP4a's beats: drifting outlined words, the
   kicker word by word, number slam and count-up, sideways slides, progress fill; reduced motion keeps WP4a's final
-  states. Prototype branch `prototype/season-recap-look` (rounds 1–3, never merge), `SeasonRecapRound2.tsx`.
+  states. The words drift about 4 s and stop, no endless marquee (user, 2026-12-22). Record: the commit body
+  (`git log --grep="season recap WP4b"`).
 - [ ] **[feature, Med, Standard]** Season recap WP5, share card: Share and hide friends' names on the Type wall
   (WP4a already renders it, user 2026-12-15), export on `ShareCard.tsx`'s html-to-image path from a static render.
   Map: "Share card layout", "Build rules".

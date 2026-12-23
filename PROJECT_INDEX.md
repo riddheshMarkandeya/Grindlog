@@ -82,10 +82,12 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   `pages/trends/Clutch.tsx` the Trends Clutch section, its text from `logic/clutch.ts`;
   `pages/trends/Tilt.tsx` the Trends Tilt section (verdict, two column charts), its text and marks from `logic/tilt.ts`;
   `pages/season-recap/` the season recap: `Stage.tsx` (`useStage`: the full-screen `<dialog>`, one card at a time, Back/Next,
-  ←/→/Space, a click with the left third back, All cards), `Card.tsx`, `AllCards.tsx`, `TypeWall.tsx` (the summary's 360×640
+  ←/→/Space, a click with the left third back, All cards; with motion on, a step slides the new card over the old one
+  on an inert layer), `Card.tsx` (final state; with `motion`, the Kinetic entrance and the hero count-up), `motion.ts`
+  (`useMotion`, the one `data-motion` gate; reduced motion keeps the final states and the fade), `AllCards.tsx`, `TypeWall.tsx` (the summary's 360×640
   node, scaled to fit), `RecapBanner.tsx` (`RecapLayout`, the banner above every Recap route, with Dismiss) and
   `RecapLink.tsx` (the Trends season head's link or quiet floor line); every string, card gate and claim line from
-  `logic/season-recap.ts` (`recapBeats`, `stepTo`, `wallSize`, `wallName`, `seasonSpan`);
+  `logic/season-recap.ts` (`recapBeats`, `stepTo`, `wallSize`, `wallName`, `seasonSpan`, `countAt`, `slideDir`, `kickerWords`);
   `pages/` placeholders until WP6+),
   `src/tray/` (`Tray.cs` the C# 5 tray exe: polls `/api/tray` every 2 s, icon states (reloaded when the primary monitor's scale changes), menu, balloons; `tray.manifest`
   DPI awareness; `icons/<channel>-<state>.ico` from `bun run icons`; built by `scripts/build-tray.ts`; live

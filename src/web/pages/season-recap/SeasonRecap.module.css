@@ -20,6 +20,7 @@
 .segs { flex: 1; display: flex; gap: 4px; }
 .seg { flex: 1; height: 4px; border-radius: 2px; background: var(--recap-track); }
 .segOn { background: var(--recap-ink); }
+.seg > i { display: block; height: 100%; border-radius: inherit; transform-origin: left; }
 .count { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .pill { background: var(--recap-shade); color: var(--recap-ink); border: 1px solid var(--recap-track); border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; transition: background var(--dur-1); }
 .pill:hover:not(:disabled) { background: var(--recap-rule); }
@@ -30,11 +31,13 @@
 .x { width: 32px; height: 32px; padding: 0; flex: none; font-size: 18px; line-height: 1; }
 
 /* the card area: the focus host, clickable (left third back), scrolling when a card is taller than the screen */
-.body { position: relative; flex: 1; min-height: 0; }
-/* Focused by script on each card, for the live region; not a control, so no ring. */
-.host { height: 100%; overflow-y: auto; cursor: pointer; }
+.body { position: relative; flex: 1; min-height: 0; overflow: clip; }
+/* Focused by script on each card, for the live region; not a control, so no ring. Above the leaving card's layer;
+   never a sideways scroller while a card slides through it. */
+.host { position: relative; z-index: 1; height: 100%; overflow-x: hidden; overflow-y: auto; cursor: pointer; }
 .host:focus-visible { outline: none; }
-.fade { height: 100%; animation: fadeIn var(--dur-2) linear both; }
+.slot { height: 100%; }
+.fade { animation: fadeIn var(--dur-2) linear both; }
 @keyframes fadeIn { from { opacity: 0; } }
 .nav { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; padding: var(--s3) var(--s4) var(--s4); }
 
@@ -99,3 +102,45 @@
 /* states */
 .state { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--s3); padding: var(--s4); text-align: center; }
 .state p { margin: 0; font-size: 17px; }
+
+/* Kinetic motion: only under [data-motion]. The shell carries it for the steps and segments, each card's article for
+   its own entrance (the leaving card renders without it, so it doesn't replay that). With reduced motion neither does,
+   so everything above is the whole Stage: final states and the fade. Durations in tokens.css. */
+.shell[data-motion] .segOn { background: var(--recap-track); }
+.shell[data-motion] .segOn > i { background: var(--recap-ink); }
+.shell[data-motion] .segNow > i { animation: segFill var(--dur-recap-seg) var(--ease-enter) both; }
+@keyframes segFill { from { scale: 0 1; } }
+
+/* A step: the new card slides in over the old one, which leaves on its own layer under it (Back mirrors). */
+.shell[data-motion] .in { animation: slideIn var(--dur-recap-slide) var(--ease-recap-slide) both; }
+.shell[data-motion] .inBack { animation: slideInBack var(--dur-recap-slide) var(--ease-recap-slide) both; }
+/* On the card, not the slot: a tall card overflows the slot, and the old card must not show through below it. */
+.shell[data-motion] :is(.in, .inBack) > * { background: var(--recap-page); }
+.leaving { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.shell[data-motion] .leaving { animation: slideOut var(--dur-recap-slide) var(--ease-recap-slide) both; }
+.shell[data-motion] .outBack { animation-name: slideOutBack; }
+@keyframes slideIn { from { translate: 100% 0; } }
+@keyframes slideInBack { from { translate: -100% 0; } }
+@keyframes slideOut { to { translate: -40% 0; opacity: .2; } }
+@keyframes slideOutBack { to { translate: 40% 0; opacity: .2; } }
+
+/* A card's entrance: the words drift once and stop where reduced motion has them, the kicker comes word by word,
+   the hero slams in (and counts up, in JS), then the blocks under it slide in one after another. */
+:is(.card, .wallCard)[data-motion] .word { animation: drift var(--dur-recap-drift) var(--ease-enter) both; }
+:is(.card, .wallCard)[data-motion] .word2 { animation-name: drift2; }
+@keyframes drift { from { translate: 8vw 0; } }
+@keyframes drift2 { from { translate: -8vw 0; } }
+.kw { display: inline-block; }
+:is(.card, .wallCard)[data-motion] .kw { animation: word var(--dur-recap-word) var(--ease-enter) both; animation-delay: calc(var(--i) * var(--stagger-recap-word)); }
+@keyframes word { from { opacity: 0; translate: 0 .6em; rotate: 6deg; } }
+:is(.card, .wallCard)[data-motion] .hero { animation: heroSlam var(--dur-recap-slam) var(--ease-recap-slam) both; animation-delay: var(--delay-recap-hero); }
+@keyframes heroSlam { from { opacity: 0; scale: 2.2; filter: blur(12px); } }
+.stack { display: inline-grid; }
+.stack > * { grid-area: 1 / 1; }
+.counting { color: transparent; }
+:is(.card, .wallCard)[data-motion] .unit { animation: rise var(--dur-recap-rise) var(--ease-enter) both; animation-delay: var(--delay-recap-hero); }
+:is(.card, .wallCard)[data-motion] .rise { animation: rise var(--dur-recap-rise) var(--ease-enter) both; animation-delay: calc(var(--delay-recap-rise) + var(--i) * var(--stagger-recap-rise)); }
+@keyframes rise { from { opacity: 0; translate: -60px 0; transform: skewX(-8deg); } }
+.wallIn { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; }
+.wallCard[data-motion] .wallIn { animation: cardPop var(--dur-recap-rise) var(--ease-enter) both; animation-delay: var(--delay-recap-hero); }
+@keyframes cardPop { from { opacity: 0; translate: 0 40px; rotate: -4deg; scale: .92; } }

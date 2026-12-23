@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { RecapResponse } from "../../shared/schemas/responses";
-import { recapBeats, seasonSpan, stepTo, WALL_CHAR_EM, WALL_LINE_HEIGHT, WALL_TEXT, wallName, wallSize, type Beat, type Seg } from "./season-recap";
+import { countAt, kickerWords, recapBeats, seasonSpan, slideDir, stepTo, WALL_CHAR_EM, WALL_LINE_HEIGHT, WALL_TEXT, wallName, wallSize, type Beat, type Seg } from "./season-recap";
 
 type Ready = Extract<RecapResponse, { state: "ready" }>;
 
@@ -399,5 +399,31 @@ describe("seasonSpan", () => {
   test("null for the newest season (no end yet) or one not in the table", () => {
     expect(seasonSpan(seasons, 25)).toBeNull();
     expect(seasonSpan(seasons, 99)).toBeNull();
+  });
+});
+
+describe("motion helpers", () => {
+  test("countAt eases out from 0 to exactly the value, clamped, never over it", () => {
+    expect(countAt(433, 0)).toBe(0);
+    expect(countAt(433, 1)).toBe(433);
+    expect(countAt(433, -0.5)).toBe(0);
+    expect(countAt(433, 2)).toBe(433);
+    // 1 − 0.5^4 = 0.9375: ease-out quartic is most of the way there by half time.
+    expect(countAt(400, 0.5)).toBe(375);
+    expect(countAt(0, 0.5)).toBe(0);
+    for (let p = 0; p <= 1; p += 0.05) expect(countAt(7, p)).toBeLessThanOrEqual(7);
+  });
+
+  test("slideDir is the step's sign, null when the card doesn't change", () => {
+    expect(slideDir(2, 3)).toBe("next");
+    expect(slideDir(3, 2)).toBe("back");
+    expect(slideDir(0, 5)).toBe("next");
+    expect(slideDir(4, 4)).toBeNull();
+  });
+
+  test("kickerWords splits on spaces and drops empty parts", () => {
+    expect(kickerWords("Your best run")).toEqual(["Your", "best", "run"]);
+    expect(kickerWords(" You  played ")).toEqual(["You", "played"]);
+    expect(kickerWords("")).toEqual([]);
   });
 });
