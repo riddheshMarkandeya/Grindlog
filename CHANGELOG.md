@@ -6,6 +6,45 @@ All notable changes to Grindlog are listed here. The format is based on
 
 ## [Unreleased]
 
+## [0.1.8] - 2026-12-24
+
+### Added
+- Season recap: a few days after a new season starts, Recap offers a full-screen look back at the one that ended,
+  one card at a time: the season in numbers, teammates, best night, streaks, comebacks, close games and new records.
+  It needs 30 matches that count, and leaves out cards without enough to say. The last card is a poster you can copy
+  or download, with a box to hide friends' names. Trends links to a season's recap too.
+- Demos taken, next to demos, with the net per game: on Recap and Trends, and a Demos row in Contribution. Trends
+  also shows how often a demo came just before a goal, each way. Your older matches are filled in after the update,
+  except any that weren't recorded from the start.
+- Trends' By match lines show a chance range: how far the line would move if the same matches came in random order.
+  Per-game stats need one team size for it, so pick a single playlist to see it there.
+- New remarks for getting demoed a lot and for paying a demo back, and mood lines for when Grindlog doesn't know
+  your usual yet.
+- Recap says when a newer session is outside the playlists you're looking at, and links to it.
+
+### Changed
+- Recap and Trends now start on Classic (2v2 and 3v3, ranked and casual), so your numbers may move. Before, Recap
+  started on everything but private matches, and Trends on all ranked. For something close to the old Trends, pick
+  Classic ranked.
+- The playlist list has Classic, Duel, Extra modes and Private matches in place of everything, all ranked and all
+  casual. Extra modes now includes the ranked ones. A saved default moves over once: everything to Classic, all
+  ranked to Classic ranked, all casual to Classic casual.
+- Limited-time modes and tournaments don't count in stats. A session still lists those matches, tagged with why.
+- Recap and Trends mark a stat ▲ Higher or ▼ Lower only when the gap is bigger than chance would explain; otherwise
+  it says Usual, or Few when there are too few matches to tell. This replaces Recap's "!" marks and the old
+  arrows, so expect fewer highlights. Clutch, the demo tiles and Friends show Few too.
+- The mood line follows the same idea, and the remarks about giving or taking a lot of demos now go by your rate
+  per match, not the session's total.
+- In Clutch, "Blown leads" is now "Leads held": your wins after leading by 2 or more, so higher is better.
+- Clutch and Tilt can now include Honor Duel and casual extra modes, when your playlist pick does.
+- The rolling window moved from Settings to the Trends chart: 20, 30, 50, 100, or Auto, which sizes it to the period.
+  It starts on Auto, even if you had saved one.
+- Friends counts Classic, Duel, Extra modes and private matches. For a friend you've only met in other modes, it
+  shows how many matches that was.
+
+### Fixed
+- A page opened just as something changed could miss it and show old data until you reloaded.
+
 ## [0.1.7] - 2026-11-26
 
 ### Added
@@ -111,7 +150,8 @@ The first release.
 - Update checks against GitHub releases, with signed downloads, installs only while the game is closed, and an
   automatic rollback if a new version doesn't start.
 
-[Unreleased]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.7...HEAD
+[Unreleased]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.8...HEAD
+[0.1.8]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.5...v0.1.6
 [0.1.5]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.4...v0.1.5
