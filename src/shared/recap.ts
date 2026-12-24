@@ -75,6 +75,14 @@ export function playedTime(ms: readonly Played[]): { playedMs: number; clamped: 
   return { playedMs, clamped };
 }
 
+/** The accounts that played the counted matches, most matches first; `counted` is in start order, so a tie goes to the one played first. */
+export function accountsPlayed(counted: readonly Played[]): { id: string; matches: number }[] {
+  const matches = new Map<string, number>();
+  // A human's player key is their PrimaryId.
+  for (const { me } of counted) matches.set(me.playerKey, (matches.get(me.playerKey) ?? 0) + 1);
+  return [...matches].map(([id, n]) => ({ id, matches: n })).sort((a, b) => b.matches - a.matches);
+}
+
 /**
  * The Season in numbers card over a finished season's counted matches. The counts come from the same
  * `aggregate` Trends uses, so they agree with it. `clampedDurations` is how many matches had no end

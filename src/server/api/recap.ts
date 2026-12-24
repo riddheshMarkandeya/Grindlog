@@ -6,7 +6,7 @@ import type { Played } from "../../shared/aggregate";
 import type { ClutchGoal } from "../../shared/clutch";
 import { dayOf, periodRange, seasonsByStart, type PeriodRange, type Season } from "../../shared/periods";
 import { isCounted } from "../../shared/playlist-filter";
-import { coverageOf, RECAP_FLOOR, recapStatus, seasonNumbers, type RecapStatus } from "../../shared/recap";
+import { accountsPlayed, coverageOf, RECAP_FLOOR, recapStatus, seasonNumbers, type RecapStatus } from "../../shared/recap";
 import { previousSpec } from "../../shared/trends";
 import { recapClaims, type ClaimLog, type ClaimsInput } from "../../shared/recap-claims";
 import { recapCards, type CardName, type ClutchSkipped, type GatedCard, type NewRecord, type RecapCards } from "../../shared/recap-cards";
@@ -72,6 +72,8 @@ interface RecapLog {
   previous: ReturnType<typeof previousLog> | null;
   /** Playlists past the claim gate, and how many fell under it. */
   claimPlaylists: { tested: number[]; under: number } | null;
+  /** Each account's matches, most first: the split behind the wall's name, without the ids. */
+  accounts: number[];
 }
 const NOT_READY_LOG: RecapLog = {
   clampedDurations: null,
@@ -83,6 +85,7 @@ const NOT_READY_LOG: RecapLog = {
   claims: [],
   previous: null,
   claimPlaylists: null,
+  accounts: [],
 };
 function previousLog(p: NonNullable<ClaimsInput["previous"]>) {
   const decided: Record<number, number> = {};
@@ -191,10 +194,12 @@ export function createRecap({
     const previous = previousOf(head.id, found.seasons, found.at, trackingStartDay);
     const shown = ["numbers" as const, ...keptCards(cards.cards)];
     const claims = recapClaims({ counted, goals, shownCards: new Set(shown), previous });
+    const accounts = accountsPlayed(counted);
     const body: RecapResponse = {
       ...status,
       season: head,
       dismissed: isDismissed(head.id),
+      accounts: accounts.map((a) => a.id),
       numbers: built.numbers,
       cards: cards.cards,
       claims: claims.claims,
@@ -209,6 +214,7 @@ export function createRecap({
       claims: claims.tested,
       previous: previous && previousLog(previous),
       claimPlaylists: claims.playlists,
+      accounts: accounts.map((a) => a.matches),
     };
     return { body, log };
   }

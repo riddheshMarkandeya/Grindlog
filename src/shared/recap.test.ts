@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import type { MyRow, Played } from "./aggregate";
 import { periodRange, type PeriodRange, type Season } from "./periods";
-import { RECAP_FLOOR, recapStatus, seasonNumbers } from "./recap";
+import { accountsPlayed, RECAP_FLOOR, recapStatus, seasonNumbers } from "./recap";
 
 // Local days follow the process's zone; UTC keeps the expected instants readable.
 const zone = process.env.TZ;
@@ -110,6 +110,27 @@ const match = (startedAt: number, minutes: number, playlistId: number, result: P
   goals: [],
   statfeed: {},
   ...over,
+});
+
+describe("the accounts played", () => {
+  const by = (playerKey: string, d: number) => match(utc(11, d, 20), 6, 13, "win", { me: me({ playerKey }) });
+
+  test("most matches first, though another played first", () => {
+    expect(accountsPlayed([by("A", 1), by("B", 2), by("C", 3), by("B", 4), by("C", 5), by("B", 6)])).toEqual([
+      { id: "B", matches: 3 },
+      { id: "C", matches: 2 },
+      { id: "A", matches: 1 },
+    ]);
+  });
+
+  test("a tie goes to the account played first", () => {
+    expect(accountsPlayed([by("Z", 1), by("A", 2), by("A", 3), by("Z", 4)]).map((a) => a.id)).toEqual(["Z", "A"]);
+  });
+
+  test("one account is alone, and no matches is no accounts", () => {
+    expect(accountsPlayed([by("A", 1), by("A", 2)])).toEqual([{ id: "A", matches: 2 }]);
+    expect(accountsPlayed([])).toEqual([]);
+  });
 });
 
 describe("season in numbers", () => {

@@ -55,7 +55,7 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   before a migration (`raw-…-premigration.db`, kept 24 h), once per schema version (dropped once the DB opens at
   that version with no migration due), after a free-space check
   (`LowDiskError`); `shared/recap.ts` the pure season recap core (states running / waiting / below_floor / ready,
-  `RECAP_FLOOR`, `RECAP_WAIT_DAYS`, Season in numbers and coverage); `shared/recap-cards.ts` the recap's fact cards
+  `RECAP_FLOOR`, `RECAP_WAIT_DAYS`, Season in numbers, coverage and `accountsPlayed`); `shared/recap-cards.ts` the recap's fact cards
   (Teammates, Best night, Streaks, Comebacks, Close games, New records), each gate a registry rule, a gated card null;
   `shared/recap-claims.ts` the recap's claim lines (tested win-rate comparisons on a shown card, positive only at z
   2.5, cap 3, every test returned for the log); `shared/update-text.ts` the last-update sentence the tray and Settings share,

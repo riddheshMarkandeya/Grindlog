@@ -1,5 +1,5 @@
 // The e2e stack, run under Bun by the Playwright fixture (seeding needs bun:sqlite): a temp data dir
-// seeded per the mode in argv (`rich`, the default, `empty`, `few`, `share`, `tables`, `guess`, `friends`, `accounts`, `extra`, `trio`, `hidden` or `hidden-all`), the repo's web build copied to the
+// seeded per the mode in argv (`rich`, the default, `empty`, `few`, `share`, `tables`, `guess`, `friends`, `accounts`, `extra`, `trio`, `hidden`, `hidden-all`, `season-recap` or `season-recap-accounts`), the repo's web build copied to the
 // installed path, a gated replay of the completed fixture, and the real tracker. Protocol: prints
 // `ready {"url","dataDir"}` on stdout; the stdin line `go` releases the replay; the stdin line
 // `restart <version>` stops the tracker and starts it again on the same port and data as that
@@ -161,6 +161,8 @@ const HAT_TRICK: Parameters<typeof record>[2] = {
  * recap is ready), 40 Ranked Standard matches over two days 60 and 50 days back, each a one-goal game (Close
  * games), lost every fifth (a 4-win run), FRIEND on your team in the first 15 (Teammates) and two of them won from
  * 0–2 down (Comebacks); E2E-S3 from 12 days back, running, with no matches.
+ * `season-recap-accounts`: `season-recap`, plus ALT confirmed after ME, who played E2E-S2's last 25 matches as
+ * ALT_NAME: more than ME's 15, and under the recap floor alone, as ME is.
  * `share`: the share card's worst case. The current session is 48 matches of mixed results, one
  * left early, under a 32-character name; your saves (3 a match) stand out against three days ago's
  * (0 and 2 in turn), and you hit no woodwork but had aerial touches, so the 8th tile is the two-line
@@ -259,8 +261,8 @@ function seed(dir: string, mode: Seed): void {
       writer.save(match("e2e-h-duel", day(1, 12), 10 * HOUR, true, { playlistId: 10 }));
       return;
     }
-    if (mode === "season-recap") {
-      seedSeasonRecap(storage.tracker, writer, now);
+    if (mode === "season-recap" || mode === "season-recap-accounts") {
+      seedSeasonRecap(storage.tracker, writer, now, mode === "season-recap-accounts");
       return;
     }
     if (mode === "trio") {
@@ -310,17 +312,23 @@ function seed(dir: string, mode: Seed): void {
   }
 }
 
-/** The `season-recap` seed's seasons and matches (see `seed`). */
-function seedSeasonRecap(tracker: ReturnType<typeof openStorage>["tracker"], writer: ReturnType<typeof createRecordWriter>, now: number): void {
+/** The `season-recap` seeds' seasons and matches (see `seed`); `withAlt` hands the ones after the friend's to ALT. */
+function seedSeasonRecap(tracker: ReturnType<typeof openStorage>["tracker"], writer: ReturnType<typeof createRecordWriter>, now: number, withAlt: boolean): void {
   const daysBack = (n: number) => dayOf(now - n * 24 * HOUR);
   tracker.run("DELETE FROM seasons");
   for (const [name, back] of SEASON_RECAP_SEASONS) tracker.run("INSERT INTO seasons (name, start_date) VALUES (?, ?)", name, daysBack(back));
   for (let i = 0; i < 12; i++) writer.save(match(`e2e-sr-small-${String(i).padStart(2, "0")}`, daysBack(140), 10 * HOUR + i * 6 * MIN, i % 2 === 0));
   const comeback = { scoreTeam0: 3, scoreTeam1: 2 };
   const fromBehind = { goals: [goal(1, THEM, { clock: clock(280) }), goal(1, THEM, { clock: clock(220) }), goal(0, ME, { clock: clock(150) }), goal(0, ME, { clock: clock(90) }), goal(0, ME, { clock: clock(20) })] };
+  if (withAlt) tracker.run("INSERT INTO my_ids (primary_id, name, status, added_at) VALUES (?, ?, 'confirmed', ?)", ALT, ALT_NAME, now + 1);
+  const withFriend = 15;
   for (let i = 0; i < 40; i++) {
     const d = daysBack(i < 20 ? 60 : 50);
-    const players = i < 15 ? [player(ME, 0), player(FRIEND, 0, { name: "SamInGame" }), player(THEM, 1)] : [player(ME, 0), player(THEM, 1)];
+    if (withAlt && i >= withFriend) {
+      writer.save(match(`e2e-sr-${String(i)}`, d, 10 * HOUR + (i % 20) * 6 * MIN, i % 5 !== 0, { mvpKey: null }, { players: [player(ALT, 0, { name: ALT_NAME }), player(THEM, 1)], statfeed: [], goals: [] }));
+      continue;
+    }
+    const players = i < withFriend ? [player(ME, 0), player(FRIEND, 0, { name: "SamInGame" }), player(THEM, 1)] : [player(ME, 0), player(THEM, 1)];
     const back = i === 3 || i === 7;
     writer.save(match(`e2e-sr-${String(i).padStart(2, "0")}`, d, 10 * HOUR + (i % 20) * 6 * MIN, i % 5 !== 0, back ? comeback : {}, back ? { players, ...fromBehind } : { players }));
   }
@@ -337,7 +345,7 @@ const TABLE_IDS = [
   ["PS4|e2e-not-me|0", "NotMe", "rejected"],
 ] as const;
 
-/** ALT's in-game name in the `accounts` seed; the spec names it too. */
+/** ALT's in-game name in the `accounts` and `season-recap-accounts` seeds; their specs name it too. */
 const ALT_NAME = "AltAccount";
 
 /** The recap card's e2e guesses, asked in this order: the spec answers the first and dismisses the second. */
@@ -408,6 +416,7 @@ const SEED_DATA: Partial<Record<string, Seed>> = {
   accounts: "accounts",
   setup: "empty",
   "season-recap": "season-recap",
+  "season-recap-accounts": "season-recap-accounts",
 };
 
 function copyScreensData(dir: string): void {

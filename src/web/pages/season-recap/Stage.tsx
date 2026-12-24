@@ -96,7 +96,7 @@ function StageBody({ seasonId, from, dialog, seenRef }: {
 
   const data = recap.data;
   const ready = data?.state === "ready" ? data : null;
-  const name = ids.data ? wallName(ids.data, settings.account) : null;
+  const name = ids.data && ready ? wallName(ids.data, ready.accounts) : null;
   const span = useMemo(() => (seasons.data ? seasonSpan(seasons.data, seasonId) : null), [seasons.data, seasonId]);
   const beats = useMemo(() => (ready ? recapBeats(ready, { clock: settings.clock, name, span, hideFriends }) : []), [ready, settings.clock, name, span, hideFriends]);
   // A refetch can drop cards (a season edit); the index stays in range.

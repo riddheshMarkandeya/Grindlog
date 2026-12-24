@@ -206,10 +206,12 @@ export function wallSize(lines: readonly string[]): number[] {
   });
 }
 
-/** The name on the wall: the shown account's when it's a confirmed id with a name, else the first such id's. */
-export function wallName(ids: readonly IdRow[], account: string): string | null {
+/** The name on the wall: the first of `accounts` (the season's, most played first) that's a confirmed id with a name, else the first such id's. */
+export function wallName(ids: readonly IdRow[], accounts: readonly string[]): string | null {
   const named = confirmedIds(ids).filter((i) => i.name !== null);
-  return (named.find((i) => i.primaryId === account) ?? named[0])?.name ?? null;
+  const names = new Map(named.map((i) => [i.primaryId, i.name]));
+  const top = accounts.find((id) => names.has(id));
+  return (top === undefined ? named[0]?.name : names.get(top)) ?? null;
 }
 
 /** A season's first and last day from the table: up to the day before the next one starts; null for the newest or a missing one. */

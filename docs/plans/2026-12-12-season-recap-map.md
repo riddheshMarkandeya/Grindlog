@@ -132,6 +132,8 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 19 Oct)
     never the animated card. Hidden names read "WITH A FRIEND"; the file name extends `shareFilename`; claim lines
     never go on the type wall. Revised 2026-12-23 (WP5): the export draws the Stage's own wall, with its scale undone,
     not a second off-screen render: only the wall's wrapper animates, so that node is always in its final state.
+  - *Wall name* (user 2026-12-23): the confirmed, named account with the most matches that season; if none of those
+    played it, the first confirmed one with a name.
   - *Definitions left to the build plans* (each a registry stat rule, decided in its work package's plan with the
     `stat-honesty` checklist): the record list (start: busiest day, longest win run, biggest comeback deficit) and
     what counts as a first ("earlier" = counted matches before the season's `range.from`); best session's measure

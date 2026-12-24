@@ -441,12 +441,25 @@ const recapClaims = z.array(
   ]),
 ) satisfies z.ZodType<RecapClaim[]>;
 
-/** A season's recap: nothing yet while it runs or waits, a quiet count under the floor, else the cards. */
+/**
+ * A season's recap: nothing yet while it runs or waits, a quiet count under the floor, else the cards.
+ * `accounts`: the ids that played it, most matches first, pending ones too.
+ */
 export const recapResponse = z.discriminatedUnion("state", [
   z.object({ state: z.literal("running"), season: recapSeason }),
   z.object({ state: z.literal("waiting"), season: recapSeason, availableAt: z.number() }),
   z.object({ state: z.literal("below_floor"), season: recapSeason, availableAt: z.number(), counted: z.number(), floor: z.number() }),
-  z.object({ state: z.literal("ready"), season: recapSeason, availableAt: z.number(), counted: z.number(), dismissed: z.boolean(), numbers: seasonNumbers, cards: recapCards, claims: recapClaims }),
+  z.object({
+    state: z.literal("ready"),
+    season: recapSeason,
+    availableAt: z.number(),
+    counted: z.number(),
+    dismissed: z.boolean(),
+    accounts: z.array(z.string()),
+    numbers: seasonNumbers,
+    cards: recapCards,
+    claims: recapClaims,
+  }),
 ]);
 export type RecapResponse = z.infer<typeof recapResponse>;
 

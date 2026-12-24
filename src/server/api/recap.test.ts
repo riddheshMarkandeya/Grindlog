@@ -7,7 +7,7 @@ import { dismissKey } from "../recap-meta";
 import { createRecordWriter } from "../records/save";
 import { createSeasons } from "../seasons";
 import { openStorage, type Storage } from "../storage";
-import { memoryLogger, player, record, THEM, ME } from "../testing";
+import { ALT, memoryLogger, player, record, THEM, ME } from "../testing";
 import { recapResponse } from "../../shared/schemas/responses";
 import { createPages } from "./pages";
 import { createRecap } from "./recap";
@@ -43,21 +43,22 @@ const PRIVATE = 6;
 const OFFLINE = 8;
 const UNMAPPED = 999; // hidden
 
-function seed(seasons: [number, string][]) {
+/** `account`: the one picked in the header, asked on every read; null is all accounts. */
+function seed(seasons: [number, string][], account: () => string | null = () => null) {
   for (const [id, start] of seasons) storage.tracker.run("INSERT INTO seasons (id, name, start_date) VALUES (?, ?, ?)", id, `S${String(id)}`, start);
   const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
   let k = 0;
-  /** `count` matches of yours, 6 minutes long, an hour apart from `at`; every third a loss unless `lost` says otherwise. */
-  const play = (count: number, at: number, playlistId = RANKED, lost = (i: number) => i % 3 === 2) => {
+  /** `count` matches of yours, 6 minutes long, an hour apart from `at`; every third a loss unless `lost` says otherwise; `over` says who played. */
+  const play = (count: number, at: number, playlistId = RANKED, lost = (i: number) => i % 3 === 2, over: Parameters<typeof record>[2] = {}) => {
     for (let i = 0; i < count; i++) {
       const start = at + i * 60 * MIN;
-      writer.save(record(`G${String(++k)}`, start, {}, { endedAt: start + 6 * MIN, playlistId, winnerTeamNum: lost(i) ? 1 : 0 }));
+      writer.save(record(`G${String(++k)}`, start, over, { endedAt: start + 6 * MIN, playlistId, winnerTeamNum: lost(i) ? 1 : 0 }));
     }
   };
   const watch = (at: number) => {
     writer.save(record(`W${String(++k)}`, at, { players: [player(THEM, 0), player("Epic|x|0", 1)], goals: [], statfeed: [] }, { endedAt: at + 5 * MIN }));
   };
-  const real = createQueryReader({ tracker: storage.tracker, logger: memoryLogger() });
+  const real = createQueryReader({ tracker: storage.tracker, logger: memoryLogger(), account });
   // Counts goal reads, so a test can see which paths read them.
   const goalReads: number[] = [];
   const reader = { ...real, readGoals: (guids: readonly string[]) => (goalReads.push(guids.length), real.readGoals(guids)) };
@@ -270,6 +271,7 @@ describe("the recap log line", () => {
         claims: [],
         previous: null,
         claimPlaylists: { tested: [], under: 1 },
+        accounts: [30],
         rules: {
           season_recap_floor: 1,
           season_recap_wait: 1,
@@ -293,8 +295,65 @@ describe("the recap log line", () => {
           stood_out: 2,
         },
       },
-      expect.objectContaining({ season: 3, state: "running", counted: 0, availableAt: null, clampedDurations: null, cards: { kept: [], gated: [] }, earlier: null }),
+      expect.objectContaining({ season: 3, state: "running", counted: 0, availableAt: null, clampedDurations: null, cards: { kept: [], gated: [] }, earlier: null, accounts: [] }),
     ]);
+  });
+});
+
+describe("several accounts", () => {
+  let picked: string | null = null;
+  beforeEach(() => {
+    picked = null;
+    storage.tracker.run("INSERT INTO my_ids (primary_id, name, status, added_at) VALUES (?, 'alt', 'confirmed', 2)", ALT);
+  });
+  const KAI = "Epic|kai|0";
+  const team = (you: string) => ({ players: [player(you, 0), player(KAI, 0), player(THEM, 1)], goals: [], statfeed: [] });
+  const none = () => false;
+
+  test("two accounts under the floor alone make one recap together, its cards running across both", () => {
+    const { play, build } = seed(THREE, () => picked);
+    storage.tracker.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, 'Kai', 1)", KAI);
+    const everyOther = (i: number) => i % 2 === 0;
+    // 5 Sep from 05:00: ten wins on ME, then ten on ALT with no gap.
+    play(10, t(9, 5, 5), RANKED, none, team(ME));
+    play(10, t(9, 5, 15), RANKED, none, team(ALT));
+    play(10, t(9, 10, 5), RANKED, everyOther, team(ME));
+    play(15, t(9, 12, 5), RANKED, everyOther, team(ALT));
+    const { recap } = build(t(10, 10));
+    const got = recap.get(1);
+    if (got?.state !== "ready") throw new Error(`expected ready, got ${String(got?.state)}`);
+    // Won: 10 + 10, then 5 of ME's 10 and 7 of ALT's 15.
+    expect(got.numbers).toMatchObject({ matches: 45, wins: 32, losses: 13 });
+    expect(got.cards.teammates?.top).toMatchObject({ name: "Kai", matches: 45, wins: 32 });
+    expect(got.cards.bestNight?.busiestDay).toMatchObject({ day: "2026-09-05", matches: 20 });
+    expect(got.cards.streaks?.win).toBe(20);
+    expect(recap.latest()).toEqual({ banner: { id: 1, name: "S1" } });
+    for (const [id, counted] of [[ME, 20], [ALT, 25]] as const) {
+      picked = id;
+      expect(recap.get(1)).toMatchObject({ state: "below_floor", counted });
+      expect(recap.latest()).toEqual({ banner: null });
+    }
+  });
+
+  test("the accounts come most played first, one picked gives only it, and a dismiss under one is for all", () => {
+    const { play, build, lines } = seed(THREE, () => picked);
+    play(35, t(9, 5, 12), RANKED, none, team(ME));
+    play(40, t(9, 10, 12), RANKED, none, team(ALT));
+    const { recap } = build(t(10, 10));
+    const got = recap.get(1);
+    expect(got).toMatchObject({ state: "ready", counted: 75, accounts: [ALT, ME] });
+    expect(recapResponse.parse(got), "the wire schema keeps the accounts").toEqual(got);
+    expect(lines("recap").at(-1)).toMatchObject({ accounts: [40, 35] });
+    for (const [id, counted] of [[ME, 35], [ALT, 40]] as const) {
+      picked = id;
+      expect(recap.get(1)).toMatchObject({ state: "ready", counted, accounts: [id] });
+      expect(recap.latest()).toEqual({ banner: { id: 1, name: "S1" } });
+    }
+    expect(recap.dismiss(1)).toEqual({ ok: true, latest: { banner: null } });
+    for (const id of [ME, null]) {
+      picked = id;
+      expect(recap.latest()).toEqual({ banner: null });
+    }
   });
 });
 

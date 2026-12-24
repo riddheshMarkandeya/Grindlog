@@ -40,6 +40,7 @@ const ready = (over: Partial<Ready> = {}, cards: Partial<Ready["cards"]> = {}): 
     ...cards,
   },
   claims: [],
+  accounts: [],
   ...over,
 });
 
@@ -367,13 +368,15 @@ describe("Type wall", () => {
     expect(wall(ready(), { name: null, span: null }).head).toBe("S24");
   });
 
-  test("the name is the shown account's when it is a confirmed id, else the first confirmed one with a name", () => {
+  test("the name is the most played account's, passing over ids not confirmed or not named, else the first confirmed one with a name", () => {
     const id = (primaryId: string, name: string | null, status: "confirmed" | "pending" | "rejected") => ({ primaryId, name, platform: "steam", status });
     const ids = [id("p|1", "Old", "rejected"), id("p|2", null, "confirmed"), id("p|3", "Main", "confirmed"), id("p|4", "Alt", "confirmed")];
-    expect(wallName(ids, "all")).toBe("Main");
-    expect(wallName(ids, "p|4")).toBe("Alt");
-    expect(wallName(ids, "p|1")).toBe("Main");
-    expect(wallName([id("p|1", "Pend", "pending")], "all")).toBeNull();
+    expect(wallName(ids, ["p|4", "p|3"])).toBe("Alt");
+    expect(wallName(ids, ["p|3", "p|4"])).toBe("Main");
+    expect(wallName([...ids, id("p|5", "Pend", "pending")], ["p|5", "p|1", "p|2", "p|4", "p|3"])).toBe("Alt");
+    expect(wallName(ids, ["p|1"])).toBe("Main");
+    expect(wallName(ids, [])).toBe("Main");
+    expect(wallName([id("p|1", "Pend", "pending")], ["p|1"])).toBeNull();
   });
 });
 

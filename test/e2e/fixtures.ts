@@ -25,9 +25,10 @@ export interface Stack {
  * "friends" for the Friends page spec, and "update" is "rich" with the tracker started as a
  * release, since its spec restarts the tracker; "seasons" is "rich" with the season file synced from a fixture;
  * "screens" is the pseudonymised real data `bun run screens-data` wrote, for test/site; "accounts" is "rich"
- * with a second confirmed id that played its own session).
+ * with a second confirmed id that played its own session; "season-recap-accounts" is "season-recap" with a second
+ * confirmed id that played most of the season).
  */
-export type Seed = "rich" | "empty" | "few" | "share" | "settings" | "tables" | "friends" | "friends-page" | "update" | "setup" | "guess" | "seasons" | "screens" | "accounts" | "trio" | "extra" | "hidden" | "hidden-all" | "season-recap";
+export type Seed = "rich" | "empty" | "few" | "share" | "settings" | "tables" | "friends" | "friends-page" | "update" | "setup" | "guess" | "seasons" | "screens" | "accounts" | "trio" | "extra" | "hidden" | "hidden-all" | "season-recap" | "season-recap-accounts";
 
 export const test = base.extend<{ consoleErrors: string[] }, { stack: Stack; seed: Seed }>({
   seed: ["rich", { scope: "worker", option: true }],
