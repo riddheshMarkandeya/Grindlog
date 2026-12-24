@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { BASELINE_MIN_N } from "../../shared/constants";
 import type { AggregateWire } from "../../shared/schemas/responses";
 import { clock, dayLabel } from "./format";
-import { formLine, shareCard, shareFilename, shareTeammate, type ShareCardInput } from "./share-card";
+import { formLine, seasonFilename, shareCard, shareFilename, shareTeammate, type ShareCardInput } from "./share-card";
 
 const agg = (over: Partial<AggregateWire>): AggregateWire => ({
   matches: 4, wins: 3, losses: 1, noResult: 0, winPct: 0.75, leftEarly: 0, mvps: 2,
@@ -180,6 +180,14 @@ describe("shareFilename", () => {
     expect(shareFilename(at, "classic-ranked", { name: "Sam the Man!" })).toBe("rl-session-2026-10-07-0905-classic-ranked-with-sam-the-man.png");
     expect(shareFilename(at, "classic", "solo")).toBe("rl-session-2026-10-07-0905-classic-solo.png");
     expect(shareFilename(at, "duel", { name: "ゆき" })).toBe("rl-session-2026-10-07-0905-duel-with-friend.png");
+  });
+});
+
+describe("seasonFilename", () => {
+  test("the season's slug, or a plain name when it slugs to nothing", () => {
+    expect(seasonFilename("S24")).toBe("rl-season-s24.png");
+    expect(seasonFilename("Season 24!")).toBe("rl-season-season-24.png");
+    expect(seasonFilename("シーズン")).toBe("rl-season-recap.png");
   });
 });
 

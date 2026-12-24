@@ -5,6 +5,16 @@ import { expect } from "./fixtures";
 export const shareButton = (page: Page) => page.getByRole("button", { name: "Share", exact: true });
 export const shareDialog = (page: Page) => page.getByRole("dialog", { name: "Share this session" });
 
+/** For a wait on an export's result: Chrome encodes the PNG in idle time, and now and then takes about 7 s. */
+export const EXPORTED = { timeout: 15_000 };
+
+/** Stands in for the clipboard, so a test never touches the machine's real one: `write` keeps the
+ * PNG on `window.__clip`, or rejects as a denied permission would. */
+export const stubClipboard = (page: Page, deny: boolean) =>
+  page.addInitScript(`navigator.clipboard.write = ${deny
+    ? `() => Promise.reject(new DOMException("Write permission denied.", "NotAllowedError"))`
+    : `async (items) => { window.__clip = await items[0].getType("image/png"); }`};`);
+
 /** Opens the card and waits until it can be exported. */
 export async function openCard(page: Page): Promise<void> {
   await shareButton(page).click();

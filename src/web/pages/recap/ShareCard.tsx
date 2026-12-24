@@ -1,7 +1,6 @@
 // The share card: a 360×480 image of the session, copied or saved at 3× (1080×1440) to send to
 // friends. It opens in a dialog from the recap's bar; its name and mood line come from two more
 // queries, so the card waits for both to settle before it can be exported.
-import { toBlob } from "html-to-image";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { filterValue, type PlaylistFilter } from "../../../shared/playlist-filter";
 import { teammateValue, type TeammateFilter } from "../../../shared/teammate-filter";
@@ -13,6 +12,7 @@ import { formLine, LINE_MIN, PAD, shareCard, shareFilename, shareTeammate, type 
 import { useMatchDetail, useRemarks, useSettings } from "../../queries";
 import styles from "./ShareCard.module.css";
 import { Icon, IconLabel } from "../../components/Icon";
+import { errorText, useImageExport } from "../../components/useImageExport";
 
 interface Props {
   detail: SessionDetail;
@@ -42,10 +42,6 @@ export function ShareButton(props: Props) {
   );
 }
 
-const errorText = (e: unknown) => (e instanceof Error ? `${e.name}: ${e.message}` : String(e));
-type Kind = "copy" | "download";
-const FAILED = { render: "Couldn't make the image", clipboard: "Couldn't copy, try Download", save: "Couldn't save the image" } as const;
-
 function ShareDialog({ detail, summary, filter, teammate, titleId, onClose }: Props & { titleId: string; onClose: () => void }) {
   const f = filterValue(filter);
   const onCard = shareTeammate(detail.friendsPresent, teammate);
@@ -65,8 +61,7 @@ function ShareDialog({ detail, summary, filter, teammate, titleId, onClose }: Pr
   const name = match.data?.players.find((p) => p.isMe)?.name ?? null;
   const view = shareCard({ detail, summary, filter, name, mood: withMood ? (remarks.data?.mood.text ?? null) : null, units: settings, teammate: onCard });
   const card = useRef<HTMLDivElement>(null);
-  const [busy, setBusy] = useState(false);
-  const [status, setStatus] = useState("");
+  const { busy, status, run } = useImageExport({ node: card, filename: shareFilename(detail, filter, onCard), log: { card: "session" } });
 
   // Keyed on what's missing, so a refetch with the same gap doesn't warn again.
   const nullKey = view.nullStats.join(",");
@@ -83,46 +78,6 @@ function ShareDialog({ detail, summary, filter, teammate, titleId, onClose }: Pr
   useEffect(() => {
     if (moodError !== null) console.warn("[grindlog] share/no_mood", { key: detail.key, filter: f, error: moodError });
   }, [moodError, detail.key, f]);
-
-  // Always 3×, whatever the screen's own pixel ratio.
-  const render = async (): Promise<Blob> => {
-    if (!card.current) throw new Error("no card");
-    const blob = await toBlob(card.current, { pixelRatio: 3 });
-    if (!blob) throw new Error("empty blob");
-    return blob;
-  };
-
-  const run = async (kind: Kind) => {
-    if (busy) return;
-    setBusy(true);
-    setStatus("");
-    const t0 = performance.now();
-    const png = render();
-    // Marked as handled now: on a failure it's read again below, since a denied copy can throw
-    // before the render has settled, and only the render's outcome tells which step failed.
-    png.catch(() => undefined);
-    try {
-      if (kind === "copy") {
-        // The promise goes in as is, so Chrome still counts the write as part of the click.
-        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-      } else {
-        const url = URL.createObjectURL(await png);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = shareFilename(detail, filter, onCard);
-        a.click();
-        setTimeout(() => { URL.revokeObjectURL(url); }, 1000);
-      }
-      console.info("[grindlog] share/export", { kind, ms: Math.round(performance.now() - t0), bytes: (await png).size });
-      setStatus(kind === "copy" ? "Copied" : "Saved");
-    } catch (e) {
-      const [step, error] = await png.then(() => [kind === "copy" ? "clipboard" : "save", e] as const, (r: unknown) => ["render", r] as const);
-      console.warn("[grindlog] share/export_failed", { kind, step, error: errorText(error), ms: Math.round(performance.now() - t0) });
-      setStatus(FAILED[step]);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   const off = !ready || busy;
   return (

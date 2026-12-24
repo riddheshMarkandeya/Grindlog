@@ -1,16 +1,21 @@
 // The season recap's Stage, banner and Trends link on the `season-recap` seed: E2E-S2's recap is ready (8 cards:
 // title, Season in numbers, Teammates, Best night, Streaks, Comebacks, Close games, summary), E2E-S1 is under the
 // floor, E2E-S3 runs. Serial: the stack is shared per worker and the last test's Dismiss changes server state.
+import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, Download, Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
+import { EXPORTED, stubClipboard } from "./share-card";
 
 test.use({ seed: "season-recap" });
 test.describe.configure({ mode: "serial" });
 
 const MEANT_TO_FAIL = /^Failed to load resource: .* (404|409|500) .*\/api\/recap/;
+/** One test's own expected error, cleared after it. */
+let expected: RegExp | null = null;
 test.afterEach(({ consoleErrors }) => {
-  expect(consoleErrors.filter((e) => !MEANT_TO_FAIL.test(e))).toEqual([]);
+  expect(consoleErrors.filter((e) => !MEANT_TO_FAIL.test(e) && !expected?.test(e))).toEqual([]);
+  expected = null;
 });
 
 const CARDS = 8;
@@ -23,7 +28,7 @@ async function seasonIds(request: APIRequestContext): Promise<Record<string, num
 
 const stage = (page: Page) => page.getByRole("dialog", { name: "Season recap" });
 const counter = (page: Page) => stage(page).getByText(new RegExp(`^\\d+ / ${String(CARDS)}$`));
-const host = (page: Page) => stage(page).locator("[aria-live=polite]");
+const host = (page: Page) => stage(page).locator("[aria-live=polite][tabindex]");
 const banner = (page: Page) => page.getByRole("region", { name: "Season recap" });
 /** Axe only on settled frames: mid-fade, a card's colours are blended with the one before. */
 const settled = (page: Page) => page.waitForFunction("document.getAnimations().every((a) => a.playState !== 'running')");
@@ -322,6 +327,204 @@ test.describe("motion", () => {
   });
 });
 
+
+test.describe("sharing the Type wall", () => {
+  const button = (page: Page, name: string) => stage(page).getByRole("button", { name });
+  const box = (page: Page) => stage(page).getByRole("checkbox", { name: "Hide friends' names" });
+  const exportable = async (page: Page) => {
+    await expect(button(page, "Copy image")).toHaveAttribute("aria-disabled", "false");
+    await expect(button(page, "Download PNG")).toHaveAttribute("aria-disabled", "false");
+  };
+  async function toWall(page: Page) {
+    while ((await button(page, "Done").count()) === 0) await button(page, "Next").click();
+    await expect(stage(page).getByRole("heading", { name: "Your season" })).toBeVisible();
+  }
+  async function openWall(page: Page) {
+    await openFromBanner(page);
+    await toWall(page);
+  }
+  /** The fields of each `[grindlog] <event>` line, from now on. */
+  const logged = (page: Page, event: string) => {
+    const seen: Promise<unknown>[] = [];
+    page.on("console", (m) => { if (m.text().startsWith(`[grindlog] ${event} `)) seen.push(m.args()[1]?.jsonValue() ?? Promise.resolve(null)); });
+    return seen;
+  };
+  async function save(page: Page): Promise<Download> {
+    const [download] = await Promise.all([page.waitForEvent("download"), button(page, "Download PNG").click()]);
+    return download;
+  }
+  /** A PNG's size, its four corner pixels' alpha, and whether each edge's middle is plain background (no frame line). */
+  const inspect = (page: Page, png: Buffer) => page.evaluate<{ size: number[]; corners: number[]; plainEdges: boolean[] }>(`(async () => {
+    const bytes = Uint8Array.from(atob("${png.toString("base64")}"), (c) => c.charCodeAt(0));
+    const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext("2d");
+    ctx.drawImage(bmp, 0, 0);
+    const px = (x, y) => [...ctx.getImageData(x, y, 1, 1).data];
+    const alpha = (x, y) => px(x, y)[3];
+    const plain = (x, y) => String(px(x, y)) === String(px(20, 20));
+    const [r, b] = [bmp.width - 1, bmp.height - 1];
+    return { size: [bmp.width, bmp.height], corners: [alpha(0, 0), alpha(r, 0), alpha(0, b), alpha(r, b)], plainEdges: [plain(0, b >> 1), plain(r, b >> 1), plain(r >> 1, 0), plain(r >> 1, b)] };
+  })()`);
+  const FULL = { size: [1080, 1920], corners: [255, 255, 255, 255], plainEdges: [true, true, true, true] };
+
+  test("Download saves the wall at 1080×1920, edge to edge, though the Stage shows it scaled down", async ({ page }) => {
+    const lines = logged(page, "share/export");
+    await page.setViewportSize({ width: 1024, height: 600 });
+    await openWall(page);
+    await exportable(page);
+    const shown = await stage(page).getByText("MATCHES", { exact: true }).evaluate((n) => (n as unknown as El & { getBoundingClientRect(): { height: number }; offsetHeight: number }).getBoundingClientRect().height / (n as unknown as { offsetHeight: number }).offsetHeight);
+    expect(shown).toBeLessThan(0.95);
+    const download = await save(page);
+    expect(download.suggestedFilename()).toBe("rl-season-e2e-s2.png");
+    expect(await inspect(page, readFileSync(await download.path()))).toEqual(FULL);
+    await expect(stage(page).getByText("Saved")).toBeVisible(EXPORTED);
+    expect(lines).toHaveLength(1);
+    expect(await lines[0]).toMatchObject({ card: "season", kind: "download", hidden: false, name: true, dates: true });
+  });
+
+  // A Chrome started at that scale: Playwright's deviceScaleFactor leaves borders at 1px, where real scaling snaps
+  // them to device pixels: a border on the wall would put the PNG a pixel or two off.
+  for (const scale of [1.25, 1.5]) {
+    test(`at ${String(scale * 100)}% Windows scaling the PNG is still exactly 1080×1920`, async ({ playwright, baseURL, consoleErrors }) => {
+      const browser = await playwright.chromium.launch({ channel: "chrome", args: [`--force-device-scale-factor=${String(scale)}`] });
+      try {
+        const page = await browser.newPage({ viewport: null, reducedMotion: "reduce", ...(baseURL ? { baseURL } : {}) });
+        // The fixture only watches its own page; this one's errors go to the same check.
+        page.on("console", (m) => { if (m.type() === "error") consoleErrors.push(`${m.text()} (${m.location().url})`); });
+        page.on("pageerror", (e) => consoleErrors.push(e.message));
+        await openWall(page);
+        await exportable(page);
+        expect(await page.evaluate("devicePixelRatio")).toBe(scale);
+        expect(await inspect(page, readFileSync(await (await save(page)).path()))).toEqual(FULL);
+      } finally {
+        await browser.close();
+      }
+    });
+  }
+
+  test("Copy hands over the PNG; changing the box clears the message about the old image", async ({ page }) => {
+    const lines = logged(page, "share/export");
+    await stubClipboard(page, false);
+    await openWall(page);
+    await exportable(page);
+    await button(page, "Copy image").click();
+    await expect(stage(page).getByText("Copied")).toBeVisible(EXPORTED);
+    expect(await page.evaluate(`(async () => { const b = await createImageBitmap(window.__clip); return [window.__clip.type, b.width, b.height]; })()`)).toEqual(["image/png", 1080, 1920]);
+    await box(page).check();
+    await expect(stage(page).getByText("Copied")).toHaveCount(0);
+    await button(page, "Copy image").click();
+    await expect(stage(page).getByText("Copied")).toBeVisible(EXPORTED);
+    expect(await lines[1]).toMatchObject({ card: "season", kind: "copy", hidden: true });
+  });
+
+  test("the box hides the friend's name on the wall alone, by keyboard, until the Stage closes", async ({ page }) => {
+    await openWall(page);
+    await expect(box(page)).not.toBeChecked();
+    await expect(host(page)).toContainText("WITH SAMMY");
+    await box(page).focus();
+    await page.keyboard.press(" ");
+    await expect(box(page)).toBeChecked();
+    await expect(counter(page)).toHaveText(`${String(CARDS)} / ${String(CARDS)}`);
+    await expect(host(page)).toContainText("WITH A FRIEND");
+    await expect(host(page)).not.toContainText("SAMMY");
+    await button(page, "Back").click();
+    await expect(box(page)).toHaveCount(0);
+    await button(page, "Next").click();
+    await expect(box(page)).toBeChecked();
+    await expect(host(page)).toContainText("WITH A FRIEND");
+    await button(page, "Done").click();
+    await banner(page).getByRole("button", { name: "See your season" }).click();
+    await toWall(page);
+    await expect(box(page)).not.toBeChecked();
+    await expect(host(page)).toContainText("WITH SAMMY");
+  });
+
+  test("a refused copy points to Download and warns once; at 320px its message fits and the wall keeps its size", async ({ page }) => {
+    test.slow(); // four exports, any of them slow to encode
+    const warned = logged(page, "share/export_failed");
+    await stubClipboard(page, true);
+    await openWall(page);
+    await exportable(page);
+    for (const width of [320, 768, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 640 });
+      // Clears the last width's message.
+      await box(page).click();
+      const wall = () => stage(page).getByText("MATCHES", { exact: true }).boundingBox();
+      const before = await wall();
+      await button(page, "Copy image").click();
+      const message = stage(page).getByText("Couldn't copy, try Download");
+      await expect(message).toBeVisible(EXPORTED);
+      expect(await wall(), String(width)).toEqual(before);
+      expect(await page.evaluate("document.querySelector('dialog[open]').scrollWidth"), String(width)).toBeLessThanOrEqual(width);
+      const at = await message.boundingBox();
+      const done = await button(page, "Done").boundingBox();
+      if (!at || !done) throw new Error("no box");
+      expect(at.x + at.width, String(width)).toBeLessThanOrEqual(done.x);
+      expect(at.y + at.height, String(width)).toBeLessThanOrEqual(640);
+    }
+    expect(warned).toHaveLength(4);
+    expect(await warned[0]).toMatchObject({ card: "season", kind: "copy", step: "clipboard", hidden: true, name: true, dates: true });
+  });
+
+  test("the export waits for your name, and goes ahead without it once that fetch fails", async ({ page }) => {
+    expected = /^Failed to load resource: .* 404 .*\/api\/ids/;
+    const lines = logged(page, "share/export");
+    const { promise: held, resolve: release } = Promise.withResolvers<undefined>();
+    await page.route("**/api/ids", async (route) => {
+      await held;
+      await route.fulfill({ status: 404, json: { error: "not_found" } });
+    });
+    await openWall(page);
+    await expect(button(page, "Copy image")).toHaveAttribute("aria-disabled", "true");
+    await expect(button(page, "Download PNG")).toHaveAttribute("aria-disabled", "true");
+    release(undefined);
+    await exportable(page);
+    await save(page);
+    await expect(stage(page).getByText("Saved")).toBeVisible(EXPORTED);
+    expect(await lines[0]).toMatchObject({ card: "season", name: false, dates: true });
+  });
+
+  test("mid-export the box is dimmed like the buttons, and ignores a press", async ({ page }) => {
+    await page.addInitScript("Object.defineProperty(navigator, 'clipboard', { value: { write: () => new Promise(() => {}) } })");
+    await openWall(page);
+    await exportable(page);
+    const label = box(page).locator("xpath=..");
+    await expect(label).toHaveCSS("opacity", "1");
+    await button(page, "Copy image").click();
+    await expect(box(page)).toHaveAttribute("aria-disabled", "true");
+    await expect(label).toHaveCSS("opacity", "0.35");
+    await box(page).focus();
+    await page.keyboard.press(" ");
+    await expect(box(page)).not.toBeChecked();
+    await expect(host(page)).toContainText("WITH SAMMY");
+  });
+
+  test("without a teammates card there is no box, and the wall still exports", async ({ page }) => {
+    await page.route("**/api/recap/*", async (route) => {
+      if (route.request().url().endsWith("/latest")) { await route.continue(); return; }
+      const res = await route.fetch();
+      const body = (await res.json()) as { cards: object };
+      await route.fulfill({ response: res, json: { ...body, cards: { ...body.cards, teammates: null } } });
+    });
+    await page.goto("/recap");
+    await banner(page).getByRole("button", { name: "See your season" }).click();
+    await expect(button(page, "Next")).toBeVisible();
+    await toWall(page);
+    await exportable(page);
+    await expect(stage(page).getByRole("checkbox")).toHaveCount(0);
+    expect((await save(page)).suggestedFilename()).toBe("rl-season-e2e-s2.png");
+  });
+
+  test("only the wall card has the controls, never the grid", async ({ page }) => {
+    await openFromBanner(page);
+    await expect(button(page, "Copy image")).toHaveCount(0);
+    await toWall(page);
+    await expect(button(page, "Copy image")).toBeVisible();
+    await button(page, "All cards").click();
+    await expect(button(page, "Copy image")).toHaveCount(0);
+    await expect(box(page)).toHaveCount(0);
+  });
+});
 
 test("Dismiss failing says so inline; refused (409), the banner follows the refetch", async ({ page }) => {
   await page.route("**/api/recap/*/dismiss", (route) => route.fulfill({ status: 500, json: { error: "internal" } }));

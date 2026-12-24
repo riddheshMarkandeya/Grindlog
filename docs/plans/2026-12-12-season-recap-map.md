@@ -130,7 +130,8 @@ after one opening card of Rocket Rundown-style totals. S24 (tracked from 19 Oct)
     `src/web/pages/recap/ShareCard.tsx` (html-to-image at 3× from a 360×640 node gives 1080×1920, copy and
     Download PNG, its `FAILED` strings and `share/export` log), capturing a static final-state render off screen,
     never the animated card. Hidden names read "WITH A FRIEND"; the file name extends `shareFilename`; claim lines
-    never go on the type wall.
+    never go on the type wall. Revised 2026-12-23 (WP5): the export draws the Stage's own wall, with its scale undone,
+    not a second off-screen render: only the wall's wrapper animates, so that node is always in its final state.
   - *Definitions left to the build plans* (each a registry stat rule, decided in its work package's plan with the
     `stat-honesty` checklist): the record list (start: busiest day, longest win run, biggest comeback deficit) and
     what counts as a first ("earlier" = counted matches before the season's `range.from`); best session's measure

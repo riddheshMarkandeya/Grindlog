@@ -85,7 +85,9 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   ←/→/Space, a click with the left third back, All cards; with motion on, a step slides the new card over the old one
   on an inert layer), `Card.tsx` (final state; with `motion`, the Kinetic entrance and the hero count-up), `motion.ts`
   (`useMotion`, the one `data-motion` gate; reduced motion keeps the final states and the fade), `AllCards.tsx`, `TypeWall.tsx` (the summary's 360×640
-  node, scaled to fit), `RecapBanner.tsx` (`RecapLayout`, the banner above every Recap route, with Dismiss) and
+  node, scaled to fit), `WallShare.tsx` (its Copy, Download and hide-friends'-names controls; exports that node through
+  `components/useImageExport.ts`, shared with the session's `ShareCard.tsx`; file name from `seasonFilename` in
+  `logic/share-card.ts`), `RecapBanner.tsx` (`RecapLayout`, the banner above every Recap route, with Dismiss) and
   `RecapLink.tsx` (the Trends season head's link or quiet floor line); every string, card gate and claim line from
   `logic/season-recap.ts` (`recapBeats`, `stepTo`, `wallSize`, `wallName`, `seasonSpan`, `countAt`, `slideDir`, `kickerWords`);
   `pages/` placeholders until WP6+),

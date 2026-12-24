@@ -2,7 +2,7 @@
 // (By playlist bars, the win run, the biggest comeback, the records board or the Type wall), a note and its claim
 // lines. Everything shown comes from the Beat, worded and tested in logic/season-recap.ts. With `motion` the same
 // final state gets the Kinetic entrance (CSS under [data-motion]); readers only ever get the final text.
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useState, type CSSProperties, type RefObject } from "react";
 import { whole } from "../../logic/format";
 import { recordLabel } from "../../logic/friends";
 import { countAt, kickerWords, type Beat, type Extra, type Seg, type WallBlock } from "../../logic/season-recap";
@@ -105,14 +105,14 @@ function Block({ extra }: { extra: Exclude<Extra, WallBlock> }) {
   }
 }
 
-export function Card({ beat, motion = false }: { beat: Beat; motion?: boolean }) {
+export function Card({ beat, motion = false, wallRef }: { beat: Beat; motion?: boolean; wallRef?: RefObject<HTMLDivElement | null> }) {
   const gate = motion ? "" : undefined;
   if (beat.extra?.kind === "wall") {
     return (
       <article className={styles.wallCard} style={hueStyle(beat.hue)} data-motion={gate}>
         <Kicker text={beat.kicker} motion={motion} />
-        {/* The wrapper pops in, not the wall node: that one is also rendered off screen for the export. */}
-        <div className={styles.wallIn}><TypeWall wall={beat.extra} /></div>
+        {/* The wrapper pops in, not the wall node: that one is what the export draws, even mid-entrance. */}
+        <div className={styles.wallIn}><TypeWall wall={beat.extra} wallRef={wallRef} /></div>
       </article>
     );
   }

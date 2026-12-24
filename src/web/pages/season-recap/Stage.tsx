@@ -12,6 +12,7 @@ import { AllCards } from "./AllCards";
 import { Card } from "./Card";
 import { useMotion } from "./motion";
 import styles from "./SeasonRecap.module.css";
+import { WallShare } from "./WallShare";
 
 export type StageFrom = "banner" | "trends";
 
@@ -65,10 +66,10 @@ interface Seen { at: number; of: number; grid: boolean }
 /** A card change in progress: the card just left and which way it goes. */
 interface Slide { from: number; dir: "next" | "back" }
 
-/** A dialog-level key that isn't a button's or link's own: Space on Back must press Back, not step forward. */
+/** A key that belongs to the control it was pressed on: Space on Back must press Back, not step forward. */
 const ownKey = (e: KeyboardEvent, host: HTMLElement | null) => {
   const t = e.target as HTMLElement;
-  return t !== host && t.closest("button, a") !== null;
+  return t !== host && t.closest("button, a, input") !== null;
 };
 
 function StageBody({ seasonId, from, dialog, seenRef }: {
@@ -87,14 +88,17 @@ function StageBody({ seasonId, from, dialog, seenRef }: {
   const [slide, setSlide] = useState<Slide | null>(null);
   // The last step was Back: the progress segment it lands on is already full, so it doesn't refill.
   const [back, setBack] = useState(false);
+  // Here, not in the share controls: it outlives stepping back, and resets with each opening.
+  const [hideFriends, setHideFriends] = useState(false);
   const host = useRef<HTMLDivElement>(null);
+  const wall = useRef<HTMLDivElement>(null);
   const close = () => dialog.current?.close();
 
   const data = recap.data;
   const ready = data?.state === "ready" ? data : null;
   const name = ids.data ? wallName(ids.data, settings.account) : null;
   const span = useMemo(() => (seasons.data ? seasonSpan(seasons.data, seasonId) : null), [seasons.data, seasonId]);
-  const beats = useMemo(() => (ready ? recapBeats(ready, { clock: settings.clock, name, span }) : []), [ready, settings.clock, name, span]);
+  const beats = useMemo(() => (ready ? recapBeats(ready, { clock: settings.clock, name, span, hideFriends }) : []), [ready, settings.clock, name, span, hideFriends]);
   // A refetch can drop cards (a season edit); the index stays in range.
   const at = stepTo(index, "stay", beats.length).index;
   const gone = recap.error instanceof ApiError && recap.error.status === 404;
@@ -169,6 +173,7 @@ function StageBody({ seasonId, from, dialog, seenRef }: {
   };
   const beat = beats[at];
   const last = at === beats.length - 1;
+  const onWall = beat?.id === "summary";
   // Only while motion is on and the card left still exists: an OS switch to reduced motion mid-slide (no animationend
   // comes), leaving for the grid or a refetch that drops cards can't leave the layer, or the incoming slide, behind.
   const leaving = motion && slide ? beats[slide.from] : undefined;
@@ -202,14 +207,25 @@ function StageBody({ seasonId, from, dialog, seenRef }: {
             )}
             {/* The Back and Next buttons are the keyboard and reader path; this click is a pointer shortcut. */}
             <div className={styles.host} ref={host} tabIndex={-1} aria-live="polite" onClick={onCardClick}>
-              {beat && <div key={beat.id} className={slot}><Card beat={beat} motion={motion} /></div>}
+              {beat && <div key={beat.id} className={slot}><Card beat={beat} motion={motion} wallRef={wall} /></div>}
             </div>
           </>
         )}
       </div>
       {!grid && (
-        <div className={styles.nav}>
+        <div className={cx(styles.nav, onWall && styles.navShare)}>
           <button type="button" className={styles.pill} disabled={at === 0} onClick={() => { step("back"); }}>Back</button>
+          {onWall && ready && (
+            <WallShare
+              wall={wall}
+              season={ready.season}
+              ready={!ids.isPending && !seasons.isPending}
+              on={{ name: name !== null, dates: span !== null }}
+              hasFriend={ready.cards.teammates !== null}
+              hidden={hideFriends}
+              setHidden={setHideFriends}
+            />
+          )}
           <button type="button" className={cx(styles.pill, styles.next)} onClick={() => { step("next"); }}>{last ? "Done" : "Next"}</button>
         </div>
       )}

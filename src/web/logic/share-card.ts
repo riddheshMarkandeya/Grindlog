@@ -135,6 +135,9 @@ export function shareFilename({ startedAt }: { startedAt: number }, filter: Play
   return `rl-session-${when}-${slug}${withSlug}.png`;
 }
 
+/** `rl-season-s24.png`: the season alone, never a friend's name. */
+export const seasonFilename = (season: string): string => `rl-season-${slugOf(season) || "recap"}.png`;
+
 /** The form line's height when the text leaves it no more room. */
 export const LINE_MIN = 48;
 /** Room at the line's edges, so the end dots aren't clipped. */

@@ -59,6 +59,8 @@ export interface BeatOpts {
   name?: string | null;
   /** The season's first and last day; null when the season table doesn't place it. */
   span?: { from: string; last: string } | null;
+  /** The wall says "WITH A FRIEND" instead of the teammate's name; the Teammates card keeps it. */
+  hideFriends?: boolean;
 }
 
 const HUE: Record<BeatId, string> = {
@@ -234,7 +236,7 @@ function summary(r: Ready, o: BeatOpts): Beat {
     c.bestNight && `${whole(c.bestNight.busiestDay.matches)} IN ONE NIGHT`,
     c.streaks && `${whole(c.streaks.win)} STRAIGHT WINS`,
     c.comebacks && plural(c.comebacks.n, "COMEBACK", "COMEBACKS"),
-    c.teammates && `${whole(c.teammates.top.matches)} WITH ${c.teammates.top.name.toUpperCase()}`,
+    c.teammates && `${whole(c.teammates.top.matches)} WITH ${o.hideFriends ? "A FRIEND" : c.teammates.top.name.toUpperCase()}`,
   ].filter((t): t is string => typeof t === "string");
   const head = o.span ? `${r.season.name} · ${spanText(o.span, o.locale)}` : r.season.name;
   return {

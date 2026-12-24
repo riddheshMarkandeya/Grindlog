@@ -23,9 +23,9 @@
 .seg > i { display: block; height: 100%; border-radius: inherit; transform-origin: left; }
 .count { font-size: 13px; color: var(--muted); white-space: nowrap; }
 .pill { background: var(--recap-shade); color: var(--recap-ink); border: 1px solid var(--recap-track); border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 600; font-size: 13px; cursor: pointer; white-space: nowrap; transition: background var(--dur-1); }
-.pill:hover:not(:disabled) { background: var(--recap-rule); }
-.pill:active:not(:disabled) { scale: var(--press); }
-.pill:disabled { opacity: .35; cursor: default; }
+.pill:hover:not(:disabled, [aria-disabled="true"]) { background: var(--recap-rule); }
+.pill:active:not(:disabled, [aria-disabled="true"]) { scale: var(--press); }
+.pill:is(:disabled, [aria-disabled="true"]) { opacity: .35; cursor: default; }
 .next { background: var(--recap-ink); color: var(--recap-on-ink); border-color: var(--recap-ink); }
 .next:hover:not(:disabled) { background: var(--recap-ink-hover); }
 .x { width: 32px; height: 32px; padding: 0; flex: none; font-size: 18px; line-height: 1; }
@@ -40,6 +40,22 @@
 .fade { animation: fadeIn var(--dur-2) linear both; }
 @keyframes fadeIn { from { opacity: 0; } }
 .nav { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; padding: var(--s3) var(--s4) var(--s4); }
+/* The wall's row adds its share controls, on a line of their own until everything fits on one. The message has its own
+   column, two lines of it no taller than a button, so one appearing never resizes the wall. */
+.navShare { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "share share share" "back status next"; gap: var(--s2) var(--s3); }
+.navShare > :first-child { grid-area: back; justify-self: start; }
+.navShare > .next { grid-area: next; }
+.share { grid-area: share; display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--s2) var(--s3); }
+.hide { display: flex; align-items: center; gap: var(--s2); min-height: 32px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.hide input { width: 16px; height: 16px; margin: 0; accent-color: var(--recap-ink); cursor: inherit; }
+.hide:has([aria-disabled="true"]) { opacity: .35; cursor: default; }
+.shareStatus { grid-area: status; font-size: 13px; line-height: 1.2; text-align: center; }
+/* The box on a line of its own, so the two buttons stay side by side. */
+@media (max-width: 480px) { .hide { flex-basis: 100%; justify-content: center; } }
+@media (min-width: 900px) {
+  .navShare { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto; grid-template-areas: "back share status next"; }
+  .shareStatus { text-align: left; }
+}
 
 /* one card, its final state */
 .card { position: relative; min-height: 100%; display: flex; flex-direction: column; justify-content: center; overflow: hidden; padding: var(--s5) 0; }
@@ -80,8 +96,9 @@
 /* the Type wall: a 360×640 node, scaled down to fit */
 .wallCard { display: flex; flex-direction: column; align-items: center; height: 100%; padding: var(--s3) var(--s4); gap: var(--s3); }
 .wallFit { flex: 1; min-height: 0; width: 100%; display: flex; justify-content: center; }
-.wallBox { flex: none; }
-.wall { --hue: var(--recap-intro); position: relative; display: flex; flex-direction: column; width: 360px; height: 640px; padding: 26px 24px 20px; overflow: hidden; border-radius: 14px; background: var(--recap-page); border: 1px solid var(--recap-rule); color: var(--recap-ink); transform-origin: top left; }
+/* The frame is the box's, not the wall's: the wall is what an export draws, edge to edge. */
+.wallBox { flex: none; overflow: hidden; border-radius: 14px; box-shadow: 0 0 0 1px var(--recap-rule); }
+.wall { --hue: var(--recap-intro); position: relative; display: flex; flex-direction: column; width: 360px; height: 640px; padding: 27px 25px 21px; overflow: hidden; background: var(--recap-page); color: var(--recap-ink); transform-origin: top left; }
 .wallHead { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .wallHead b { font-size: 18px; }
 .wallHead span { color: var(--muted); }

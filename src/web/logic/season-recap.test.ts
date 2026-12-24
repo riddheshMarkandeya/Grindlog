@@ -343,6 +343,22 @@ describe("Type wall", () => {
     expect(wall(r).lines.map((l) => l.text)).toContain("8 STRAIGHT WINS");
   });
 
+  test("hiding friends' names changes only the wall's teammates line", () => {
+    const r = ready({}, { teammates: { top: mate("Kai", 254, 130, 120), others: [], solo: { matches: 1, of: 433 } } });
+    expect(wall(r).lines.at(-1)?.text).toBe("254 WITH KAI");
+    const hidden = wall(r, { hideFriends: true });
+    expect(hidden.lines.map((l) => l.text)).toEqual(["433", "MATCHES", "205 WINS", "254 WITH A FRIEND"]);
+    expect(JSON.stringify(hidden)).not.toMatch(/kai/i);
+    expect(hidden.sizes).toEqual(wallSize(["433", "MATCHES", "205 WINS", "254 WITH A FRIEND"]));
+    expect(beat(r, "teammates", { hideFriends: true })).toEqual(beat(r, "teammates"));
+  });
+
+  test("no teammates card, no friend line, hidden or not", () => {
+    for (const hideFriends of [false, true]) {
+      expect(wall(ready(), { hideFriends }).lines.map((l) => l.text)).toEqual(["433", "MATCHES", "205 WINS"]);
+    }
+  });
+
   test("the header: your name, the season and its days", () => {
     const w = wall(ready(), { locale: "en-GB", name: "Riddle", span: { from: "2026-10-01", last: "2026-12-13" } });
     expect([w.name, w.head]).toEqual(["Riddle", "S24 · 1 Oct – 13 Dec 2026"]);

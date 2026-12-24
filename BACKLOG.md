@@ -15,9 +15,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
    honesty audit.
 5. ~~The stats honesty audit~~ Done: the audit (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`) and
    WP1–WP5 built by 2026-12-11 (`git log --grep="stats honesty WP"`). Next: Season recap.
-6. Season recap build: WP1–WP5 below (WP4 as WP4a and WP4b), in order, each planned in its own session from the frozen map
-   (`docs/plans/2026-12-12-season-recap-map.md`, frozen 2026-12-14). S25 started 2026-12-14, so S24's recap is the
-   first; landing near then is nice, not required.
+6. ~~Season recap build~~ Done: WP1–WP5 built by 2026-12-23 (`git log --grep="season recap WP"`) from the map
+   (`docs/plans/2026-12-12-season-recap-map.md`).
 7. Release v0.1.8.
 8. Replay analysis feasibility test (separate repo, time-boxed). Nothing in 2–7 waits on it, so it can move up.
 
@@ -158,9 +157,9 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   kicker word by word, number slam and count-up, sideways slides, progress fill; reduced motion keeps WP4a's final
   states. The words drift about 4 s and stop, no endless marquee (user, 2026-12-22). Record: the commit body
   (`git log --grep="season recap WP4b"`).
-- [ ] **[feature, Med, Standard]** Season recap WP5, share card: Share and hide friends' names on the Type wall
-  (WP4a already renders it, user 2026-12-15), export on `ShareCard.tsx`'s html-to-image path from a static render.
-  Map: "Share card layout", "Build rules".
+- [x] **[feature, Med, Standard]** Season recap WP5, share card: Copy image, Download PNG and "Hide friends' names" in
+  the Stage's bottom row on the Type wall (on the card, no second dialog; user 2026-12-23), exporting the wall on
+  screen. Record: the commit body (`git log --grep="season recap WP5"`).
 - [ ] **[feature, Low, Substantial]** Year recap (season recap map, 2026-12-12): a recap of a calendar year, reusing
   the season recap's cards and gates. Trigger: January 2028 (2027 is the first full tracked year). Record:
   `docs/plans/2026-12-12-season-recap-map.md` (Out of scope).
@@ -371,7 +370,13 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   showed once on 2026-11-06 at the end of a live session, then cleared by itself. The same card exported
   fine in the same Chrome, and in a clean one, so there is no repro. Next time, before retrying, read
   `[grindlog] share/export_failed` in that tab's console, since the error goes nowhere else: `empty blob` means
-  the canvas gave nothing back, and anything else is the SVG step of `toBlob`.
+  the canvas gave nothing back, and anything else is the SVG step of `toBlob`. The season recap's Type wall
+  exports through the same `useImageExport`; the line's `card` field says which one failed.
+- [ ] **[bug (latent), Low, Standard]** Trigger: a `[grindlog] share/export` line with `ms` over 5000 in real use, or
+  someone saying a copy or download seems stuck. Chrome encodes a `canvas.toBlob` PNG in idle time, and in the e2e
+  Chrome 27 of 384 exports (2026-12-23) waited about 6.7 s there; all of them finished. Both share cards only dim
+  their buttons meanwhile. Not measured in an everyday Chrome window. Options: a "Making the image" status, or an
+  encode that doesn't wait for idle time (check `OffscreenCanvas.convertToBlob` and a worker first).
 - [ ] **[tooling, Low, Standard]** Trigger: a rules-diff report saying "removed: N in an ignored
   playlist" while the same run's recompute skipped or failed an ignored-playlist match. `diffRecords`
   counts every stored ignored-playlist match missing from the recompute as removed. A skipped or

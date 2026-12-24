@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures";
-import { filterLines, measureCard, openCard, shareButton, shareDialog } from "./share-card";
+import { EXPORTED, filterLines, measureCard, openCard, shareButton, shareDialog, stubClipboard } from "./share-card";
 
 const THEMES = ["carbon", "slate", "oled"] as const;
 // The one 404 a test brings about on purpose; only that test lets it through.
@@ -23,13 +23,6 @@ const warnings = (page: Page, event: string) => {
   });
   return seen;
 };
-
-/** Stands in for the clipboard, so a test never touches the machine's real one: `write` keeps the
- * PNG on `window.__clip`, or rejects as a denied permission would. */
-const stubClipboard = (page: Page, deny: boolean) =>
-  page.addInitScript(`navigator.clipboard.write = ${deny
-    ? `() => Promise.reject(new DOMException("Write permission denied.", "NotAllowedError"))`
-    : `async (items) => { window.__clip = await items[0].getType("image/png"); }`};`);
 
 test("the card opens on the session with its name, record and tiles, fits, and passes axe in every theme", async ({ page }) => {
   await page.goto("/recap/e2e-seed-won");
@@ -80,7 +73,7 @@ test("Download saves a 1080×1440 PNG named for the session's start and filter",
   expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
   // IHDR's width and height, big-endian, right after the chunk's type.
   expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1080, 1440]);
-  await expect(shareDialog(page).getByText("Saved")).toBeVisible();
+  await expect(shareDialog(page).getByText("Saved")).toBeVisible(EXPORTED);
   expect(failed).toEqual([]);
 });
 
@@ -89,7 +82,7 @@ test("Copy hands the clipboard a 1080×1440 PNG", async ({ page }) => {
   await page.goto("/recap/e2e-seed-won");
   await openCard(page);
   await shareDialog(page).getByRole("button", { name: "Copy image" }).click();
-  await expect(shareDialog(page).getByText("Copied")).toBeVisible();
+  await expect(shareDialog(page).getByText("Copied")).toBeVisible(EXPORTED);
   expect(await page.evaluate(`(async () => {
     const bmp = await createImageBitmap(window.__clip);
     return [window.__clip.type, bmp.width, bmp.height];
@@ -103,7 +96,7 @@ test("a refused copy says so, points to Download, and warns which step failed", 
   await openCard(page);
   const copy = shareDialog(page).getByRole("button", { name: "Copy image" });
   await copy.click();
-  await expect(shareDialog(page).getByText("Couldn't copy, try Download")).toBeVisible();
+  await expect(shareDialog(page).getByText("Couldn't copy, try Download")).toBeVisible(EXPORTED);
   await expect(copy).toHaveAttribute("aria-disabled", "false");
   await expect.poll(() => warned.length).toBe(1);
 });
