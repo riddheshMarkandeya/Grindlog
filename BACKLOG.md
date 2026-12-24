@@ -17,11 +17,17 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
    WP1–WP5 built by 2026-12-11 (`git log --grep="stats honesty WP"`). Next: Season recap.
 6. ~~Season recap build~~ Done: WP1–WP5 built by 2026-12-23 (`git log --grep="season recap WP"`) from the map
    (`docs/plans/2026-12-12-season-recap-map.md`).
-7. Release v0.1.8.
-8. Replay analysis feasibility test (separate repo, time-boxed). Nothing in 2–7 waits on it, so it can move up.
+7. ~~Release v0.1.8~~ Done: published 2026-12-24. Next: the killed tray fix.
+8. A killed tray counts as Quit and stops Grindlog (bug, added 2026-12-24).
+9. Replay analysis feasibility test (separate repo, time-boxed). Nothing in 2–8 waits on it, so it can move up.
 
 ## Items
 
+- [ ] **[bug, High, Standard]** A killed tray counts as Quit and stops Grindlog. When Defender killed the running 0.1.7
+  tray, it exited with code 0, which the supervisor reads as the user's Quit (`src/server/supervisor.ts:259`), so it
+  logged `quit_requested` and stopped the tracker. Nothing was recorded from 2026-12-23 16:39 until Grindlog was
+  opened again on 2026-12-24 16:18. Evidence: the prod `supervisor.log` at 2026-12-23T22:39:01Z has the tray's
+  `exited` with code 0 and no `quit_clicked` before it.
 - [ ] **[misc, Med, Trivial]** v1 roadmap (`docs/plans/2026-10-16-v1-roadmap.md`): every work package
   is deployed (WP9, the last, on 2026-11-02). Open items from the work packages:
   - **[design, Low, Trivial]** (from public release map step 8) Add back the themes midnight, dusk, steel and daylight (values in the
@@ -100,9 +106,26 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     out of the logs. Deferred from 3b's review (`docs/reviews/2026-11-10-wp3b-tray-view.md`).
 
 - [ ] **[misc, Low, TBD]** (from public release map step 9, deferred 2026-11-22) Code signing, once there are public
-  downloads (SignPath wants a track record; Azure's option is US/Canada only). The Reddit post (2026-11-20) drew 0
-  comments and v0.1.6 had 4 installer downloads on 2026-11-22. Trigger: around 2026-12-22, check the release
-  download counts (`gh api repos/riddheshMarkandeya/Grindlog/releases`); start only if they've picked up.
+  downloads (SignPath wants a track record; Azure's option is US/Canada only). Still deferred (user, 2026-12-24):
+  v0.1.7 had 7 installer downloads on 2026-12-24, so they haven't picked up (v0.1.6 had 4 on 2026-11-22). Defender
+  flags the 0.1.7 tray (next item), but 0.1.8 is clean on definitions 1.467.152.0. minisign on the exes was considered
+  and doesn't help: Windows and Defender only read Authenticode signatures. If we do sign, it covers
+  `grindlog-tray.exe`, `grindlog.exe`, the uninstaller and the installer, and runs before minisign. Triggers:
+  Defender flags 0.1.8 or later, Microsoft upholds the 0.1.7 detection, or downloads pick up (check again around
+  2027-01-24: `gh api repos/riddheshMarkandeya/Grindlog/releases`).
+- [ ] **[misc, High, Trivial]** Defender false positive on the tray, reported to Microsoft 2026-12-24: check both reports'
+  status. On 2026-12-23 at 16:38 Defender quarantined the running 0.1.7 `grindlog-tray.exe` on the prod install as
+  `Trojan:Win32/Yomal!rfn` (definitions 1.467.143.0). The 0.1.8 files scanned clean on the same definitions, but the
+  tray's source is unchanged, so it could be flagged too.
+  - 0.1.7 tray: https://www.microsoft.com/en-us/wdsi/submission/7aa8e259-f578-47a7-a1d9-626032c7ee6e (2026-12-24: in
+    progress, still detected, no analyst comment)
+  - 0.1.8 tray: https://www.microsoft.com/en-us/wdsi/submission/37cd5978-ece6-4b0a-8f10-8074b65ea61e (2026-12-24: no
+    detection on 1.467.152.0, cloud or client; Microsoft is closing it)
+
+  Close it when Microsoft clears 0.1.7. If they uphold the detection, or 0.1.8 gets flagged, revisit code signing (above).
+- [ ] **[misc, Low, Standard]** Retake the landing page screenshots (`site/screens/`, from 2026-11-19): they predate 0.1.7
+  and 0.1.8. Needs `bun run screens-data`, `bun run site:screens` and a look at every PNG for real names; the site
+  deploys apart from the app.
 - [ ] **[test-coverage, Low, Standard]** e2e `settings-tables.spec.ts:105` "+ Add a season starting today" failed
   once under the full `bun run e2e` on 2026-12-07 (the new row's Edit button was not focused within 5 s, line 121).
   It passed 10/10 alone and in the next full run (179/179). Trigger: a second failure; then read its trace.
@@ -220,6 +243,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   S25 start and the Casual Mercy Rule watch item below.
 
 ## Watch list
+- [ ] **[test-coverage, Low, Standard]** Trigger: a second `net::ERR_NO_BUFFER_SPACE` console error failing an e2e test
+  on CI. First: v0.1.8 run `51671490058` attempt 1, `season-recap.spec.ts:171`; the re-run passed.
 - [ ] **[test-coverage, Low, Standard]** Trigger: a second timeout. `record.test.ts` "toRecord on the fixtures >
   early-end" timed out once at 5203 ms (bound 5000) under the full `bun run check` on 2026-12-14 (WP2 review); it
   passed alone (20/20) and in the next full run. Then time the fixture's load, or raise its timeout like the other
