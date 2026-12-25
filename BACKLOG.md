@@ -123,9 +123,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     detection on 1.467.152.0, cloud or client; Microsoft is closing it)
 
   Close it when Microsoft clears 0.1.7. If they uphold the detection, or 0.1.8 gets flagged, revisit code signing (above).
-- [ ] **[misc, Low, Standard]** Retake the landing page screenshots (`site/screens/`, from 2026-11-19): they predate 0.1.7
-  and 0.1.8. Needs `bun run screens-data`, `bun run site:screens` and a look at every PNG for real names; the site
-  deploys apart from the app.
 - [ ] **[test-coverage, Low, Standard]** e2e `settings-tables.spec.ts:105` "+ Add a season starting today" failed
   once under the full `bun run e2e` on 2026-12-07 (the new row's Edit button was not focused within 5 s, line 121).
   It passed 10/10 alone and in the next full run (179/179). Trigger: a second failure; then read its trace.

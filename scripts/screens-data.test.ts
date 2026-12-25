@@ -105,6 +105,11 @@ describe("rewriteFilter", () => {
     expect(rewriteFilter("ranked|with:Epic|a|0,XboxOne|b|0", swap)).toBe("ranked|with:Epic|fake-2|0,Steam|fake-9|0");
   });
 
+  test("maps the account part, alone and after a with: list", () => {
+    expect(rewriteFilter("everything|acct:Epic|a|0", ids)).toBe("everything|acct:Epic|fake-1|0");
+    expect(rewriteFilter("11|with:XboxOne|b|0|acct:Epic|a|0", ids)).toBe("11|with:XboxOne|fake-2|0|acct:Epic|fake-1|0");
+  });
+
   test("leaves filters without teammates alone", () => {
     for (const f of ["everything", "ranked|solo", "casual"]) expect(rewriteFilter(f, ids)).toBe(f);
   });
@@ -235,6 +240,7 @@ describe("pseudonymise + scanLeaks", () => {
     db.run("INSERT INTO friends (primary_id, nickname, added_at) VALUES (?, 'Demogod', 0)", [FRIEND]);
     db.run("INSERT INTO never_suggest (primary_id, added_at) VALUES ('Steam|ghost|0', 0)");
     db.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, picked_at) VALUES ('g1', ?, 'usual', 'usual-1', 0)", [`everything|with:${FRIEND}`]);
+    db.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, picked_at) VALUES ('g1', ?, 'usual', 'usual-1', 0)", [`everything|with:${FRIEND}|acct:${ME}`]);
   });
 
   test("leaves no original id or name in any text column", () => {

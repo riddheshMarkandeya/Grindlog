@@ -193,14 +193,16 @@ const ID_COLUMNS: readonly [table: string, col: string][] = [
 ];
 
 const WITH = "|with:";
+const ACCOUNT = "|acct:";
 
-/** A remark pick's filter key, `<playlist>|with:<id>,<id>`, with each teammate id mapped. */
+/** A remark pick's filter key, `<playlist>|with:<id>,<id>|acct:<id>` (either part may be missing), with each id mapped. */
 export function rewriteFilter(filter: string, ids: ReadonlyMap<string, string>): string {
-  const at = filter.indexOf(WITH);
-  if (at < 0) return filter;
+  const fake = (id: string) => ids.get(id) ?? id;
+  const [rest = "", account] = filter.split(ACCOUNT);
+  const [playlist = "", friends] = rest.split(WITH);
   // Sorted like pairKey sorts a pair, or the dashboard would build a different key and miss the row.
-  const friends = filter.slice(at + WITH.length).split(",").map((id) => ids.get(id) ?? id).sort();
-  return `${filter.slice(0, at + WITH.length)}${friends.join(",")}`;
+  const withPart = friends === undefined ? "" : WITH + friends.split(",").map(fake).sort().join(",");
+  return playlist + withPart + (account === undefined ? "" : ACCOUNT + fake(account));
 }
 
 /** Rewrites every id, name and nickname in place; returns the originals for the leak scan. */
