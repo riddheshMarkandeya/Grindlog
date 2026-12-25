@@ -229,7 +229,7 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
 - `docs/plans/2026-12-12-season-recap-map.md`: the season recap map (charted 2026-12-12): a story of what only Grindlog
   knows after one Season in numbers card, click-through cards plus a reopenable one-page view, the shared counted set,
   no quips, a 9:16 share card, a fixed card list with per-card gates and per-playlist claim lines, a 30-match floor, a Kinetic type stage and a Type wall share card, compute on read; year recap and a playstyle classifier out. Frozen 2026-12-14;
-  built as BACKLOG Season recap WP1–WP5.
+  built as WP1–WP5 (`git log --grep="season recap WP"`).
 - `docs/plans/2026-12-11-wp4-clutch-friends-tiers.md`: stats honesty WP4, Clutch, Demos, Tilt and Friends on the noise
   tiers: the FEW pill under MIN_N (`fewJudged`) on tiles, rungs and the scorebug; Leads held; the Tilt streak hint;
   best/worst on Wilson floor vs ceiling; the Friends Diff coloured past z 2.5 (`diffJudged`); rules `few_floor`,
@@ -250,11 +250,11 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
   fix; one a11y item deferred to WP3).
 - `docs/plans/2026-12-09-wp1-noise-module.md`: stats honesty WP1, `src/shared/noise.ts` (house method, small-baseline
   guard picked in TDD, calibration as unit tests), the baseline SD on the wire, "What stood out" and the share card on it.
-- `docs/plans/2026-12-09-stats-honesty-audit.md`: BACKLOG "Next up" step 5, the stats honesty audit: every
+- `docs/plans/2026-12-09-stats-honesty-audit.md`: the stats honesty audit: every
   dashboard stat measured for noise on real data (permutation nulls on `prototype/honesty-audit`), a findings
   table with the user's verdicts (z ≥ 2.5, three wording tiers, mood retuned, demo-difference win % not built),
   and work packages WP1–WP5 plus a prototype; plan review folded in.
-- `docs/plans/2026-12-07-demo-stats.md`: BACKLOG "Next up" step 3, demo stats: every demo stored with both players
+- `docs/plans/2026-12-07-demo-stats.md`: demo stats: every demo stored with both players
   (`demo_events`, WP1), taken and net on Recap and Trends plus a Contribution Demos row (WP2), Trends' near-a-goal
   counts and the `demoed_a_lot` and revenge remarks (WP3); N = 5 s chosen by measurement; plan review folded in.
 - `docs/reviews/2026-12-08-demo-stats-wp3.md`: demo stats WP3 review summary (2 rounds; revenge pairing made maximal).

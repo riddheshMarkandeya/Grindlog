@@ -7,20 +7,7 @@ priority Low/Med/High; effort Trivial/Standard/Substantial/TBD.
 
 Order agreed with the user on 2026-11-26; each step is an item below. Take them in order.
 
-1. ~~Release v0.1.7~~ Done: published 2026-11-27 (UTC) with the installer and its `.minisig`.
-2. ~~Playlist scope build~~ Done: WP1–WP10 built by 2026-12-07 (`git log --grep="playlist scope WP"`). Next: Demo stats.
-3. ~~Demo stats~~ Done: WP1–WP3 built by 2026-12-08 (`git log --grep="demo stats WP"`). Next: Boost pickup stats.
-4. ~~Boost pickup stats~~ Moved 2026-12-09 into the replay analysis item: `BoostPickup` is a SPECTATOR event in
-   the official doc and is in only 4 of 473 stored matches (spectating or replay playback). Next: the stats
-   honesty audit.
-5. ~~The stats honesty audit~~ Done: the audit (2026-12-09, `docs/plans/2026-12-09-stats-honesty-audit.md`) and
-   WP1–WP5 built by 2026-12-11 (`git log --grep="stats honesty WP"`). Next: Season recap.
-6. ~~Season recap build~~ Done: WP1–WP5 built by 2026-12-23 (`git log --grep="season recap WP"`) from the map
-   (`docs/plans/2026-12-12-season-recap-map.md`).
-7. ~~Release v0.1.8~~ Done: published 2026-12-24. Next: the killed tray fix.
-8. ~~A killed tray counts as Quit and stops Grindlog~~ Done 2026-12-24
-   (`docs/decisions/2026-12-24-tray-quit-exit-code.md`). Next: the replay analysis test.
-9. Replay analysis feasibility test (separate repo, time-boxed). Nothing in 2–8 waits on it, so it can move up.
+1. Replay analysis feasibility test (separate repo, time-boxed).
 
 ## Items
 
@@ -118,6 +105,9 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   - 0.1.8 tray: https://www.microsoft.com/en-us/wdsi/submission/37cd5978-ece6-4b0a-8f10-8074b65ea61e (2026-12-24: no
     detection on 1.467.152.0, cloud or client; Microsoft is closing it)
 
+  On 2026-12-24 at 16:43 a fresh 0.1.7 install was quarantined the same way on 1.467.152.0, so anyone still on 0.1.7
+  can hit it. The installed 0.1.8 tray scanned clean on the same definitions that evening.
+
   Close it when Microsoft clears 0.1.7. If they uphold the detection, or 0.1.8 gets flagged, revisit code signing (above).
 - [ ] **[test-coverage, Low, Standard]** e2e `settings-tables.spec.ts:105` "+ Add a season starting today" failed
   once under the full `bun run e2e` on 2026-12-07 (the new row's Edit button was not focused within 5 s, line 121).
@@ -148,34 +138,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     `docs/plans/2026-12-10-wp3-trends-tiers.md` (A5).
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
-- [x] **[feature, Med, Substantial]** Season recap WP1, core and endpoint (season recap map, frozen 2026-12-14): the
-  finished-season check and match selection on `periodRange`/`periodMatches` + `isCounted`, the 30-match floor
-  rule, Season in numbers (totals, By playlist, coverage), `GET /api/recap/:season`, the dismissed season in
-  `meta`, the `recap` and `unknown_season` logs. Map: Decisions "Build rules", "Recap floor", "Partial seasons".
-  Added after the freeze (user, 2026-12-14): the recap (banner and Trends link) becomes available 3 days after the
-  season ends, not at once, so a season-date fix like S25's 9 → 14 Dec lands before anyone sees it; the 3 days are
-  a registry stat rule.
-- [x] **[feature, Med, Substantial]** Season recap WP2, fact cards: Teammates, Best night, Streaks, Comebacks and
-  Close games (on `clutchStats`), New records; the record list, best session, solo share and every gate as
-  registry stat rules. Firsts dropped (user, 2026-12-14: not interesting enough); New records needs a previous
-  season with a recap. Map: "Card list", "Unseen card states", "Build rules". Plan:
-  `docs/plans/2026-12-14-season-recap-wp2-fact-cards.md`.
-- [x] **[feature, Med, Substantial]** Season recap WP3, claim lines: per-playlist tests (each with groups, test and
-  positive direction written down), positive only, cap 3, the previous-season baseline; the seeded null on S24
-  first. Tilt dropped as a claim (user, 2026-12-15: a positive tilt line can only be "won more right after a
-  loss", which ranked matchmaking inflates); Teammates compares any friend vs none. Map: "Card list", "Partial
-  baseline", "Build rules". Plan: `docs/plans/2026-12-15-season-recap-wp3-claim-lines.md`.
-- [x] **[feature, Med, Substantial]** Season recap WP4a, the Stage: every card in its final (reduced-motion) state,
-  All cards view, the Type wall as the last card (display only), the banner on the Recap page with Dismiss, the
-  Trends head link and below-floor quiet line. WP4 split in two (user, 2026-12-15). Map: "Look and flow", "Unseen
-  card states". Plan: `docs/plans/2026-12-15-season-recap-wp4a-stage.md`.
-- [x] **[feature, Med, Standard]** Season recap WP4b, Kinetic motion on WP4a's beats: drifting outlined words, the
-  kicker word by word, number slam and count-up, sideways slides, progress fill; reduced motion keeps WP4a's final
-  states. The words drift about 4 s and stop, no endless marquee (user, 2026-12-22). Record: the commit body
-  (`git log --grep="season recap WP4b"`).
-- [x] **[feature, Med, Standard]** Season recap WP5, share card: Copy image, Download PNG and "Hide friends' names" in
-  the Stage's bottom row on the Type wall (on the card, no second dialog; user 2026-12-23), exporting the wall on
-  screen. Record: the commit body (`git log --grep="season recap WP5"`).
 - [ ] **[feature, Low, Substantial]** Year recap (season recap map, 2026-12-12): a recap of a calendar year, reusing
   the season recap's cards and gates. Trigger: January 2028 (2027 is the first full tracked year). Record:
   `docs/plans/2026-12-12-season-recap-map.md` (Out of scope).
@@ -201,7 +163,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   - a saved-replay icon on match cards;
   - training packs from your missed shots and saves (likely needs BakkesMod);
   - the Stats API's replay commands;
-  - boost pickups (moved from "Next up" step 4 on 2026-12-09): big vs small pickups per player (your small-pad
+  - boost pickups (moved here 2026-12-09): big vs small pickups per player (your small-pad
     share), steals (big pads in the opponents' half), pickups against the opponents, and win % by steal
     difference. The Stats API can't give them: `BoostPickup` is a SPECTATOR event in the official doc, and on
     2026-12-09 it was in only 4 of 473 stored matches (2 replay playbacks, 2 private matches spectated in part)
@@ -236,6 +198,10 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   S25 start and the Casual Mercy Rule watch item below.
 
 ## Watch list
+- [ ] **[bug, Low, Standard]** Trigger: a third match flagged `shots_have_touch` (a Shot with no touch by the shooter
+  since the kickoff). Two so far, `EB1F51AA…` (2026-11-29) and `4866EB48…` (2026-12-01): one shot each, seconds after
+  a kickoff, with no BallHit from the shooter before it, then a goal. Fit the check to the three. Record:
+  `docs/plans/2026-10-20-wp4b-match-extras.md`.
 - [ ] **[test-coverage, Low, Standard]** Trigger: a second `net::ERR_NO_BUFFER_SPACE` console error failing an e2e test
   on CI. First: v0.1.8 run `51671490058` attempt 1, `season-recap.spec.ts:171`; the re-run passed.
 - [ ] **[test-coverage, Low, Standard]** Trigger: a second timeout. `record.test.ts` "toRecord on the fixtures >
@@ -251,8 +217,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   against other Extra modes. The demo quips, like the Recap Demos card, compare per-match rates with no mode match;
   only Classic 2v2/3v3 was measured (0 of 1 real firing mixed). Then skip or flag the z on a mode mismatch. Record:
   rule `demo_remarks` (stats honesty WP5 commit).
-- [ ] **[performance, Low, Standard]** Trigger: a `range` log line with `ms` over 50 (about 30 at 422 matches on
-  2026-12-10). The chance range is 1,000 shuffles per request, synchronous and linear in history: reuse one shuffle
+- [ ] **[performance, Low, Standard]** Trigger: `range` log lines with `ms` over 50 on repeat requests (about 30 at 422
+  matches on 2026-12-10; one 93 at 455 on 2026-12-24, soon after an update). The chance range is 1,000 shuffles per request, synchronous and linear in history: reuse one shuffle
   buffer, or cache by period, filter, window, metric and latest match. Record:
   `docs/plans/2026-12-10-wp3-trends-tiers.md` (Review log).
 - [ ] **[bug, Low, Standard]** Trigger: a By match Shooting % window with more goals than shots (none seen). The range
@@ -296,9 +262,10 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 - [ ] **[bug, Low, Standard]** Trigger: the first match in the `clutch` log's `skippedClockGuids` whose clock runs
   backwards (a later goal with more regulation time left, or less overtime played; none in 2,061 stored goals).
   `clockChecked` leaves it out of the goal-clock stats; fit the rule to it. Record: `docs/plans/2026-11-25-late-goals.md`.
-- [ ] **[bug, Low, Standard]** Trigger: the first match flagged `goal_team_from_scoreboard` (a goal whose stretch had
-  no single +1 scoreboard step; never seen in matches with kickoffs). Its team falls back to the scorer's; fit the
-  rule once one appears. Record: `git log --grep=goal_team`.
+- [ ] **[bug, Low, Standard]** Trigger: a match flagged `goal_team_from_scoreboard` (a goal whose stretch had no single
+  +1 scoreboard step) that didn't end on that goal. Its team falls back to the scorer's. The first one
+  (`35CDA1F0…`, private, 2026-11-27) was destroyed with the GoalScored, before the scoreboard moved, and the
+  fallback fits it. Fit the rule to any other shape. Record: `git log --grep=goal_team`.
 - [ ] **[bug, Low, Standard]** Trigger: the first match flagged `goals_clocked` (a goal with no
   `ClockUpdatedSeconds` reading before it) or `clock_overtime_flagged` (a reading whose `bOvertime` isn't a boolean; none in 1,988 stored
   goals). Fit the `goal_clock` rule (and, for a bad `bOvertime`, `regulation_length`) to that match. Record: `docs/plans/2026-11-24-goal-clock.md`.
@@ -424,9 +391,10 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   outside part b's focus contract ("focus like Friend"), and Tab still reaches everything. Fix
   both pages together. Record: `docs/plans/2026-11-03-friends-pairs.md` (part b, round 2).
 - [ ] **[design, Low, Standard]** Trigger: a `query/friend_switched_team` warn in tracker.log (a
-  friend's `teams_seen` is 3, or yours with `you: true`). No captured match shows a mid-match team
-  switch; a switched friend counts as "with you", and your own switch is judged by your final team.
-  Fit the rule to the first real one. Record: `docs/plans/2026-11-02-wp9a-friends-data.md`.
+  friend's `teams_seen` is 3, or yours with `you: true`) for a switch after the first kickoff. A
+  switched friend counts as "with you", and your own switch is judged by your final team. The first
+  one (`F825A956…`, private, 2026-11-27) switched in the lobby before kickoff, where the final team
+  is right. Fit the rule to the first mid-match one. Record: `docs/plans/2026-11-02-wp9a-friends-data.md`.
 - [ ] **[feature, Low, Standard]** Trigger: a `recorder/unknown_field` line in tracker.log for a
   playlist or mode name (e.g. under `UpdateState`'s `Game`). The Stats API sends only
   `Game.PlaylistId`, no name (checked 2026-11-02 across all raw events), so an unmapped id shows
@@ -439,9 +407,9 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   Dropshot shots from the scoreboard. Playlists 81 and 90 (2026-11-02, likely Spike Drop and a
   points-scored LTM) stay unmapped: the user is fine with unknown casual extra modes.
 - [ ] **[design, Low, Standard]** Trigger: an `ids/unknown_platform` warn in tracker.log, or the first
-  `PS5|` or `Switch|` id in my_ids. The You table maps the raw primary-id prefix to a platform name
-  (`src/shared/platforms.ts`); PS5 and Switch are mapped on assumption, never seen in a capture, and
-  any other prefix shows as itself. Fit the table to the real prefix. Record:
+  `PS5|` id in my_ids. The You table maps the raw primary-id prefix to a platform name
+  (`src/shared/platforms.ts`); PS5 is mapped on assumption, never seen in a capture (`Switch|` has
+  been, on other players), and any other prefix shows as itself. Fit the table to the real prefix. Record:
   `docs/plans/2026-10-28-wp8b-settings-tables.md`.
 - [ ] **[performance, Low, Standard]** Trigger: `/api/played-days` getting slow as matches pile up
   (paging the Trends strip's year feels slow, or the request log shows it). It reads every result
