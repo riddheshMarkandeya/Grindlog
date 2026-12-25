@@ -1,7 +1,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { EXIT_CONFIG_INVALID, EXIT_OK, EXIT_PORT_TAKEN, EXIT_START_FAILED, TRAY_EXIT_BAD_ARGS, TRAY_EXIT_CRASHED, TRAY_EXIT_QUIT, TRAY_EXIT_STDIN_CLOSED } from "./exit-codes";
 import type { Probe, StopOutcome } from "./control";
 import { decide, decideTray, runSupervisor, trayCmd, type TrayChild } from "./supervisor";
@@ -111,9 +111,14 @@ describe("runSupervisor with a real child", () => {
 });
 
 describe("decideTray", () => {
-  test("Quit (0) quits the app; a closed stdin (3) is just done, never a quit", () => {
+  test("Quit quits the app; a closed stdin (3) is just done, never a quit", () => {
     expect(decideTray(TRAY_EXIT_QUIT, 1000, 0)).toEqual({ kind: "quit" });
     expect(decideTray(TRAY_EXIT_STDIN_CLOSED, 1000, 2)).toEqual({ kind: "done" });
+  });
+
+  test("exit 0 is a killed tray, not a Quit: whatever ends a process can pick 0", () => {
+    expect(decideTray(0, MIN, 0)).toEqual({ kind: "restart", delayMs: 5000, shortFailures: 0 });
+    expect(decideTray(0, 1000, 0)).toEqual({ kind: "restart", delayMs: 5000, shortFailures: 1 });
   });
 
   test("short failures restart after 5 s then 10 s, and the third in a row gives up", () => {
@@ -511,6 +516,17 @@ describe("runSupervisor with the tray", () => {
     expect(s.logger.events().filter((e) => e.startsWith("tray/"))).toEqual(["tray/exited", "tray/restarting", "tray/spawn_failed", "tray/restarting", "tray/exited", "tray/gave_up"]);
   });
 
+  test("a tray killed with code 0 whose exe is then gone is given up on, and the tracker runs on", async () => {
+    const s = setup({ trays: [(t) => { t.exit(0); }, "enoent", "enoent"] });
+    await vi.waitFor(() => { expect(s.logger.events()).toContain("tray/gave_up"); });
+    expect(s.logger.events()).not.toContain("supervisor/quit_requested");
+    expect(s.stopCalls).toEqual([]);
+    expect(s.trackers).toHaveLength(1);
+    expect(s.logger.events()).not.toContain("supervisor/child_exited");
+    s.tracker().exit(EXIT_OK);
+    expect(await s.run).toBe(EXIT_OK);
+  });
+
   test("the tray's stdout and stderr go into the log, including lines split across chunks", async () => {
     const s = setup({
       trays: [
@@ -531,7 +547,7 @@ describe("runSupervisor with the tray", () => {
       ["info", "quit_clicked", {}],
       ["info", "output", { line: "not json" }],
       ["error", "crashed", { error: "x" }],
-      ["info", "exited", { pid: 200, code: 0, uptimeMs: 0 }],
+      ["info", "exited", { pid: 200, code: TRAY_EXIT_QUIT, uptimeMs: 0 }],
     ]);
     expect(tray).toContainEqual(["warn", "stderr", { line: "oops" }]);
   });

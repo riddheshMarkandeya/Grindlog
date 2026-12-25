@@ -179,12 +179,14 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   rebuild gives a different record (`retention/thin_mismatch`), and every other event is kept).
 
 ## Decisions
+- `docs/decisions/2026-12-24-tray-quit-exit-code.md`: the tray's Quit exits 86, not 0, because a kill can exit 0;
+  corrects the tray process model's "only 0 means quit".
 - `docs/decisions/2026-11-18-season-file-in-repo.md`: new seasons from `seasons.json` in the repo, fetched daily;
   scraping and a migration per release rejected; the user's edits and deletes always win.
 - `docs/decisions/2026-11-10-tray-view-contract.md`: `/api/tray` (header-gated GET, view from the pure `trayView`);
   toasts through the tray, acked with a 10 s PowerShell fallback; acks name the tracker run; `/`-only urls.
-- `docs/decisions/2026-11-10-tray-process-model.md`: the tray exe as a second supervised child; exit 0 = Quit,
-  3 = stdin closed; the quit protocol and own-pid check; tray logs through `supervisor.log`; corrects Task
+- `docs/decisions/2026-11-10-tray-process-model.md`: the tray exe as a second supervised child; its own exit code for Quit
+  (86 since 2026-12-24), 3 = stdin closed; the quit protocol and own-pid check; tray logs through `supervisor.log`; corrects Task
   Scheduler End (it ends the whole tree).
 - `docs/decisions/2026-10-21-query-sessions-baseline.md`: sessions cut at read time over every
   match, key = first match's GUID; baseline = 30 days before the session; "everything" leaves out

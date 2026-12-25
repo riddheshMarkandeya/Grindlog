@@ -18,16 +18,12 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 6. ~~Season recap build~~ Done: WP1–WP5 built by 2026-12-23 (`git log --grep="season recap WP"`) from the map
    (`docs/plans/2026-12-12-season-recap-map.md`).
 7. ~~Release v0.1.8~~ Done: published 2026-12-24. Next: the killed tray fix.
-8. A killed tray counts as Quit and stops Grindlog (bug, added 2026-12-24).
+8. ~~A killed tray counts as Quit and stops Grindlog~~ Done 2026-12-24
+   (`docs/decisions/2026-12-24-tray-quit-exit-code.md`). Next: the replay analysis test.
 9. Replay analysis feasibility test (separate repo, time-boxed). Nothing in 2–8 waits on it, so it can move up.
 
 ## Items
 
-- [ ] **[bug, High, Standard]** A killed tray counts as Quit and stops Grindlog. When Defender killed the running 0.1.7
-  tray, it exited with code 0, which the supervisor reads as the user's Quit (`src/server/supervisor.ts:259`), so it
-  logged `quit_requested` and stopped the tracker. Nothing was recorded from 2026-12-23 16:39 until Grindlog was
-  opened again on 2026-12-24 16:18. Evidence: the prod `supervisor.log` at 2026-12-23T22:39:01Z has the tray's
-  `exited` with code 0 and no `quit_clicked` before it.
 - [ ] **[misc, Med, Trivial]** v1 roadmap (`docs/plans/2026-10-16-v1-roadmap.md`): every work package
   is deployed (WP9, the last, on 2026-11-02). Open items from the work packages:
   - **[design, Low, Trivial]** (from public release map step 8) Add back the themes midnight, dusk, steel and daylight (values in the
@@ -343,9 +339,13 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   `docs/plans/2026-11-12-wp7-proof-before-friends.md` Results.
 - [ ] **[bug (latent), Low, Standard]** Trigger: a tray `exited` with code 4 outside a sign-out, or a sign-out that
   hangs on Grindlog. At a clean account's sign-out (WP7 step 4) the tray exited with code 4, which isn't one of its
-  own codes (0-3), and the supervisor scheduled a 5 s restart that the logoff cut off. Harmless there. If it matters,
-  have the supervisor treat a session ending as a stop rather than a crash. Record:
-  `docs/plans/2026-11-12-wp7-proof-before-friends.md` Results.
+  own codes (1, 2, 3, 86): it's the low byte of Windows' sign-out code `0x40010004`, all Bun keeps. The supervisor
+  scheduled a 5 s restart that the logoff cut off. Harmless there. If it matters, have the supervisor treat a session
+  ending as a stop rather than a crash. Record: `docs/plans/2026-11-12-wp7-proof-before-friends.md` Results.
+- [ ] **[bug (latent), Low, Standard]** Trigger: `supervisor/stopped` with code 0, 3 or 4 and no matching
+  `app/stopped`, `app/port_taken` or `app/config_invalid` line in `tracker.log`: something killed the tracker with a
+  code the supervisor reads as a deliberate stop, so it wasn't restarted. Then give those stops codes a kill is
+  unlikely to use, as the tray's Quit has. Record: `docs/decisions/2026-12-24-tray-quit-exit-code.md`.
 - [ ] **[bug (latent), Med, Standard]** Trigger: a `restore_no_backup` line, or a rollback restoring an older backup
   than expected, in a friend's `updater.log`. The restore picks the newest pre-migration backup at the old schema
   version from up to 24 h before the apply (the tracker reuses one that young rather than making another), and no

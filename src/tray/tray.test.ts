@@ -2,12 +2,14 @@
 // of the quit protocol, and the poll loop against a fake /api/tray. Skipped, with the reason logged,
 // where there is no csc.exe. The balloon case pops a real notification, so it runs only with
 // GRINDLOG_LIVE_BALLOON=1.
-import { mkdtempSync, rmSync } from "node:fs";
+import { dlopen } from "bun:ffi";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Server } from "bun";
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import { buildTray, findCsc } from "../../scripts/build-tray";
+import { TRAY_EXIT_BAD_ARGS, TRAY_EXIT_CRASHED, TRAY_EXIT_QUIT, TRAY_EXIT_STDIN_CLOSED } from "../server/exit-codes";
 import { TRAY_HEADER } from "../shared/constants";
 import type { TrayResponse } from "../shared/schemas/responses";
 
@@ -48,6 +50,33 @@ function collect(stdout: ReadableStream<Uint8Array>) {
 }
 
 const view = (over: Partial<TrayResponse> = {}): TrayResponse => ({ icon: "active", status: "Connected to Rocket League", lines: [], setupUrl: null, instance: "run1", notices: [], ...over });
+
+/** Ends a process with an exit code of our choosing, as an antivirus can; Bun's own kill can't pick one. */
+function terminate(pid: number, code: number): void {
+  const k32 = dlopen("kernel32.dll", {
+    OpenProcess: { args: ["u32", "i32", "u32"], returns: "u64" },
+    TerminateProcess: { args: ["u64", "u32"], returns: "i32" },
+    CloseHandle: { args: ["u64"], returns: "i32" },
+  });
+  try {
+    const PROCESS_TERMINATE = 1;
+    const handle = k32.symbols.OpenProcess(PROCESS_TERMINATE, 0, pid);
+    if (handle === 0n) throw new Error(`OpenProcess failed for pid ${String(pid)}`);
+    const ok = k32.symbols.TerminateProcess(handle, code);
+    k32.symbols.CloseHandle(handle);
+    if (ok === 0) throw new Error(`TerminateProcess failed for pid ${String(pid)}`);
+  } finally {
+    k32.close();
+  }
+}
+
+// No test can click Quit in the real menu, so a mismatch would otherwise go unnoticed.
+test("Tray.cs's exit codes match the supervisor's", () => {
+  const source = readFileSync(join(import.meta.dirname, "Tray.cs"), "utf8");
+  const body = /static class ExitCodes\s*\{([^}]*)\}/.exec(source)?.[1] ?? "";
+  const codes = Object.fromEntries([...body.matchAll(/const int (\w+) = (\d+);/g)].map((m) => [m[1] ?? "", Number(m[2])]));
+  expect(codes).toEqual({ Quit: TRAY_EXIT_QUIT, Crashed: TRAY_EXIT_CRASHED, BadArgs: TRAY_EXIT_BAD_ARGS, StdinClosed: TRAY_EXIT_STDIN_CLOSED });
+});
 
 describe.skipIf(csc === null)("the tray exe", () => {
   let dir: string;
@@ -136,11 +165,13 @@ describe.skipIf(csc === null)("the tray exe", () => {
     }
   }, 30_000);
 
-  test("a killed tray exits nonzero", async () => {
+  test("a tray killed with exit code 0 doesn't look like Quit", async () => {
     const tray = start();
     await collect(tray.stdout).waitFor({ event: "started" });
-    tray.kill();
-    expect(await tray.exited).not.toBe(0);
+    terminate(tray.pid, 0);
+    const code = await tray.exited;
+    expect(code).toBe(0);
+    expect(code).not.toBe(TRAY_EXIT_QUIT);
   }, 15_000);
 
   test("shows Starting… through a 503, then the view, sending the tray header, then an ack naming the run", async () => {

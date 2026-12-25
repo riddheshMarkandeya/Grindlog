@@ -26,6 +26,8 @@ const ENTRY = join(REPO, "src", "server", "grindlog.ts");
 // Absolute, because the builds run with no cwd.
 const EXE_ICON = exeIcon(CHANNEL);
 const DASHBOARD_URL = `http://${DASHBOARD_HOST}:${String(ID.port)}/`;
+/** The tray and the supervisor must agree on Quit's exit code, which has changed before. */
+const OLD_TRAY_QUIT = "If an older tray icon stays, its Quit may only restart the icon; quit from the dashboard instead.";
 
 const xmlEscape = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
@@ -290,7 +292,7 @@ async function install(): Promise<void> {
       if (!(err instanceof TrayBuildFailed)) throw err;
       // Recording matters more than the icon: install without it, and the supervisor gives up on
       // a missing tray after a few tries. An old tray exe, if any, stays.
-      console.warn(`Warning: the tray icon was not built, so ${APP_NAME} installs without a new one. ${err.message}`);
+      console.warn(`Warning: the tray icon was not built, so ${APP_NAME} installs without a new one. ${OLD_TRAY_QUIT} ${err.message}`);
     }
     // Its own build, not the repo's dist/, which may be stale.
     console.log(`Building the dashboard into ${web}`);
@@ -305,7 +307,7 @@ async function install(): Promise<void> {
     // Only beside a new exe: the tray's command line is the supervisor's to define.
     if (trayBuilt && exeSwap.kind === "updated") {
       const traySwap = await swapExe(trayFresh, trayExe);
-      if (traySwap.kind !== "updated") console.warn(`Warning: the tray icon was not updated: ${traySwap.reason}`);
+      if (traySwap.kind !== "updated") console.warn(`Warning: the tray icon was not updated: ${traySwap.reason} ${OLD_TRAY_QUIT}`);
     }
     // A kept old exe keeps its old dashboard too: a new dashboard can call API routes it lacks.
     if (exeSwap.kind === "updated") {

@@ -6,6 +6,10 @@ All notable changes to Grindlog are listed here. The format is based on
 
 ## [Unreleased]
 
+### Fixed
+- If something else closes the tray icon, such as an antivirus, Grindlog keeps recording, and brings the icon back if
+  its file is still there. Before, it could take that as Quit and stop.
+
 ## [0.1.8] - 2026-12-24
 
 ### Added

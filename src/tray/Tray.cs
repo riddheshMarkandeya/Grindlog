@@ -24,7 +24,8 @@ namespace Grindlog.Tray
     /// <summary>Exit codes the supervisor reads, mirrored by its TRAY_EXIT_* constants. Only Quit means the user asked to stop the app.</summary>
     static class ExitCodes
     {
-        public const int Quit = 0;
+        // Not 0: an antivirus can end the tray with 0, which must not read as Quit.
+        public const int Quit = 86;
         public const int Crashed = 1;
         public const int BadArgs = 2;
         public const int StdinClosed = 3;
@@ -691,7 +692,7 @@ namespace Grindlog.Tray
 
         void Exit(int code)
         {
-            // Once: a stdin close queued behind Quit must not turn its 0 into a 3.
+            // Once: a stdin close queued behind Quit must not replace its code.
             if (exited) return;
             exited = true;
             ExitCode = code;
