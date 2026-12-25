@@ -9,6 +9,8 @@ All notable changes to Grindlog are listed here. The format is based on
 ### Fixed
 - If something else closes the tray icon, such as an antivirus, Grindlog keeps recording, and brings the icon back if
   its file is still there. Before, it could take that as Quit and stop.
+- A match with an own goal now shows its "How the match went" timeline. The own goal sits on its scorer's row, in the
+  colour of the side it counted for.
 
 ## [0.1.8] - 2026-12-24
 

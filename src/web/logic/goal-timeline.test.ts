@@ -87,8 +87,8 @@ describe("timelineFor: hidden", () => {
     ["spectated: no player is you", detail({}, { players: [player("A", 0), player("B", 1)] })],
     ["a goal whose scorer has no row", detail({}, { goals: [goal(0, "Stranger", 0, reg(240))] })],
     ["a moment whose player has no row", detail({}, { moments: [moment(0, "save", "Stranger", reg(10))] })],
-    // Its icon would sit on one side's row while the score counts it for the other.
-    ["a goal credited to the scorer's opponents", detail({}, { goals: [goal(0, "Opp", 0, reg(240))] })],
+    // Without the own-goal flag, the goal's team can't be trusted.
+    ["a goal credited to the scorer's opponents, not flagged as an own goal", detail({}, { goals: [goal(0, "Opp", 0, reg(240))] })],
   ])("%s", (_, d) => {
     expect(timelineFor(d)).toBeNull();
   });
@@ -163,6 +163,43 @@ describe("timelineFor: rows and marks", () => {
   test("a goal knows whether the game counted it as a shot", () => {
     const goals = tl.rows.flatMap((r) => r.marks.filter((m) => m.kind === "goal").map((m) => [m.title.split(" · ")[2], m.countedAsShot]));
     expect(goals).toEqual([["Me", true], ["Mate", true], ["Opp1", false]]);
+  });
+});
+
+describe("timelineFor: own goals", () => {
+  const ownGoal = (idx: number, scorer: string, teamNum: number, clock: Clock): Goal => ({ ...goal(idx, scorer, teamNum, clock), ownGoal: true });
+  const drawn = (d: MatchDetail) => {
+    const tl = must(timelineFor(d));
+    return { scores: tl.scores, marks: Object.fromEntries(tl.rows.map((r) => [r.name, r.marks.map((m) => [m.kind, m.t, m.yours, m.title])])) };
+  };
+
+  test("sits on its scorer's row, on the side it counted for: an opponent's, then yours", () => {
+    const d = detail({}, { goals: [ownGoal(0, "Opp", 0, reg(240)), ownGoal(1, "Me", 1, reg(100))], moments: [moment(0, "save", "Opp", reg(50))] });
+    const { marks, scores } = drawn(d);
+    expect(marks).toEqual({
+      Me: [["goal", 200, false, "1:40 · Own goal · Me · 1–1"]],
+      Opp: [
+        ["goal", 60, true, "4:00 · Own goal · Opp · 1–0"],
+        ["save", 250, false, "0:50 · Save · Opp"],
+      ],
+    });
+    expect(scores.map((s) => [s.us, s.them, s.yours, s.title])).toEqual([
+      [1, 0, true, "4:00 · Own goal · Opp · 1–0"],
+      [1, 1, false, "1:40 · Own goal · Me · 1–1"],
+    ]);
+  });
+
+  test("a shot paired with one is still drawn as a shot, on its shooter's side", () => {
+    const { marks } = drawn(detail({}, { goals: [ownGoal(0, "Me", 1, reg(240))], moments: [moment(0, "shot", "Me", reg(245), 0)] }));
+    expect(marks.Me).toEqual([
+      ["shot", 55, true, "4:05 · Shot · Me"],
+      ["goal", 60, false, "4:00 · Own goal · Me · 0–1"],
+    ]);
+  });
+
+  test("a flagged goal that counted for its scorer's team reads as a goal", () => {
+    const { marks } = drawn(detail({}, { goals: [ownGoal(0, "Me", 0, reg(240))], moments: [moment(0, "shot", "Me", reg(241), 0)] }));
+    expect(marks.Me).toEqual([["goal", 60, true, "4:00 · Goal · Me · 1–0"]]);
   });
 });
 

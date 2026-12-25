@@ -27,6 +27,8 @@ export interface TimelineMark {
   t: number;
   /** The hover text: clock, kind, player and, for a goal, the score after it, yours first. */
   title: string;
+  /** The side it counts for: the player's, except an own goal's, which is the other one. */
+  yours: boolean;
   /** Goals only: whether the game counted the goal's shot (it paired a Shot statfeed with it). */
   countedAsShot: boolean;
   /** On the overtime clock: regulation's 0:00 and overtime's +0:00 share a `t`. */
@@ -48,7 +50,7 @@ export interface ScoreLabel {
   /** The score after the goal. */
   us: number;
   them: number;
-  /** Your team scored it. */
+  /** It counted for your team. */
   yours: boolean;
   title: string;
 }
@@ -85,8 +87,8 @@ const elapsed = (c: Clock, regulation: number) => (c.overtime ? regulation + c.s
 
 type Goal = MatchDetail["goals"][number];
 type Moment = NonNullable<MatchDetail["moments"]>[number];
-/** A goal or moment checked to have a clock and a player row. */
-type Placed<T> = T & { clock: Clock; name: string };
+/** A goal or moment checked to have a clock and a player row, with that player's name and team. */
+type Placed<T> = T & { clock: Clock; name: string; playerTeam: number | null };
 
 interface Checked {
   regulation: number;
@@ -111,11 +113,11 @@ function checked(d: MatchDetail): Checked | null {
   if (m.checkFlags.some((f) => HIDING_FLAGS.has(f))) return null;
   if (d.moments === null || myTeam === null || d.players.some((p) => p.teamNum === null)) return null;
   const byKey = new Map(d.players.map((p) => [p.playerKey, p]));
-  // The icon goes on the scorer's row, in that side's colour, so it must be the side the goal counted for.
-  if (d.goals.some((g) => { const s = byKey.get(g.scorerKey); return s !== undefined && s.teamNum !== g.teamNum; })) return null;
+  // A goal can count against its scorer's team only as an own goal; otherwise one of the two teams is wrong.
+  if (d.goals.some((g) => { const s = byKey.get(g.scorerKey); return s !== undefined && s.teamNum !== g.teamNum && !g.ownGoal; })) return null;
   const place = <T extends { clock: Clock | null }>(x: T, key: string): Placed<T> | null => {
-    const name = byKey.get(key)?.name;
-    return x.clock === null || name === undefined ? null : { ...x, clock: x.clock, name };
+    const p = byKey.get(key);
+    return x.clock === null || p === undefined ? null : { ...x, clock: x.clock, name: p.name, playerTeam: p.teamNum };
   };
   const goals = d.goals.map((g) => place(g, g.scorerKey));
   const moments = d.moments.map((x) => place(x, x.playerKey));
@@ -135,7 +137,11 @@ export function timelineFor(d: MatchDetail): Timeline | null {
     else marks.push(mark);
   };
 
-  const paired = new Set(c.moments.flatMap((x) => (x.goalIdx === null ? [] : [x.goalIdx])));
+  // `ownGoal` alone isn't enough: it's also set when the scorer's team is credited without a hit of its own.
+  const ownGoals = new Set(c.goals.filter((g) => g.ownGoal && g.playerTeam !== g.teamNum).map((g) => g.idx));
+  /** The goal a shot became. A shot isn't an own goal's, though recording pairs any goal with its scorer's last shot. */
+  const goalOf = (x: Moment) => (x.goalIdx === null || ownGoals.has(x.goalIdx) ? null : x.goalIdx);
+  const paired = new Set(c.moments.map(goalOf));
   const scores: ScoreLabel[] = [];
   let us = 0;
   let them = 0;
@@ -144,18 +150,20 @@ export function timelineFor(d: MatchDetail): Timeline | null {
     if (yours) us++;
     else them++;
     const countedAsShot = paired.has(g.idx);
-    const parts = [clockText(g.clock), "Goal", g.name, scoreText(us, them)];
-    if (!countedAsShot) parts.push("Not counted as a shot");
+    const own = ownGoals.has(g.idx);
+    const parts = [clockText(g.clock), own ? "Own goal" : "Goal", g.name, scoreText(us, them)];
+    if (!countedAsShot && !own) parts.push("Not counted as a shot");
     const t = elapsed(g.clock, regulation);
     const title = parts.join(" · ");
-    add(g.scorerKey, { kind: "goal", t, title, countedAsShot, overtime: g.clock.overtime });
+    add(g.scorerKey, { kind: "goal", t, title, yours, countedAsShot, overtime: g.clock.overtime });
     scores.push({ t, us, them, yours, title });
   }
   for (const x of c.moments) {
     // The goal it became shows it.
-    if (x.goalIdx !== null) continue;
+    if (goalOf(x) !== null) continue;
     const title = [clockText(x.clock), KIND_WORD[x.kind], x.name].join(" · ");
-    add(x.playerKey, { kind: x.kind, t: elapsed(x.clock, regulation), title, countedAsShot: false, overtime: x.clock.overtime });
+    const yours = x.playerTeam === myTeam;
+    add(x.playerKey, { kind: x.kind, t: elapsed(x.clock, regulation), title, yours, countedAsShot: false, overtime: x.clock.overtime });
   }
 
   const rows = [...d.players]

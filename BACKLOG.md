@@ -112,14 +112,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 - [ ] **[test-coverage, Low, Standard]** e2e `settings-tables.spec.ts:105` "+ Add a season starting today" failed
   once under the full `bun run e2e` on 2026-12-07 (the new row's Edit button was not focused within 5 s, line 121).
   It passed 10/10 alone and in the next full run (179/179). Trigger: a second failure; then read its trace.
-- [ ] **[test-coverage, Med, Standard]** `tray.test.ts` "goes red within ~5 s of the tracker stopping" is flaky under
-  the full suite: on 2026-11-19, 3 of 10 local `bun run test` runs took 7.6–8.3 s against its 6.5 s bound. It was
-  already there before the 0.1.6 icon change (1 of 5 at `9a0fccf`), though that change's `bun build --compile` test
-  (`scripts/exe-icon.test.ts`) adds load and may make it more frequent. Alone it passes every time. The nominal path is
-  already up to ~5.5 s (the next poll up to 2 s away, then two failed polls of up to 1.5 s each with a 0.5 s retry
-  between), so a loaded machine overruns. CI runs `bun run check` on a release tag, so a failure there is re-run
-  first. Leads: time it from the first `poll_failed` instead of the server stop, which takes the poll phase out; or
-  keep the compile test from running beside the tray tests.
 - [ ] **[feature, Low, Standard]** (from the analytics map, deferred 2026-11-23) A concede heatmap over a whole
   period on Trends, as a density view, since ~1,900 goals as dots would just be clutter. Lowest priority: the
   recap's "Where the goals came from" already shows scored and conceded per session and match. Record:
@@ -179,16 +171,7 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
 - [ ] **[design, Low, Trivial]** Trigger: the Scored / Conceded right back note passing 44 characters (two tile
   lines), around 1,000 answered goals; "within 15 s, after 104 of their 1,009 goals" is 43 today. Shorten the
   note then. Record: `docs/plans/2026-11-25-late-goals.md` (review round 1).
-- [ ] **[bug, Low, Standard]** (found by the own-goal fix, 2026-11-26) The goal timeline hides a match with an own
-  goal against its scorer's team (`goal-timeline.ts`): match `6437938E11F1E4A6451A93B20A8916A6` is the first, now
-  credited by the scoreboard (`goal_team`) and marked `own_goal`. Show own goals on it instead. Record:
-  `docs/plans/2026-11-24-goal-timeline.md`, `git log --grep=goal_team`.
 
-- [ ] **[bug, Low, Standard]** A match joined in progress starts the play view in phase "play" (`play.ts`), so a
-  demo during a goal replay before its first kickoff stores `match_demos.in_play = 1`, against `demo_events`' rule
-  text. Start a joined match in an unknown phase until the first RoundStarted/CountdownBegin/GoalScored, or store
-  null there. Small reach: only demos before a joined match's first kickoff. From WP1 review round 1 of
-  `docs/plans/2026-12-07-demo-stats.md`.
 - [ ] **[misc, Med, Trivial]** Patch notes check, recurring (user, 2026-12-14): read every new post at
   https://www.rocketleague.com/news/tag/patch-notes (each season start, plus mid-season patches) and note what's
   added, removed or changed that touches Grindlog: the season start date (`seasons.json`), playlists and modes
@@ -274,6 +257,12 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   reading is more than 2 s short of the length (early readings missing); none in 6,838 stored moments, where the 9
   kickoff shots before the first tick take the regulation length). Fit the
   `timeline_moments` rule to that match. Record: `docs/plans/2026-11-24-goal-timeline.md`.
+- [ ] **[bug, Low, Standard]** Trigger: the first match flagged `demos_in_play_known` (joined between a goal and the
+  next kickoff, with a demo before that goal's replay ended; none in 504 stored matches, 7 of them joined). Those
+  demos are stored with `in_play = 1`. Fit `in_play` for matches of that shape only: starting every joined match
+  outside play would wrongly mark the live demo in `60D9AEA8…`. `8559D5AE…` was joined that way, with no demo
+  before the kickoff, and shows the event order. Known miss: leaving again before the replay ends isn't flagged.
+  Record: `git log --grep=demos_in_play_known`.
 - [ ] **[bug, Low, Standard]** Trigger: the first match flagged `forfeit_end_clocked` (a forfeit with no Win
   statfeed, or no clock reading before it; all 81 stored forfeits have both). Its end clock would be the reset to 0;
   fit the `end_clock` rule to where that match's forfeit shows. Record: `docs/plans/2026-11-24-goal-timeline.md`.

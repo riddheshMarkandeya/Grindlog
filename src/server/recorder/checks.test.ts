@@ -155,6 +155,7 @@ describe("runChecks", () => {
     ["moments_match_statfeed", (s) => (x(s).moments[2] = moment("shot", "b"))],
     ["demos_match_statfeed", (s) => x(s).demos.push(demo("c", "a"))],
     ["demos_match_statfeed", (s) => (s.statfeed.c = { ...s.statfeed.c, Demolish: 1 })],
+    ["demos_in_play_known", (s) => (x(s).facts.demosInJoinedReplay = 1)],
     ["forfeit_end_clocked", (s) => ((s.endKind = "early_end"), (x(s).facts.sawWin = false))],
     ["forfeit_end_clocked", (s) => ((s.endKind = "early_end"), (x(s).endClock = null))],
     ["clock_overtime_flagged", (s) => (x(s).facts.clockReadingsWithoutOvertimeFlag = 1)],

@@ -1,5 +1,6 @@
 // The match page's goal timeline: a row per player along the match clock, the running score above,
-// goals, saves and assists as icons in your side's or the other side's colour, shots as dots.
+// goals, saves and assists as icons in the colour of the side they count for, shots as dots. An own goal
+// is on its scorer's row in the other side's colour.
 // Passive: each mark's hover is its SVG title, and a visually hidden list reads the marks, overtime and any stop in order.
 import { useId, useMemo } from "react";
 import type { MatchDetail } from "../../shared/schemas/responses";
@@ -155,14 +156,14 @@ function Row({ r, y, h, lanes, left, right, x, nameChars }: {
         {shortName(r.name, nameChars)}<title>{r.name}</title>
       </text>
       {r.marks.map((m, i) => (
-        <Mark key={i} m={m} x={x(m.t)} y={y + 1 + STEP / 2 + (lanes[i] ?? 0) * STEP} yours={r.yours} />
+        <Mark key={i} m={m} x={x(m.t)} y={y + 1 + STEP / 2 + (lanes[i] ?? 0) * STEP} />
       ))}
     </g>
   );
 }
 
-function Mark({ m, x, y, yours }: { m: TimelineMark; x: number; y: number; yours: boolean }) {
-  const side = yours ? styles.us : styles.them;
+function Mark({ m, x, y }: { m: TimelineMark; x: number; y: number }) {
+  const side = m.yours ? styles.us : styles.them;
   const shot = m.kind === "shot";
   return (
     <g>

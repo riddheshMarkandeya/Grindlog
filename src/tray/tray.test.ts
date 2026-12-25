@@ -36,10 +36,10 @@ function collect(stdout: ReadableStream<Uint8Array>) {
   return {
     lines,
     done,
-    /** Resolves with the first line matching, failing after `ms`. */
-    async waitFor(match: Partial<Line>, ms = 8000): Promise<Line> {
+    /** Resolves with the first line matching at or after index `from`, failing after `ms`. */
+    async waitFor(match: Partial<Line>, { ms = 8000, from = 0 } = {}): Promise<Line> {
       const deadline = Date.now() + ms;
-      const hit = () => lines.find((l) => Object.entries(match).every(([k, v]) => l[k] === v));
+      const hit = () => lines.slice(from).find((l) => Object.entries(match).every(([k, v]) => l[k] === v));
       for (let found = hit(); Date.now() < deadline; found = hit()) {
         if (found) return found;
         await Bun.sleep(50);
@@ -198,20 +198,22 @@ describe.skipIf(csc === null)("the tray exe", () => {
     expect(out.lines.map((l) => l.event)).not.toContain("unreachable");
   }, 15_000);
 
-  test("goes red within ~5 s of the tracker stopping, and back when it returns", async () => {
+  test("goes red on the second failed poll in a row after the tracker stops, and back when it returns", async () => {
     const first = fake(() => Response.json(view()));
     const port = first.server.port;
     const out = collect(start(port).stdout);
     await out.waitFor({ event: "view", icon: "active" });
+    // Taken before the stop: poll_failed is logged only for the first failure in a row.
+    const opts = { ms: 10_000, from: out.lines.length };
     await first.server.stop(true);
-    const stoppedAt = Date.now();
-    await out.waitFor({ event: "unreachable" }, 8000);
-    expect(Date.now() - stoppedAt).toBeLessThan(6500);
-    expect(out.lines.find((l) => l.event === "view" && l.icon === "stopped")).toMatchObject({ status: "Not responding" });
-    fake(() => Response.json(view({ icon: "ready", status: "Ready, waiting for Rocket League" })), port);
+    await out.waitFor({ event: "poll_failed" }, opts);
+    expect(await out.waitFor({ event: "unreachable" }, opts)).toMatchObject({ failures: 2 });
+    await out.waitFor({ event: "view", icon: "stopped", status: "Not responding" }, opts);
+    const ready = { icon: "ready", status: "Ready, waiting for Rocket League" } as const;
+    fake(() => Response.json(view(ready)), port);
     await out.waitFor({ event: "reachable" });
-    await out.waitFor({ event: "view", icon: "ready" });
-  }, 25_000);
+    await out.waitFor({ event: "view", ...ready });
+  }, 60_000);
 
   test("bad JSON keeps the last view and logs view_bad once", async () => {
     const { server } = fake((n) => (n === 1 ? Response.json(view()) : new Response("{not json")));

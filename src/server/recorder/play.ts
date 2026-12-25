@@ -147,6 +147,11 @@ export interface Play {
     clockReadingsWithoutOvertimeFlag: number;
     /** Moments left with a null clock: no reading before them, and joined in progress, no regulation length or a late first reading. */
     momentsWithoutClock: number;
+    /**
+     * Demos before the end of a goal replay whose goal came before the join: they're stored as in
+     * play, but came between a goal and the next kickoff.
+     */
+    demosInJoinedReplay: number;
     /** A Win statfeed came before MatchEnded, resolved or not. */
     sawWin: boolean;
     /**
@@ -461,6 +466,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     // Any goal before it is settled, so this one's index is the next.
     pairShot(acc, scorerKey, acc.play.goals.length);
   },
+  GoalReplayEnd: (acc) => {
+    // Still in play with no kickoff seen: no live goal came since the join, so the goal was before it.
+    if (acc.phase === "play" && !acc.sawKickoff) acc.play.facts.demosInJoinedReplay = acc.play.demos.length;
+  },
   MatchPaused: (acc, ev) => {
     if (acc.phase === "paused" || acc.phase === "ended") return;
     acc.beforePause = acc.phase;
@@ -546,7 +555,7 @@ export function emptyPlay(): Play {
 }
 
 export function emptyFacts(): Play["facts"] {
-  return { playMs: 0, shotsWithoutTouch: 0, lastTouchDisagrees: 0, droppedGoals: 0, goalsWithoutClock: 0, goalsTeamFromScorer: 0, clockReadingsWithoutOvertimeFlag: 0, momentsWithoutClock: 0, sawWin: false, unresolved: { hit: 0, shot: 0, woodwork: 0, lastTouch: 0 } };
+  return { playMs: 0, shotsWithoutTouch: 0, lastTouchDisagrees: 0, droppedGoals: 0, goalsWithoutClock: 0, goalsTeamFromScorer: 0, clockReadingsWithoutOvertimeFlag: 0, momentsWithoutClock: 0, demosInJoinedReplay: 0, sawWin: false, unresolved: { hit: 0, shot: 0, woodwork: 0, lastTouch: 0 } };
 }
 
 /** `events` are one match's events, deduped, in seq order. */

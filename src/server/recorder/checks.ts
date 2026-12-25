@@ -195,6 +195,7 @@ const CHECKS: readonly Check[] = [
   { id: "moments_clocked", run: withExtras((_, x) => fails(x.facts.momentsWithoutClock, "moment(s) with no clock: no reading before them (joined in progress, no regulation length, or a first reading more than 2 s short)")) },
   { id: "moments_match_statfeed", run: withExtras(momentMismatches) },
   { id: "demos_match_statfeed", run: withExtras(demoMismatches) },
+  { id: "demos_in_play_known", run: withExtras((_, x) => fails(x.facts.demosInJoinedReplay, "demo(s) stored as in play, but before the end of a goal replay whose goal came before the join")) },
   {
     // A forfeit resets the clock to 0 after its Win statfeed; with no Win seen, the end clock would
     // be that reset. Joined in progress is left out: a match joined after the vote sees only the

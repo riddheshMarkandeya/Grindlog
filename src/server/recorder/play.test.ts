@@ -665,4 +665,24 @@ describe("buildPlay: demos", () => {
     expect(play.demos).toEqual([]);
     expect(play.facts.unresolved).toEqual({ hit: 0, shot: 0, woodwork: 0, lastTouch: 0 });
   });
+
+  describe("a goal replay ending with no kickoff or goal since the join counts the demos before it", () => {
+    const flagged = (events: StoredEvent[], joinedInProgress = true) => buildPlay(events, summary({ joinedInProgress })).facts.demosInJoinedReplay;
+
+    test("joined during the replay: its demos count, later ones don't", () => {
+      expect(flagged([demo(0, "A", "B"), at(10, "GoalReplayEnd"), at(20, "CountdownBegin"), at(30, "RoundStarted"), demo(40, "B", "A")])).toBe(1);
+    });
+
+    test("joined in live play: a demo, then a goal and its replay", () => {
+      expect(flagged([demo(0, "A", "B"), goal(10, "A", "A"), demo(15, "B", "A"), at(20, "GoalReplayEnd"), at(30, "CountdownBegin")])).toBe(0);
+    });
+
+    test("a replay ending after a kickoff was seen", () => {
+      expect(flagged([at(0, "CountdownBegin"), at(10, "RoundStarted"), demo(20, "A", "B"), at(30, "GoalReplayEnd")])).toBe(0);
+    });
+
+    test("not joined in progress", () => {
+      expect(flagged([at(0, "RoundStarted"), demo(10, "A", "B"), at(20, "GoalReplayEnd")], false)).toBe(0);
+    });
+  });
 });
