@@ -140,6 +140,13 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     permutes each match only among its own team size, so a run of one mode can't push the line out. It's a new
     method, so it needs a re-measure and a `chance_range` rule change. Record:
     `docs/plans/2026-12-10-wp3-trends-tiers.md` (A5).
+- [ ] **[design, Med, Standard]** Trends' year strip cuts a period at New Year (user, 2026-12-26; shows from 2027-01-01).
+  Tested with the clock at 2027-02-10: with S25 picked, the stats and title cover 14 Dec – 10 Feb, but the strip
+  opens on 2027 and shades only Jan and Feb; December's part is behind ‹, with no hint it's there. Last 30 days in
+  January has the same cut. The latest season's band also runs to 31 Dec until the next season has a start date.
+  Proposed: a strip of 12 months ending this month, stepped by ‹ ›, with the year on its month labels, and the
+  latest band ending today. Smaller fallback: keep calendar years and mark the cut edge with a link to the other
+  year. Code: `yearStrip` and `stripYear` in `src/web/logic/trends.ts`.
 - [ ] **[feature, Low, Standard]** Demos between you and a friend on the Friends page (user, 2026-11-26): who demoed
   whom, from `match_demos`' attacker and victim pairs. Record: `docs/plans/2026-12-07-demo-stats.md`.
 - [ ] **[feature, Low, Substantial]** Year recap (season recap map, 2026-12-12): a recap of a calendar year, reusing
