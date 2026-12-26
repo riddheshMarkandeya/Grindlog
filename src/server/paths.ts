@@ -82,7 +82,7 @@ export function staticDir(env: Env = process.env, channel: Channel = CHANNEL, ex
   return join(dataDir(env, channel), "bin", "web");
 }
 
-/** The logon task behind "Run at Windows startup". GRINDLOG_TASK overrides it (tests), so they never switch a real install's task. */
+/** The logon task behind the dashboard's startup switch. GRINDLOG_TASK overrides it (tests), so they never switch a real install's task. */
 export function logonTaskName(env: Env = process.env, channel: Channel = CHANNEL): string {
   if (env.GRINDLOG_TASK) return env.GRINDLOG_TASK;
   return identity(channel).task;

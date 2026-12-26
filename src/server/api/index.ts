@@ -67,7 +67,7 @@ export interface ApiOptions {
   logger: Logger;
   now?: () => number;
   events?: Partial<Omit<EventHubOptions, "status" | "logger">>;
-  /** The logon task behind the "Run at Windows startup" setting. */
+  /** The logon task behind the dashboard's startup switch. */
   logonTask: Pick<LogonTask, "get" | "set">;
   /** The tray's view, acking notices up to `ack`; GET /api/tray answers 404 without it. */
   tray?: (ack: TrayAck | null) => TrayResponse;

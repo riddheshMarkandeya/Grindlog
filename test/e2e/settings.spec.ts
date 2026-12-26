@@ -221,10 +221,12 @@ test("a failed save keeps the old value and offers Retry; a working Retry hands 
   await expect(page.getByRole("radio", { name: "mph" })).toBeFocused();
 });
 
-test("Run at Windows startup reads the real logon task: the stack's never exists, so it's unavailable", async ({ page }) => {
+const STARTUP = "Start Grindlog automatically when Windows starts";
+
+test("the startup switch reads the real logon task: the stack's never exists, so it's unavailable", async ({ page }) => {
   await page.goto("/settings");
-  const startup = row(page, "Run at Windows startup");
-  await expect(page.getByRole("switch", { name: "Run at Windows startup" })).toBeDisabled();
+  const startup = row(page, STARTUP);
+  await expect(page.getByRole("switch", { name: STARTUP })).toBeDisabled();
   await expect(startup).toContainText("Couldn't find or read Grindlog's startup task on this PC.");
 });
 
@@ -241,14 +243,14 @@ async function fakeAutostart(page: Page, start: "on" | "off") {
   return fake;
 }
 
-test("Run at Windows startup switches off and on and says so", async ({ page }) => {
+test("the startup switch turns off and on and says so", async ({ page }) => {
   const fake = await fakeAutostart(page, "on");
   await page.goto("/settings");
-  const toggle = page.getByRole("switch", { name: "Run at Windows startup" });
+  const toggle = page.getByRole("switch", { name: STARTUP });
   await expect(toggle).toBeChecked();
-  await expect(row(page, "Run at Windows startup")).toContainText("Starts recording when you sign in to Windows.");
+  await expect(row(page, STARTUP)).toContainText("It runs in the background, ready to record your matches.");
   await toggle.click();
-  await expect(saved(page, "Run at Windows startup")).toHaveText("✓ Saved");
+  await expect(saved(page, STARTUP)).toHaveText("✓ Saved");
   await expect(toggle).not.toBeChecked();
   expect(fake.state).toBe("off");
   await toggle.click();
@@ -256,31 +258,31 @@ test("Run at Windows startup switches off and on and says so", async ({ page }) 
   expect(fake.state).toBe("on");
 });
 
-test("a failed Run at Windows startup switch keeps the old state and offers Retry; a working Retry hands focus back", async ({ page }) => {
+test("a failed startup switch keeps the old state and offers Retry; a working Retry hands focus back", async ({ page }) => {
   const fake = await fakeAutostart(page, "on");
   fake.fail = true;
   await page.goto("/settings");
-  const toggle = page.getByRole("switch", { name: "Run at Windows startup" });
+  const toggle = page.getByRole("switch", { name: STARTUP });
   await toggle.click();
-  await expect(row(page, "Run at Windows startup")).toContainText("Couldn't save");
+  await expect(row(page, STARTUP)).toContainText("Couldn't save");
   await expect(toggle).toBeChecked();
   fake.fail = false;
-  const retry = row(page, "Run at Windows startup").getByRole("button", { name: "Retry" });
+  const retry = row(page, STARTUP).getByRole("button", { name: "Retry" });
   await retry.focus();
   await retry.press("Enter");
-  await expect(saved(page, "Run at Windows startup")).toHaveText("✓ Saved");
+  await expect(saved(page, STARTUP)).toHaveText("✓ Saved");
   await expect(toggle).not.toBeChecked();
   await expect(toggle).toBeFocused();
 });
 
-test("a failed Run at Windows startup read offers Retry", async ({ page }) => {
+test("a failed startup read offers Retry", async ({ page }) => {
   const recover = await failRead(page, "/api/autostart", { state: "on" });
   await page.goto("/settings");
   const startup = section(page, "Startup");
   await expect(startup).toContainText("Couldn't load the startup setting.");
   await recover();
   await startup.getByRole("button", { name: "Retry" }).click();
-  await expect(page.getByRole("switch", { name: "Run at Windows startup" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: STARTUP })).toBeChecked();
 });
 
 test("reset puts a section back, reads Defaults, and focuses its heading", async ({ page, request }) => {
@@ -300,7 +302,7 @@ test("passes axe in every theme, and fits at 320px", async ({ page, request }) =
     await page.goto("/settings");
     await expect(page.locator("html")).toHaveAttribute("data-theme", theme);
     await expect(page.getByRole("radio", { name: "Carbon" })).toBeVisible();
-    await expect(page.getByRole("switch", { name: "Run at Windows startup" })).toBeVisible();
+    await expect(page.getByRole("switch", { name: STARTUP })).toBeVisible();
     const { violations } = await new AxeBuilder({ page }).analyze();
     expect(violations, theme).toEqual([]);
   }
@@ -475,6 +477,8 @@ test("Updates: auto-apply switches off, then Install asks for the version and sa
   await page.goto("/settings");
   const toggle = page.getByRole("switch", { name: "Install updates automatically" });
   await expect(toggle).toBeChecked();
+  await expect(section(page, "Updates")).toContainText("every few hours to check for a new version, which it downloads");
+  await expect(row(page, "Install updates automatically")).toContainText("If this is off, it still downloads, and you choose when to install it.");
   await toggle.click();
   await expect(saved(page, "Install updates automatically")).toHaveText("✓ Saved");
   await expect(toggle).not.toBeChecked();

@@ -24,6 +24,8 @@ PrivilegesRequired=lowest
 DefaultDirName={autopf}\Grindlog
 DisableDirPage=yes
 DisableProgramGroupPage=yes
+; The logon task and request.json are the only records of the two choices; an old answer must not be replayed.
+UsePreviousTasks=no
 ; 1903, the first with .NET Framework 4.8, which the tray needs.
 MinVersion=10.0.18362
 ArchitecturesAllowed=x64compatible
@@ -39,6 +41,18 @@ SetupLogging=yes
 UninstallLogging=yes
 ; Restart Manager may close what --quit missed, but restarting is the updater's job, not its.
 RestartApplications=no
+
+[Messages]
+WizardSelectTasks=Startup and updates
+SelectTasksDesc=Choose how Grindlog runs on this PC.
+SelectTasksLabel2=Grindlog runs in the background to record your matches. It checks GitHub for new versions and downloads them; they install only while Rocket League is closed. You can change these later in Grindlog's Settings.
+ReadyMemoTasks=Your choices:
+
+[Tasks]
+; Each shows only while nothing is on record (no logon task, no request.json, which "Check now" also creates); with
+; neither to show, Inno skips the page. The labels are Settings' own.
+Name: "startup"; Description: "Start Grindlog automatically when Windows starts"; Check: NoStartupTask
+Name: "autoupdate"; Description: "Install updates automatically"; Check: NoUpdateChoice
 
 [InstallDelete]
 ; A new dashboard build has new hashed asset names; the old ones would pile up.
@@ -71,6 +85,34 @@ Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""{#TaskName}"" /F"; Fl
 Filename: "{app}\{#ExeName}"; Parameters: "--quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitApp"
 
 [Code]
+var
+  { Whether an install was already there when this one started. }
+  Upgrading: Boolean;
+  TaskQueried, TaskMissing: Boolean;
+
+{ Cached, since Inno calls a Check many times. When schtasks can't start, the choice is still offered. }
+function NoStartupTask: Boolean;
+var
+  ResultCode: Integer;
+begin
+  if not TaskQueried then
+  begin
+    TaskMissing := not Exec(ExpandConstant('{sys}\schtasks.exe'), '/Query /TN "{#TaskName}"', '', SW_HIDE, ewWaitUntilTerminated, ResultCode) or (ResultCode <> 0);
+    TaskQueried := True;
+  end;
+  Result := TaskMissing;
+end;
+
+function UpdateChoiceFile: String;
+begin
+  Result := ExpandConstant('{localappdata}\{#DataDirName}\update\request.json');
+end;
+
+function NoUpdateChoice: Boolean;
+begin
+  Result := not FileExists(UpdateChoiceFile);
+end;
+
 function XmlEscape(S: String): String;
 begin
   Result := S;
@@ -89,7 +131,8 @@ var
 begin
   Result := '';
   Exe := ExpandConstant('{app}\{#ExeName}');
-  if not FileExists(Exe) then
+  Upgrading := FileExists(Exe);
+  if not Upgrading then
   begin
     Log('No installed ' + Exe + ', so nothing to quit.');
     exit;
@@ -100,19 +143,27 @@ begin
     Log(Format('%s --quit could not start: %s', [Exe, SysErrorMessage(ResultCode)]));
 end;
 
+{ Whether a missing logon task is created switched on. A silent update finds none only when the user deleted it
+  or creating it failed, and it must not undo a deletion. }
+function StartupWanted: Boolean;
+begin
+  Result := WizardIsTaskSelected('startup') and not (WizardSilent and Upgrading);
+end;
+
 procedure TaskNotCreated(Reason: String);
 begin
   Log('Logon task {#TaskName} not created: ' + Reason);
-  if not WizardSilent then
+  if StartupWanted and not WizardSilent then
     MsgBox('Grindlog could not set itself to start with Windows (' + Reason + ').' + #13#10#13#10 +
       'Open it from the Start menu instead; it still records while it runs.', mbInformation, MB_OK);
 end;
 
 { Registers the logon task that starts the supervisor, unless one exists: a task the dashboard switched
-  off stays off, and one left on stays on. Never aborts the install. }
+  off stays off, and one left on stays on. An unwanted task is created switched off rather than skipped, because
+  the dashboard's switch can only turn an existing task on. Never aborts the install. }
 procedure RegisterTask;
 var
-  SchTasks, Path, Text: String;
+  SchTasks, Path, State, Text: String;
   Raw: AnsiString;
   Lines: TArrayOfString;
   ResultCode: Integer;
@@ -140,6 +191,19 @@ begin
   StringChangeEx(Text, '@@USER@@', XmlEscape(GetEnv('USERDOMAIN') + '\' + GetUserNameString), True);
   StringChangeEx(Text, '@@EXE@@', XmlEscape(ExpandConstant('{app}\{#ExeName}')), True);
   StringChangeEx(Text, '@@WORKDIR@@', XmlEscape(ExpandConstant('{app}')), True);
+  State := 'on';
+  if not StartupWanted then
+  begin
+    if WizardSilent and Upgrading then
+      State := 'switched off, since a silent update found none'
+    else
+      State := 'switched off, as chosen';
+    if StringChangeEx(Text, '</Settings>', '<Enabled>false</Enabled></Settings>', True) <> 1 then
+    begin
+      TaskNotCreated('it could not be switched off in the task definition');
+      exit;
+    end;
+  end;
   Path := ExpandConstant('{tmp}\grindlog-task.xml');
   SetArrayLength(Lines, 1);
   Lines[0] := Text;
@@ -154,11 +218,49 @@ begin
   else if ResultCode <> 0 then
     TaskNotCreated(Format('schtasks /Create exited %d', [ResultCode]))
   else
-    Log('Logon task {#TaskName} created.');
+    Log('Logon task {#TaskName} created, ' + State + '.');
+end;
+
+{ Records the answer about automatic updates, ticked or not, so a later install by hand doesn't ask again. A silent
+  install asked nobody, so only a first one told on its command line to leave them off records that. The tracker
+  owns the file once it exists, so an existing one is never touched. }
+procedure SaveUpdateChoice;
+var
+  Path: String;
+  Json: AnsiString;
+begin
+  Path := UpdateChoiceFile;
+  if WizardSilent and (Upgrading or WizardIsTaskSelected('autoupdate')) then
+  begin
+    Log('Update choice not asked (silent install).');
+    exit;
+  end;
+  if FileExists(Path) then
+  begin
+    Log('Update choice found in ' + Path + '; left as it is.');
+    exit;
+  end;
+  if WizardIsTaskSelected('autoupdate') then
+    Json := '{"v":1,"autoApply":true}'
+  else
+    Json := '{"v":1,"autoApply":false}';
+  { SaveStringToFile adds no BOM, which JSON.parse would reject, and the tracker would then install updates by itself. }
+  if ForceDirectories(ExtractFileDir(Path)) and SaveStringToFile(Path, Json, False) then
+  begin
+    Log('Update choice saved to ' + Path + ': ' + String(Json));
+    exit;
+  end;
+  Log('Update choice could not be saved to ' + Path + ': ' + String(Json));
+  if not WizardIsTaskSelected('autoupdate') and not WizardSilent then
+    MsgBox('Grindlog could not save your choice about updates, so it will install them automatically.' + #13#10#13#10 +
+      'To change that, open Grindlog and switch off "Install updates automatically" in Settings, under Updates.', mbInformation, MB_OK);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
+  { Before the files are copied, because [Run] starts the app before ssPostInstall and it then owns the file. }
+  if CurStep = ssInstall then
+    SaveUpdateChoice;
   if CurStep = ssPostInstall then
   begin
     Log('Installed Grindlog {#AppVersion}.');

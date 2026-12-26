@@ -633,7 +633,7 @@ export const updateResponse = z.object({
 });
 export type UpdateResponse = z.infer<typeof updateResponse>;
 
-/** The "Run at Windows startup" switch: the logon task on or off, or unavailable when it's missing or can't be read. */
+/** The startup switch: the logon task on or off, or unavailable when it's missing or can't be read. */
 export const autostartResponse = z.object({ state: z.enum(["on", "off", "unavailable"]) });
 
 const fixKey = z.enum(["packetSendRate", "webPort"]);

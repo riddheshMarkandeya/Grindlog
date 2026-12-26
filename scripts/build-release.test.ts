@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import { parseTaskState } from "../src/server/logon-task";
 import { identity } from "../src/server/paths";
 import { findIscc, isccArgs, readUpdateKey, taskTemplate } from "./build-release";
 import { StepFailed } from "./steps";
@@ -38,6 +41,15 @@ describe("taskTemplate", () => {
     expect(xml).toContain("<Command>@@EXE@@</Command>");
     expect(xml).toContain("<WorkingDirectory>@@WORKDIR@@</WorkingDirectory>");
     expect(xml).toContain("<Arguments>--supervisor</Arguments>");
+  });
+
+  test("the installer's edit for an unticked startup box makes a task that reads as switched off", () => {
+    const iss = readFileSync(join(import.meta.dirname, "..", "installer", "grindlog.iss"), "utf8");
+    const off = /StringChangeEx\(Text, '<\/Settings>', '([^']+)', True\) <> 1/.exec(iss)?.[1];
+    expect(off).toBeDefined();
+    expect(xml.split("</Settings>")).toHaveLength(2);
+    expect(parseTaskState(xml)).toBe("on");
+    expect(parseTaskState(xml.replace("</Settings>", off ?? ""))).toBe("off");
   });
 });
 

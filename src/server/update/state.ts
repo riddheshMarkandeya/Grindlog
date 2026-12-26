@@ -1,6 +1,7 @@
 // The small JSON files the supervisor, the tracker and the separate apply-step updater share in <data>\update\.
 // Each file has one writer at a time, so no two processes ever race on one: the supervisor and updater write
 // state.json (the updater alone while `apply` is set), the tracker writes request.json and start-failure.json.
+// The installer writes a first request.json, only when there's none and after asking the tracker to quit.
 // Readers take a default for a missing or bad file.
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -121,10 +121,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   Next: dispute the 0.1.7 determination through the developer contact form in its submission results (needs the user's
   login). Close this when Microsoft clears 0.1.7 or gives a final no. If 0.1.8 or later gets flagged, revisit code
   signing (above).
-- [ ] **[docs, Med, Standard]** Say what the installer and updates do (from checking Microsoft's criteria, 2026-12-26).
-  The installer adds a sign-in startup task without saying so (`RegisterTask` in `installer/grindlog.iss`); only the
-  README does. The README says an update downloads "when you install one" and calls automatic installs a switch, but
-  they're on by default (`DEFAULT_REQUEST` in `src/server/update/state.ts`).
 - [ ] **[test-coverage, Low, Standard]** e2e `settings-tables.spec.ts:105` "+ Add a season starting today" failed
   once under the full `bun run e2e` on 2026-12-07 (the new row's Edit button was not focused within 5 s, line 121).
   It passed 10/10 alone and in the next full run (179/179). Trigger: a second failure; then read its trace.
@@ -328,8 +324,8 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   and isn't shown in the tray or Settings (`not_started` isn't in `SHOWN`), and `available` stays. The Inno script
   always writes `previous\Grindlog-Setup.exe`, so no real case is known. Then add a line ("Update X couldn't start")
   or stop after a few tries. Record: `docs/plans/2026-11-12-wp6b-updater-apply.md` Review log, round 1.
-- [ ] **[bug (latent), Low, Standard]** Trigger: a `logon_task/unexpected_xml` line in a friend's log. The "Run at
-  Windows startup" read takes the task's state from `<Settings>` in `schtasks /Query /XML` (no `<Enabled>` there = on,
+- [ ] **[bug (latent), Low, Standard]** Trigger: a `logon_task/unexpected_xml` line in a friend's log. The startup
+  switch's read takes the task's state from `<Settings>` in `schtasks /Query /XML` (no `<Enabled>` there = on,
   `false` = off), captured on one Windows 11 PC only; an unreadable shape shows the switch as unavailable. Fit
   `parseTaskState` to that XML.
 - [ ] **[feature, Low, Standard]** Trigger: a friend loses a match to an update rollback. Rollback restores the

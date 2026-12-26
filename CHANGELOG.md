@@ -6,6 +6,13 @@ All notable changes to Grindlog are listed here. The format is based on
 
 ## [Unreleased]
 
+### Added
+- The installer asks whether Grindlog starts with Windows and installs updates by itself. Both are ticked, and updates
+  keep your choices.
+
+### Changed
+- Settings' startup switch has a plainer name, and Updates says that new versions download by themselves.
+
 ## [0.1.9] - 2026-12-25
 
 ### Fixed

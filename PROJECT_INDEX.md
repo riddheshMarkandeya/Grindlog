@@ -42,7 +42,8 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   `GRINDLOG_UPDATE_FEED` override (http or a folder with `latest.json`) and the candidate pick, `download.ts`
   capped, timed downloads through `.partial`, `minisign.ts` the verifier (node:crypto, both algorithms),
   `state.ts` `<data>/update/state.json` (supervisor writes; the updater alone while `apply` is set),
-  `request.json` (`autoApply`, `install`, `checkRequestedAt`) and `start-failure.json` (tracker writes);
+  `request.json` (`autoApply`, `install`, `checkRequestedAt`) and `start-failure.json` (tracker writes;
+  the installer writes the first `request.json` when there's none);
   state.json's `checkedAt`/`finishedAt` are a check's start and end (a request is pending until a check
   starts after it; the manual-check cooldown counts from the end), `view.ts` the tracker's `/api/update`
   view (with `lastApply`) and writes, `fixtures/` real minisign-made signatures; WP6b: `files.ts` download paths and

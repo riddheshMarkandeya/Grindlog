@@ -136,6 +136,18 @@ describe("start-failure.json", () => {
 });
 
 describe("request.json", () => {
+  test("the installer's two answers read as automatic installs on and off", () => {
+    const iss = readFileSync(join(import.meta.dirname, "..", "..", "..", "installer", "grindlog.iss"), "utf8");
+    const answers = [...iss.matchAll(/Json := '([^']+)'/g)].map((m) => m[1] ?? "");
+    const logger = memoryLogger();
+    const read = answers.map((json) => {
+      writeFileSync(join(dir, REQUEST_FILE), json);
+      return readRequest(dir, logger);
+    });
+    expect(read).toEqual([{ v: 1, autoApply: true }, { v: 1, autoApply: false }]);
+    expect(logger.lines).toEqual([]);
+  });
+
   test("a missing file means auto-apply on and no install asked for", () => {
     expect(readRequest(dir, memoryLogger())).toEqual({ v: 1, autoApply: true });
   });

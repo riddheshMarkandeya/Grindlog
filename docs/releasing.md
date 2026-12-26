@@ -15,8 +15,8 @@ because the signing key never leaves it.
 5. Commit `minisign.pub` at the repo root. `build-release` bakes its key line into the exe and refuses to build
    without it (`--update-key <path>` points a rehearsal build at another key), and its smoke run checks
    `/api/update` says `enabled: true`. The app goes online only to GitHub: the supervisor asks `releases/latest`
-   3 min after start and every ~6 h, and the tracker fetches the repo's `seasons.json` once a day (switchable
-   in Settings → Seasons). The Settings page's Updates section says both.
+   3 min after start and every ~6 h and downloads a newer release at once, and the tracker fetches the repo's
+   `seasons.json` once a day (switchable in Settings → Seasons). The Settings page's Updates section says both.
 6. For local builds, Inno Setup 6: `winget install JRSoftware.InnoSetup`. `build-release` finds it under
    Program Files or `%LOCALAPPDATA%\Programs`, or set `ISCC` to `ISCC.exe`'s path.
 
@@ -63,7 +63,8 @@ because the signing key never leaves it.
 - **The installer itself**: Inno writes a log to `%TEMP%` on every install and uninstall (`Setup Log <date>
   #<n>.txt`, or wherever the updater's `/LOG=` points). It says
   whether `--quit` ran before the files were replaced (with its exit code), whether the logon task was
-  found, created or failed, whether data was deleted at uninstall, and which version was installed.
+  found, created (on, or switched off) or failed, what became of the update choice, whether data
+  was deleted at uninstall, and which version was installed.
 - **An update that rolled back** (a friend's tray says "Update X didn't start, so Grindlog went back to Y"):
   `<data>\logs\updater.log` has each phase, the installer's exit code, the health readings and what was
   restored. Inno's own logs are `<data>\logs\install-<version>.log` and `rollback-<version>.log`. The databases

@@ -1,6 +1,6 @@
-// The logon task that starts Grindlog at sign-in, read and switched on or off for the dashboard's
-// "Run at Windows startup" setting. The task itself is the only record of the choice, so installers
-// must keep a task switched off when they update it.
+// The logon task that starts Grindlog at sign-in, read and switched on or off by the dashboard's
+// startup switch. The task itself is the only record of the choice, so installers must keep a task
+// switched off when they update it.
 import type { z } from "zod";
 import type { autostartResponse } from "../shared/schemas/responses";
 import type { Logger } from "./log";

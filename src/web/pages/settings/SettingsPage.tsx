@@ -147,7 +147,7 @@ function Form({ s }: { s: Settings }) {
   );
 }
 
-/** "Run at Windows startup": the logon task itself, read and switched through schtasks, so it loads on its own. */
+/** The startup switch: the logon task itself, read and switched through schtasks, so it loads on its own. */
 function StartupSection() {
   const labelId = useId();
   const q = useAutostart();
@@ -158,7 +158,7 @@ function StartupSection() {
   return (
     <Section anchor="startup" title="Startup" intro="How Grindlog runs on this PC.">
       {q.data ? (
-        <RowFrame label="Run at Windows startup" help={q.data.state === "unavailable" ? "Couldn't find or read Grindlog's startup task on this PC." : "Starts recording when you sign in to Windows."} labelId={labelId} m={m} save={save}>
+        <RowFrame label="Start Grindlog automatically when Windows starts" help={q.data.state === "unavailable" ? "Couldn't find or read Grindlog's startup task on this PC." : "It runs in the background, ready to record your matches."} labelId={labelId} m={m} save={save}>
           <Switch labelId={labelId} checked={q.data.state === "on"} disabled={q.data.state === "unavailable"} onToggle={save} />
         </RowFrame>
       ) : (
@@ -169,7 +169,7 @@ function StartupSection() {
 }
 
 /** Says plainly all the internet traffic there is: update checks and the season list. */
-const UPDATES_INTRO = "Grindlog goes online only to GitHub: every few hours to check for new versions (it installs only ones signed by its developer), and once a day for the season list, which you can switch off under Seasons.";
+const UPDATES_INTRO = "Grindlog goes online only to GitHub: every few hours to check for a new version, which it downloads (it installs only ones signed by its developer), and once a day for the season list, which you can switch off under Seasons.";
 
 /** How the last update ended comes first, so a failed one isn't hidden behind "up to date". */
 function updateSentence(u: UpdateResponse): string {
@@ -301,7 +301,7 @@ function UpdatesSection() {
       </div>
       {u.enabled && <CheckRow u={u} />}
       {u.enabled && (
-        <RowFrame label="Install updates automatically" help="A ready update installs when Rocket League is closed." labelId={labelId} m={autoApply} save={saveAutoApply}>
+        <RowFrame label="Install updates automatically" help="A new version installs when Rocket League is closed. If this is off, it still downloads, and you choose when to install it." labelId={labelId} m={autoApply} save={saveAutoApply}>
           <Switch labelId={labelId} checked={u.autoApply} onToggle={saveAutoApply} />
         </RowFrame>
       )}

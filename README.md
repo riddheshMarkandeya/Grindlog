@@ -19,8 +19,9 @@ needs 64-bit Windows 10 version 1903 or later.
 
 ## First run
 
-- The dashboard opens by itself when the installer finishes, at `http://127.0.0.1:49100`. Grindlog then starts
-  whenever you sign in to Windows. The **Grindlog** Start menu shortcut opens the dashboard again.
+- The dashboard opens by itself when the installer finishes, at `http://127.0.0.1:49100`. Grindlog starts
+  whenever you sign in to Windows; you can switch that off in Settings → Startup. The **Grindlog** Start menu shortcut
+  opens the dashboard again.
 - If the game's Stats API isn't turned on yet, a setup card on the dashboard turns it on for you with one click, or
   shows the steps by hand when it can't. Restart Rocket League afterwards: the game reads the setting only when it
   starts. If you've never run Rocket League on this PC, open it once first so it writes its settings file.
@@ -36,18 +37,19 @@ needs 64-bit Windows 10 version 1903 or later.
 Your matches, stats and logs stay in `%LOCALAPPDATA%\Grindlog`. The dashboard only listens on `127.0.0.1`, so other
 devices can't reach it. Grindlog goes online only to this GitHub repository, for two things:
 
-- **Updates**, through its releases: it checks 3 minutes after it starts, then about every 6 hours, and downloads an
-  update when you install one.
+- **Updates**, through its releases: it checks 3 minutes after it starts, then about every 6 hours, and downloads a
+  new version when it finds one.
 - **The season list**: once a day it fetches [`seasons.json`](seasons.json) from this repository, so a new season
   shows up without an update. Seasons you edit or delete stay as you left them. Switch it off in Settings → Seasons
   ("Add new seasons automatically").
 
 ## Updates
 
-When a new version is out, the tray menu shows **Install update X.Y.Z…**, which opens the update settings on the
-dashboard. An update installs only while Rocket League is closed, and Settings has a switch to install updates on
-their own. Every download is checked against the project's minisign key (`minisign.pub`, built into the app) before
-it runs. If a new version doesn't start properly, Grindlog goes back to the version you had and says so.
+Grindlog updates itself. New versions download in the background and install once Rocket League is closed and no match
+is being recorded. To choose when, switch off **Install updates automatically** in Settings → Updates: they still
+download, and the tray menu shows **Install update X.Y.Z…**, which opens the update settings. Every download is
+checked against the project's minisign key (`minisign.pub`, built into the app) before it runs. If a new version
+doesn't start properly, Grindlog goes back to the version you had and says so.
 
 ## Uninstall
 

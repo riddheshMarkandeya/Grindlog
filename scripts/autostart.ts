@@ -57,8 +57,8 @@ function run(cmd: string[], cwd?: string): string {
 }
 
 /**
- * Whether the dashboard's "Run at Windows startup" switched the task off. A missing task (first install)
- * counts as on, the default; so does one whose XML can't be read, with a warning, since it gets re-enabled.
+ * Whether the dashboard's startup switch turned the task off. A missing task (first install) counts as on,
+ * the default; so does one whose XML can't be read, with a warning, since it gets re-enabled.
  */
 function taskSwitchedOff(): boolean {
   const res = Bun.spawnSync(["schtasks", "/Query", "/TN", ID.task, "/XML"], { stdout: "pipe", stderr: "pipe", timeout: 10_000 });
@@ -346,7 +346,7 @@ async function install(): Promise<void> {
   } finally {
     if (switchedOff) {
       run(["schtasks", "/Change", "/TN", ID.task, "/DISABLE"]);
-      console.log("Run at Windows startup stays off, as the dashboard set it.");
+      console.log('"Start Grindlog automatically when Windows starts" stays off, as the dashboard set it.');
     }
   }
   await writeShortcut(exe);
