@@ -6,6 +6,8 @@ All notable changes to Grindlog are listed here. The format is based on
 
 ## [Unreleased]
 
+## [0.1.9] - 2026-12-25
+
 ### Fixed
 - If something else closes the tray icon, such as an antivirus, Grindlog keeps recording, and brings the icon back if
   its file is still there. Before, it could take that as Quit and stop.
@@ -156,7 +158,8 @@ The first release.
 - Update checks against GitHub releases, with signed downloads, installs only while the game is closed, and an
   automatic rollback if a new version doesn't start.
 
-[Unreleased]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.8...HEAD
+[Unreleased]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.9...HEAD
+[0.1.9]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.6...v0.1.7
 [0.1.6]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.5...v0.1.6
