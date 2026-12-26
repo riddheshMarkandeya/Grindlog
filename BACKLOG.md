@@ -89,26 +89,42 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
     out of the logs. Deferred from 3b's review (`docs/reviews/2026-11-10-wp3b-tray-view.md`).
 
 - [ ] **[misc, Low, TBD]** (from public release map step 9, deferred 2026-11-22) Code signing, once there are public
-  downloads (SignPath wants a track record; Azure's option is US/Canada only). Still deferred (user, 2026-12-24):
+  downloads (SignPath wants a track record; Azure's option is US/Canada only). Still deferred (user, 2026-12-26):
   v0.1.7 had 7 installer downloads on 2026-12-24, so they haven't picked up (v0.1.6 had 4 on 2026-11-22). Defender
-  flags the 0.1.7 tray (next item), but 0.1.8 is clean on definitions 1.467.152.0. minisign on the exes was considered
-  and doesn't help: Windows and Defender only read Authenticode signatures. If we do sign, it covers
-  `grindlog-tray.exe`, `grindlog.exe`, the uninstaller and the installer, and runs before minisign. Triggers:
-  Defender flags 0.1.8 or later, Microsoft upholds the 0.1.7 detection, or downloads pick up (check again around
-  2027-01-24: `gh api repos/riddheshMarkandeya/Grindlog/releases`).
+  flags the 0.1.7 tray (next item), but 0.1.8 is clean on definitions 1.467.152.0 and 0.1.9 on
+  1.467.173.0 (2026-12-25). minisign on the exes was considered and doesn't help: Windows and Defender only read
+  Authenticode signatures. If we do sign, it covers `grindlog-tray.exe`, `grindlog.exe`, the uninstaller and the
+  installer, and runs before minisign. Microsoft upholding the 0.1.7 detection was a trigger too; it was met on
+  2026-12-26 and the user kept this deferred, since only that build is flagged. Triggers: Defender flags 0.1.8 or
+  later, or downloads pick up (check again around 2027-01-24: `gh api repos/riddheshMarkandeya/Grindlog/releases`).
 - [ ] **[misc, High, Trivial]** Defender false positive on the tray, reported to Microsoft 2026-12-24: check both reports'
   status. On 2026-12-23 at 16:38 Defender quarantined the running 0.1.7 `grindlog-tray.exe` on the prod install as
   `Trojan:Win32/Yomal!rfn` (definitions 1.467.143.0). The 0.1.8 files scanned clean on the same definitions, but the
   tray's source is unchanged, so it could be flagged too.
-  - 0.1.7 tray: https://www.microsoft.com/en-us/wdsi/submission/7aa8e259-f578-47a7-a1d9-626032c7ee6e (2026-12-24: in
-    progress, still detected, no analyst comment)
-  - 0.1.8 tray: https://www.microsoft.com/en-us/wdsi/submission/37cd5978-ece6-4b0a-8f10-8074b65ea61e (2026-12-24: no
-    detection on 1.467.152.0, cloud or client; Microsoft is closing it)
+  - 0.1.7 tray: https://www.microsoft.com/en-us/wdsi/submission/7aa8e259-f578-47a7-a1d9-626032c7ee6e (2026-12-26: in
+    progress, but final determination Malware, "the detection will remain in place"; still detected on 1.467.175.0)
+  - 0.1.8 tray: https://www.microsoft.com/en-us/wdsi/submission/37cd5978-ece6-4b0a-8f10-8074b65ea61e (2026-12-26:
+    completed, no detection on 1.467.175.0, cloud or client)
 
   On 2026-12-24 at 16:43 a fresh 0.1.7 install was quarantined the same way on 1.467.152.0, so anyone still on 0.1.7
   can hit it. The installed 0.1.8 tray scanned clean on the same definitions that evening.
 
-  Close it when Microsoft clears 0.1.7. If they uphold the detection, or 0.1.8 gets flagged, revisit code signing (above).
+  0.1.9 changed the tray's source (Quit is its own exit code). On 2026-12-25, on definitions 1.467.173.0, its local
+  build, CI's installer and the tray the update installed all scanned clean.
+
+  Checked against Microsoft's criteria on 2026-12-26 (https://learn.microsoft.com/en-us/defender-xdr/criteria): nothing
+  the tray does fits a malware category, and the 0.1.7 and 0.1.8 trays share their source and build script yet got
+  opposite verdicts. Uptime didn't trip it either: the tray had run 26.7 days, but it was flagged 15 s after definitions
+  1.467.143.0 installed, and on 2026-12-24 while the installer was still writing it. So a later definitions update could
+  flag a newer build just as suddenly.
+
+  Next: dispute the 0.1.7 determination through the developer contact form in its submission results (needs the user's
+  login). Close this when Microsoft clears 0.1.7 or gives a final no. If 0.1.8 or later gets flagged, revisit code
+  signing (above).
+- [ ] **[docs, Med, Standard]** Say what the installer and updates do (from checking Microsoft's criteria, 2026-12-26).
+  The installer adds a sign-in startup task without saying so (`RegisterTask` in `installer/grindlog.iss`); only the
+  README does. The README says an update downloads "when you install one" and calls automatic installs a switch, but
+  they're on by default (`DEFAULT_REQUEST` in `src/server/update/state.ts`).
 - [ ] **[test-coverage, Low, Standard]** e2e `settings-tables.spec.ts:105` "+ Add a season starting today" failed
   once under the full `bun run e2e` on 2026-12-07 (the new row's Edit button was not focused within 5 s, line 121).
   It passed 10/10 alone and in the next full run (179/179). Trigger: a second failure; then read its trace.
