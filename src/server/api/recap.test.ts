@@ -292,7 +292,7 @@ describe("the recap log line", () => {
           streaks: 1,
           session_cut: 1,
           noise_tier: 2,
-          stood_out: 2,
+          stood_out: 3,
         },
       },
       expect.objectContaining({ season: 3, state: "running", counted: 0, availableAt: null, clampedDurations: null, cards: { kept: [], gated: [] }, earlier: null, accounts: [] }),

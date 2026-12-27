@@ -220,7 +220,13 @@ export const sessionDetailResponse = z.object({
   playlistsPresent: z.array(z.number()),
   /** Friends on your team in the session's matches under the playlist filter (not the teammate filter), by name. */
   friendsPresent: z.array(z.object({ id: z.string(), name: z.string() })),
-  baseline: aggregateSchema,
+  /**
+   * The session against your usual, by compare group (team size and kind), most matches first: the group's matches
+   * under the filters, and those in the 30 days before. A match with no group is in none.
+   */
+  comparison: z.array(z.object({ group: z.string(), session: aggregateSchema, baseline: aggregateSchema })),
+  /** Your matches under the filters in the 30 days before, at any size. */
+  matchesBefore: z.number(),
   goals: z.array(goalSchema),
   contribution: contributionSchema.nullable(),
   /** The neighbouring sessions listed under both filters. */

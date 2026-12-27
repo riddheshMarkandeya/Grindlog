@@ -1,6 +1,7 @@
 // The recap headline for a session under a filter: picked on first view, stored, and kept on
 // revisits. Only the session still going on is re-fitted as matches land (and a pick made while
 // it was, on the first view after); ↻ re-rolls.
+import { groupCounts } from "../../shared/comparison";
 import { filterValue, type PlaylistFilter } from "../../shared/playlist-filter";
 import { teammateValue, type TeammateFilter } from "../../shared/teammate-filter";
 import type { Remarks } from "../../shared/schemas/responses";
@@ -48,8 +49,8 @@ export function createRemarks({ tracker, pages, logger, now = Date.now, rng = Ma
     const detail = pages.sessionDetail(key, filter, teammate);
     if (!detail?.matches.length) return null;
     const f = keyOf(filter, teammate, pages.account());
-    const mood = moodOf(detail.aggregate, detail.baseline);
-    const demo = demoZs(detail.aggregate, detail.baseline);
+    const mood = moodOf(detail.aggregate, detail.comparison);
+    const demo = demoZs(detail.comparison);
     const fired = triggersFor({ ...detail, teammate, demos: pages.demos(detail.matches.map((m) => m.guid)) });
     return tracker.transaction(() => {
       const row = tracker.get<PickRow>("SELECT mood_band, mood_line, quip_trigger, quip_line, picked_at FROM remark_picks WHERE session_key = ? AND filter = ?", key, f);
@@ -84,9 +85,8 @@ export function createRemarks({ tracker, pages, logger, now = Date.now, rng = Ma
           demoN: demo.given.n,
           takenZ: demo.taken.z,
           takenN: demo.taken.n,
-          // Under BASELINE_MIN_N decided matches the mood is the fresh set (too little history).
-          baseMatches: detail.baseline.matches,
-          baseDecided: (detail.baseline.wins ?? 0) + (detail.baseline.losses ?? 0),
+          // Why the mood is the fresh set: no size with enough earlier decided matches, or too few of the session's decided ones at those.
+          groups: groupCounts(detail.comparison),
           fired: fired.map((t) => t.id),
           pinned: fired.filter((t) => t.pinned).map((t) => t.id),
           tier: p.tier,

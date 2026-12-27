@@ -5,13 +5,16 @@
 import { BASELINE_DAYS } from "../../shared/constants";
 import { daysBefore, dayOf, monthOf, periodRange, type PeriodRange, type PeriodSpec, type Season } from "../../shared/periods";
 import { filterValue, inFilter, inTiltPool, isCounted, inFriendsSet, isHidden, linkPick, playlistsPresent, type PlaylistFilter } from "../../shared/playlist-filter";
-import { pairKey, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
+import { pairKey, teammateValue, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
 import type { CurrentSession, FriendCard, FriendDetail, FriendPair, FriendSuggestions, Goal, LatestSession, NeverSuggested, MatchDetail, MonthFolds, PairDetail, PeriodView, PlayedDays, RangeView, SessionDetail, SessionList, SessionSummary } from "../../shared/schemas/responses";
-import { aggregate, baseline, byPlaylist, type MyMatch, type Played } from "../../shared/aggregate";
+import { aggregate, byPlaylist, type Aggregate, type MyMatch, type Played } from "../../shared/aggregate";
 import { clutchStats, type ClutchRef } from "../../shared/clutch";
+import { compareGroup } from "../../shared/compare-group";
+import { compareGroups, groupCounts, type GroupComparison } from "../../shared/comparison";
 import { nearGoalCounts } from "../../shared/demos";
 import { sessionContribution } from "../../shared/contribution";
 import { friendCard, friendView, together } from "../../shared/friend-stats";
+import { isPrivate } from "../../shared/lobby";
 import type { Logger } from "../log";
 import { tiltCounts } from "../../shared/tilt";
 import { bucketKind, buckets, previousRange, rollingWindows, RANGE_COVERAGE, RANGE_SEED, RANGE_SHUFFLES, chanceRange, isRateMetric, rangePair, rangeShown, resolveWindow, trendStats, type MetricId, type Window, type WindowChoice } from "../../shared/trends";
@@ -170,6 +173,30 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     return null;
   }
 
+  /** The session's matches under the filters against the same filters' matches in the 30 days before, by compare group. */
+  function comparisonOf(session: Session, matches: readonly Played[], filter: PlaylistFilter, teammate: TeammateFilter): Pick<SessionDetail, "matchesBefore"> & { comparison: GroupComparison<Aggregate>[] } {
+    // Only the window before this session, not all history.
+    const before = reader.readMyMatches({ from: daysBefore(session.startedAt, BASELINE_DAYS), to: session.startedAt }).filter(played).filter(yours(filter, teammate));
+    // Only a private match's size has to come off its scoreboard.
+    const guids = [...before, ...matches].filter(isPrivate).map((m) => m.guid);
+    const sizes = new Map(guids.length ? reader.readLobbies([], { guids }).map((l) => [l.guid, l.sizes]) : []);
+    const groupOf = (m: Played) => compareGroup(m.playlistId, sizes.get(m.guid));
+    const comparison = compareGroups(matches, before, session.startedAt, groupOf);
+    logger.info(C, "comparison", {
+      key: session.key,
+      filter: filterValue(filter),
+      teammate: teammateValue(teammate),
+      matchesBefore: before.length,
+      groups: groupCounts(comparison),
+      noGroup: matches.filter((m) => groupOf(m) === null).map((m) => m.guid),
+      uneven: matches.flatMap(({ guid }) => {
+        const s = sizes.get(guid);
+        return s && s.mine !== s.other ? [{ guid, ...s }] : [];
+      }),
+    });
+    return { comparison, matchesBefore: before.length };
+  }
+
   /** Null for a key no session has, such as one a break has since re-cut. */
   function sessionDetail(key: string, filter: PlaylistFilter, teammate: TeammateFilter = "anyone"): SessionDetail | null {
     const idx = index();
@@ -185,8 +212,6 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
     const withElsewhere = elsewhere(rows, filter, teammate);
     if (uncounted.length) logger.info(C, "session_uncounted", { key, filter: filterValue(filter), uncounted: uncounted.length });
     if (withElsewhere) logger.info(C, "session_with_elsewhere", { key, filter: filterValue(filter), withElsewhere });
-    // The baseline reads only the window before this session, not all history.
-    const before = reader.readMyMatches({ from: daysBefore(session.startedAt, BASELINE_DAYS), to: session.startedAt }).filter(yours(filter, teammate));
     // Under the playlist filter only, so a friend offered in the dropdown never filters to nothing. No filter
     // holds a hidden match, so nobody is offered for matches that count toward nothing.
     const present = new Set(rows.filter(yours(filter)).flatMap((m) => m.friends));
@@ -210,7 +235,7 @@ export function createPages({ reader, logger, now }: { reader: QueryReader; logg
       byPlaylist: byPlaylist(matches),
       playlistsPresent: playlistsPresent(rows.map((m) => m.playlistId)),
       friendsPresent,
-      baseline: baseline(before, session.startedAt),
+      ...comparisonOf(session, matches, filter, teammate),
       goals: reader.readGoals(matches.map((m) => m.guid)),
       contribution: sessionContribution(reader.readLobbies(ids, { guids: matches.map((m) => m.guid) }), ids),
       // By time, so a session with nothing under the filter still has neighbours.

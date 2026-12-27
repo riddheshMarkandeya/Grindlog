@@ -98,11 +98,11 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   `src/shared/` (`channel.ts` the baked dev/prod channel and `APP_NAME`, `version.ts` the baked
   `GRINDLOG_VERSION` (null in dev and source runs), `release.ts` release version parsing and compare, installer name, the
   minisign trusted comment and its parser, the update repo URLs, `update-key.ts` the baked `GRINDLOG_UPDATE_KEY`, `constants.ts`, `result.ts` your W/L, `lobby.ts` a match's lines and `Thirds`, `contribution.ts`
-  the carry and per-session contribution (shares and touch thirds per mode), `playlists.ts` ID map, `goal-range.ts`
+  the carry and per-session contribution (shares and touch thirds per mode), `playlists.ts` ID map, `compare-group.ts` which matches a match is compared with (size and kind), `comparison.ts` Recap's session against the 30 days before by group, with the gates, `goal-range.ts`
   close/mid/long, `clutch.ts` Clutch's counted matches, goal order, comebacks, the goal clock (late goals, goals answered,
   late winners) and the period's stats (Trends, the recap's match cards and the remarks share it), `tilt.ts` Tilt's session game number and streak buckets
   and verdict (the server counts, the web reads the verdict), `noise.ts` the house noise method (Wilson, the two z tests
-  with the small-baseline guard, tiers and their constants; Recap's "What stood out", Tilt and the Trends tiles read it), `random.ts` the seeded RNG
+  with the small-baseline guard, the same two stratified by group, tiers and their constants; Recap's "What stood out", Tilt and the Trends tiles read it), `random.ts` the seeded RNG
   and shuffle, `trends.ts` the Trends stats, `rangePair`/`chanceRange` (a By match line's chance range by seeded
   shuffles) and `autoWindow` (the By match window under Auto; the `trendsWindow` setting is picked on the chart), `periods.ts` local days and periods, `playlist-filter.ts` filter values and scope predicates, `accounts.ts` which account the dashboard shows (server and picker share
   it), `schemas/` API params
@@ -212,6 +212,8 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
+- `docs/reviews/2026-12-26-playlist-multiselect-step1.md`: compare at each team size, review summary (2 rounds, 1 deferred).
+- `docs/plans/2026-12-26-playlist-multiselect.md`: step 1, Recap compares at each team size (stratified z, measured); step 2, the playlist picker as a multiselect on Recap and Trends.
 - `docs/reviews/2026-12-21-season-recap-wp4a-stage.md`: season recap WP4a review summary (2 rounds, nothing deferred).
 - `docs/plans/2026-12-15-season-recap-wp4a-stage.md`: season recap WP4a, the Stage with every card in its final
   state, All cards, the Type wall (display only), the Recap banner with Dismiss and the Trends link; wording in
@@ -264,7 +266,6 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
 - `docs/plans/2026-11-27-playlist-scope-map.md`: the playlist scope map (charted 2026-11-27): Classic (2v2, 3v3)
   as the default, Duel and Extra apart, LTMs, unmapped ids and tournaments hidden; filter values `classic`, `classic-ranked`, `classic-casual`, `extra`, `private`; the 30-day comparison needs 10 baseline matches; the goal timeline keeps its own playlist set; Contribution keeps its team-size modes. Two plan reviews and a layman-readability review (Duel (1v1) entry, the chip following the Recap default, tags that say why) folded in; frozen 2026-11-28; built WP1–WP10 by 2026-12-07.
 - `docs/reviews/2026-12-06-playlist-scope-wp8.md`: playlist scope WP8 (Friends) review summary (2 rounds, 1 disputed: the Recap index fetching friends for a name).
-- `docs/reviews/2026-12-06-playlist-scope-wp6.md`: playlist scope WP6 (hidden rows in sessions) review summary (2 rounds, 2 disputed: the tag's click dead zone, Rocket Labs' label).
 
 ## Research
 - `docs/research/2026-12-13-recap-visuals-and-motion.md`: how Wrapped-style recaps are built visually and in code

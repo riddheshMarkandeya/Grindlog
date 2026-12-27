@@ -31,6 +31,15 @@ for (const [path, entries] of [
   });
 }
 
+test("a short session with enough earlier matches at its size: every pill says few, and what's needed", async ({ page }) => {
+  await page.goto("/recap/e2e-x-classic-a?filter=13");
+  const heading = page.getByRole("heading", { name: "Per game vs your 30-day average at the same team size" });
+  const cards = page.locator("section").filter({ has: heading }).getByRole("listitem");
+  await expect(cards.locator("[aria-hidden=true][title]").first()).toHaveText("few");
+  await expect(cards.first().locator(".visually-hidden")).toHaveText("Too few to tell · 1 match (5 needed)");
+  await expect(page.getByText(/^Win %/).locator(".visually-hidden")).toHaveText("Too few to tell · 1 match (10 needed)");
+});
+
 test("keyboard only: the dropdown opens, moves and picks", async ({ page }) => {
   await page.goto("/recap/e2e-x-classic-a");
   const select = dropdown(page, "Playlist");

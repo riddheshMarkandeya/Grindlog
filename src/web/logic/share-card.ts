@@ -1,5 +1,6 @@
 // The share card: one session as an image to send to friends. Everything it shows, worked out
 // from the session, so the component only lays it out.
+import { COMPARED_MIN_SHARE } from "../../shared/comparison";
 import type { PlaylistFilter } from "../../shared/playlist-filter";
 import { playlistInfo } from "../../shared/playlists";
 import type { Result } from "../../shared/result";
@@ -7,7 +8,7 @@ import type { TeammateFilter } from "../../shared/teammate-filter";
 import type { AggregateWire, SessionDetail, SessionSummary } from "../../shared/schemas/responses";
 import { filterLabel } from "./filter-options";
 import { clock, dayLabel, decimal, durationText, SPEED_LABEL, speedIn, type Units } from "./format";
-import { comparedBaseline, pct, stoodOut } from "./recap";
+import { pct, stoodOut, type Comparison } from "./recap";
 
 /** The teammate filter as the card shows it: the friends by display name, joined with " + ". */
 export type ShareTeammate = "anyone" | "solo" | { name: string };
@@ -22,7 +23,7 @@ export function shareTeammate(present: readonly { id: string; name: string }[], 
 }
 
 export interface ShareCardInput {
-  detail: Pick<SessionDetail, "day" | "startedAt" | "endedAt" | "current" | "aggregate" | "baseline">;
+  detail: Pick<SessionDetail, "day" | "startedAt" | "endedAt" | "current" | "aggregate" | "comparison">;
   summary: Pick<SessionSummary, "wins" | "losses" | "results">;
   filter: PlaylistFilter;
   /** Your in-game name in the latest match; null when it couldn't be had. */
@@ -73,9 +74,10 @@ function eighthTile(a: AggregateWire): ShareTile | null {
   return null;
 }
 
-function stoodLine(a: AggregateWire, base: AggregateWire, units: Units): ShareCardView["stood"] {
+function stoodLine(a: AggregateWire, comparison: Comparison, units: Units): ShareCardView["stood"] {
   // A card made to be shared headlines what went well or plainly down, never a stat where a rise is bad.
-  const top = stoodOut(a, base)?.find((s) => !s.lowerIsBetter);
+  // The image has no room to say a few matches weren't compared: fine for a playful card, not when it's most of the night.
+  const top = stoodOut(a, comparison)?.find((s) => !s.lowerIsBetter && s.share >= COMPARED_MIN_SHARE);
   if (top) {
     const up = top.vs.pct > 0;
     return { label: top.label, text: `${decimal(top.perGame)} per game, ${String(Math.abs(top.vs.pct))}% ${up ? "above" : "below"} 30-day avg`, dir: up ? "up" : "down" };
@@ -116,7 +118,7 @@ export function shareCard({ detail, summary, filter, name, mood, units, teammate
     results: summary.results,
     mood,
     tiles,
-    stood: stoodLine(a, comparedBaseline(detail.baseline), units),
+    stood: stoodLine(a, detail.comparison, units),
     nullStats,
   };
 }

@@ -16,8 +16,8 @@ const agg = (over: Partial<AggregateWire>): AggregateWire => ({
 });
 const noBaseline = agg({ matches: 0 });
 const START = new Date(2026, 9, 27, 20, 10).getTime();
-const input = (over: { aggregate?: Partial<AggregateWire>; baseline?: AggregateWire; current?: boolean } & Partial<Omit<ShareCardInput, "detail">> = {}): ShareCardInput => ({
-  detail: { day: "2026-10-27", startedAt: START, endedAt: START + 155 * 60_000, current: over.current ?? false, aggregate: agg(over.aggregate ?? {}), baseline: over.baseline ?? noBaseline },
+const input = (over: { aggregate?: Partial<AggregateWire>; baseline?: AggregateWire; comparison?: ShareCardInput["detail"]["comparison"]; current?: boolean } & Partial<Omit<ShareCardInput, "detail">> = {}): ShareCardInput => ({
+  detail: { day: "2026-10-27", startedAt: START, endedAt: START + 155 * 60_000, current: over.current ?? false, aggregate: agg(over.aggregate ?? {}), comparison: over.comparison ?? [{ group: "2v2", session: agg(over.aggregate ?? {}), baseline: over.baseline ?? noBaseline }] },
   summary: over.summary ?? { wins: 3, losses: 1, results: ["win", "win", "loss", "win"] },
   filter: over.filter ?? "classic",
   name: over.name === undefined ? "Ridd" : over.name,
@@ -100,6 +100,16 @@ describe("shareCard stood out", () => {
     expect(shareCard(input({ baseline: base, aggregate: session })).stood).toEqual({ label: "Saves", text: "0.75 per game, 50% above 30-day avg", dir: "up" });
     const low = agg({ matches: BASELINE_MIN_N, perGame: { goals: 1, assists: 0.25, saves: 1.5, shots: 2.5, demos: 0.5, score: 400 }, sd: { ...steady, saves: 0.3 } });
     expect(shareCard(input({ baseline: low, aggregate: session })).stood).toEqual({ label: "Saves", text: "0.75 per game, 50% below 30-day avg", dir: "down" });
+  });
+
+  test("a session partly compared still headlines what stood out from 75% of its matches compared; below that, the hardest shot", () => {
+    // 12 matches at 2v2 are compared; the 3v3 ones have too few before them.
+    const stood = (left: number) => {
+      const comparison = [{ group: "2v2", session: agg(session), baseline: base }, { group: "3v3", session: agg({ matches: left }), baseline: agg({ matches: 4 }) }];
+      return shareCard(input({ comparison, aggregate: { matches: 12 + left, hardestShotKmh: 134.24 } })).stood;
+    };
+    expect(stood(4)).toEqual({ label: "Saves", text: "0.75 per game, 50% above 30-day avg", dir: "up" });
+    expect(stood(5)).toEqual({ label: "Hardest shot", text: "134 km/h", dir: null });
   });
 
   test("a big move within the everyday swing doesn't headline: the hardest shot does", () => {

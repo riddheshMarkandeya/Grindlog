@@ -4,6 +4,7 @@ Older `PROJECT_INDEX.md` entries, newest first, moved here once the index passed
 The files they point to are unchanged.
 
 ## Plans
+- `docs/reviews/2026-12-06-playlist-scope-wp6.md`: playlist scope WP6 (hidden rows in sessions) review summary (2 rounds, 2 disputed: the tag's click dead zone, Rocket Labs' label).
 - `docs/plans/2026-11-24-goal-timeline.md`: analytics map step C part 2, the goal timeline (variant H): the
   `timeline_moments` and `end_clock` rules (WP1), then the match-page timeline (WP2); plan review folded in.
 - `docs/plans/2026-11-24-goal-clock.md`: analytics map step C part 1, the `goal_clock` and `regulation_length`

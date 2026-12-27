@@ -12,6 +12,9 @@ All notable changes to Grindlog are listed here. The format is based on
 
 ### Changed
 - Settings' startup switch has a plainer name, and Updates says that new versions download by themselves.
+- Recap compares each match with your usual at its own team size, so a night of mostly 3v3 no longer reads as better or
+  worse just for the mix. Honor Duel, Extra modes and private matches are compared only with their own kind. A size
+  with fewer than 10 matches in the 30 days before is left out, and Recap says so.
 
 ## [0.1.9] - 2026-12-25
 

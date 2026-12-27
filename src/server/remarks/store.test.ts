@@ -183,7 +183,7 @@ describe("remarks store", () => {
     play("M4", slot(4)); // still great
     expect(remarks(T0 + DAY).get("M0", "classic")?.mood).toEqual(live?.mood);
     expect(remarks(T0 + 2 * DAY).get("M0", "classic")?.mood).toEqual(live?.mood);
-    expect(picked().map((f) => [f.reason, f.baseMatches])).toEqual([["first", BASELINE_MIN_N]]);
+    expect(picked().map((f) => [f.reason, f.groups])).toEqual([["first", [{ group: "3v3", matches: 4, decided: 4, earlier: BASELINE_MIN_N, earlierDecided: BASELINE_MIN_N, compared: true }]]]);
     expect(logged("remark_final")).toEqual([{ sessionKey: "M0", filter: "classic", pickedAt: slot(3) + 6 * MIN, endedAt: slot(4) + 5 * MIN, at: T0 + DAY }]);
   });
 

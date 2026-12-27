@@ -1,6 +1,6 @@
 // A judged number's noise tier as a pill (FEW / USUAL / ▲ HIGHER / ▼ LOWER) and, beside or under it, the average
 // and n. The pill is passive: its full sentence is the visible label's hover title and, once, a screen reader's text.
-import { avgText, nText, pillTone, tierSentence, type Judged } from "../logic/tiers";
+import { avgText, overText, pillTone, tierSentence, type Judged } from "../logic/tiers";
 import { cx } from "./cx";
 import styles from "./TierPill.module.css";
 
@@ -22,8 +22,8 @@ export function TierPill({ j, placement, sr = true }: { j: Judged; placement: "e
 }
 
 /**
- * The average ("30-day avg (1.2)", left out when too few) and n ("12 matches"): stacked under a value, or `inline`
- * after the pill on a line of text, dot-separated, with the pill first.
+ * The average ("30-day avg (1.2)", left out when too few) and n ("12 matches", or "2.4 over 10 of 12 matches"):
+ * stacked under a value, or `inline` after the pill on a line of text, dot-separated, with the pill first.
  */
 export function TierNote({ j, inline = false }: { j: Judged; inline?: boolean }) {
   const avg = j.tier === "few" ? null : avgText(j);
@@ -31,7 +31,7 @@ export function TierNote({ j, inline = false }: { j: Judged; inline?: boolean })
     <span className={inline ? styles.line : styles.note}>
       {inline && <TierPill j={j} placement="inline" />}
       {avg !== null && <span>{avg}</span>}
-      <span className={styles.n}>{nText(j)}</span>
+      <span className={styles.n}>{overText(j)}</span>
     </span>
   );
 }

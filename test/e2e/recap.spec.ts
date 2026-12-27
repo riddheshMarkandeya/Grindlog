@@ -109,7 +109,7 @@ test("the long session's Overview: per game with each card's noise tier, by play
   await page.goto("/recap/e2e-long-00");
   const section = (name: string) => page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
 
-  const perGame = section("Per game vs your 30-day average");
+  const perGame = section("Per game vs your 30-day average at the same team size");
   await expect(perGame.getByRole("listitem")).toHaveCount(7);
   // You gave 2 demos over the 26 matches and took 1 in each: the Demos card notes the net per game.
   const demos = perGame.getByRole("listitem").filter({ has: page.getByText("Demos", { exact: true }) });
@@ -121,38 +121,40 @@ test("the long session's Overview: per game with each card's noise tier, by play
   await expect(perGame.getByRole("listitem").filter({ hasText: "Goals" })).toContainText("29 total");
   // Stat cards carry an icon before the label; the Highlights cards below stay text.
   await expect(perGame.getByRole("listitem").filter({ hasText: "Goals" }).locator("svg")).toHaveCount(1);
+  // Its one 2v2 match has no earlier one to be compared with, and it says so.
+  await expect(page.getByText("Not compared: 1 match at 2v2 (0 in the 30 days before, 10 needed)")).toBeVisible();
   // Each card's pill: the visible label (hidden from screen readers, its sentence the hover title), and the sentence
   // once in hidden text. Worked from the fixture: score's steady 100 against 75/85 is far past the bar; shots swing
   // 1/3 around the session's 2; goals, assists, saves, demos and demos taken don't vary in the baseline.
   const card = (label: string) => perGame.getByRole("listitem").filter({ has: page.getByText(label, { exact: true }) });
   const pill = (label: string) => card(label).locator("[aria-hidden=true][title]");
-  const steady = "Too few to tell · your 30-day avg doesn't vary enough · 26 matches";
+  const steady = "Too few to tell · your 30-day avg at the same size doesn't vary enough · 25 of 26 matches";
   await expect(pill("Score")).toHaveText("▲ higher");
-  await expect(pill("Score")).toHaveAttribute("title", "Higher than usual · up 25% from 30-day avg (80) · 26 matches");
-  await expect(card("Score").locator(".visually-hidden")).toHaveText("Higher than usual · up 25% from 30-day avg (80) · 26 matches");
-  await expect(card("Score")).toContainText("30-day avg (80)26 matches");
+  await expect(pill("Score")).toHaveAttribute("title", "Higher than usual · up 25% from 30-day avg at the same size (80) · 100 over 25 of 26 matches");
+  await expect(card("Score").locator(".visually-hidden")).toHaveText("Higher than usual · up 25% from 30-day avg at the same size (80) · 100 over 25 of 26 matches");
+  await expect(card("Score")).toContainText("30-day avg (80)100 over 25 of 26 matches");
   await expect(pill("Shots")).toHaveText("usual");
-  await expect(pill("Shots")).toHaveAttribute("title", "About your usual · 30-day avg (2) · 26 matches");
+  await expect(pill("Shots")).toHaveAttribute("title", "About your usual · 30-day avg at the same size (2) · 2 over 25 of 26 matches");
   for (const label of ["Goals", "Assists", "Saves", "Demos", "Demos taken"]) {
     await expect(pill(label)).toHaveText("few");
     await expect(pill(label)).toHaveAttribute("title", steady);
   }
   // Too few: the average is left out under the value, n stays.
   await expect(card("Goals")).not.toContainText("30-day avg (1)");
-  await expect(card("Goals")).toContainText("26 matches");
+  await expect(card("Goals")).toContainText("25 of 26 matches");
   // The pill is passive: no button in a card.
   await expect(perGame.getByRole("button")).toHaveCount(0);
 
-  // Win % over decided matches: 17–9 against 10–0 is z ≈ −2.15, about your usual.
+  // Win % over decided matches: 16–9 of the 3v3 ones against 10–0 is z ≈ −2.20, about your usual.
   const win = page.getByText(/^Win %/);
   await expect(win.locator("[aria-hidden=true][title]")).toHaveText("usual");
   await expect(win).toContainText("30-day avg (100%)");
-  await expect(win.locator(".visually-hidden")).toHaveText("About your usual · 30-day avg (100%) · 26 matches");
-  // Shooting: 29 goals on 52 shots against 10 on 20, about your usual.
+  await expect(win.locator(".visually-hidden")).toHaveText("About your usual · 30-day avg at the same size (100%) · 64% over 25 of 26 matches");
+  // Shooting: 28 goals on 50 shots at 3v3 against 10 on 20, about your usual.
   const shooting = page.getByRole("listitem").filter({ has: page.getByText("Shooting %", { exact: true }) });
   await expect(shooting.locator("[aria-hidden=true][title]")).toHaveText("usual");
   await expect(shooting).toContainText("30-day avg (50%)");
-  await expect(shooting).toContainText("52 shots");
+  await expect(shooting).toContainText("50 of 52 shots");
   await expect(page.getByRole("heading", { name: "What stood out" })).toHaveCount(0);
 
   const byPlaylist = section("By playlist");
@@ -182,7 +184,7 @@ test("the long session's Overview: per game with each card's noise tier, by play
 
 test("the Overview's section headings share one size, each above its panel and never inside it", async ({ page }) => {
   await page.goto("/recap/e2e-long-00");
-  for (const name of ["Matches", "Per game vs your 30-day average", "By playlist", "Where the goals came from", "Extras"]) {
+  for (const name of ["Matches", "Per game vs your 30-day average at the same team size", "By playlist", "Where the goals came from", "Extras"]) {
     const h = page.getByRole("heading", { level: 2, name, exact: true });
     await expect(h).toHaveCSS("font-size", "16px");
     await expect(page.locator("[class*=panel]").filter({ has: h }), name).toHaveCount(0);
@@ -198,22 +200,19 @@ test("match cards tell a comeback and a blown lead, in words for a screen reader
   await expect(cards.nth(1)).toHaveAccessibleName(/, loss, 2–3, Ranked Doubles, led 2–0(,|$)/);
 });
 
-test("one playlist: no By playlist, Per game alone; a short session is too few; no baseline: no pills", async ({ page }) => {
+test("one playlist: no By playlist; too few earlier matches at its size says so; no baseline: no pills or line", async ({ page }) => {
+  // Its size has one earlier match, so nothing is compared, and the page says why.
   await page.goto("/recap/e2e-first-a");
-  await expect(page.getByRole("heading", { name: "Per game vs your 30-day average" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Per game", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "By playlist" })).toHaveCount(0);
-  // 4 matches against a compared baseline: every card is too few, saying what's needed.
-  const cards = page.locator("section").filter({ has: page.getByRole("heading", { name: "Per game vs your 30-day average" }) }).getByRole("listitem");
-  await expect(cards.locator("[aria-hidden=true][title]").first()).toHaveText("few");
-  await expect(cards.first().locator(".visually-hidden")).toHaveText("Too few to tell · 4 matches (5 needed)");
-  // Win % over its 4 decided matches (the one you left was decided by the score).
-  await expect(page.getByText(/^Win %/).locator(".visually-hidden")).toHaveText("Too few to tell · 4 matches (10 needed)");
+  await expect(page.getByText("Not compared: 4 matches at 2v2 (1 in the 30 days before, 10 needed)")).toBeVisible();
 
   await page.goto("/recap/e2e-old");
   await expect(page.getByRole("heading", { name: "Per game", exact: true })).toBeVisible();
   await expect(page.getByText(/30-day avg/)).toHaveCount(0);
   await expect(page.locator(".visually-hidden").filter({ hasText: /^(Too few to tell|About your usual|(Higher|Lower) than usual)/ })).toHaveCount(0);
   await expect(page.getByText(/^Win %/)).toHaveCount(0);
+  await expect(page.getByText(/^Not compared/)).toHaveCount(0);
 });
 
 test("at 320px each edge pill sits on its card's border, clear of every word in the card", async ({ page }) => {
@@ -348,8 +347,8 @@ test("the playlist filter: in the URL, only what was played, and notes when noth
 
   await page.goto("/recap/e2e-first-a?filter=11");
   await expect(bug(page, "2 wins, 2 losses")).toBeVisible();
-  // Under Ranked Doubles the baseline is e2e-long-02 alone: too few to compare, and it says so.
-  await expect(page.getByText("1 match in the 30 days before: too few to compare (10 needed)")).toBeVisible();
+  // Its one earlier match at 2v2 is e2e-long-02: too few to compare, and it says so.
+  await expect(page.getByText("Not compared: 4 matches at 2v2 (1 in the 30 days before, 10 needed)")).toBeVisible();
   await expect(page.getByText("30-day avg")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Per game", exact: true })).toBeVisible();
 

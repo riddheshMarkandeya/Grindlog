@@ -200,6 +200,11 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   S25 start and the Casual Mercy Rule watch item below.
 
 ## Watch list
+- [ ] **[bug, Low, Standard]** Trigger: a `query/comparison` log line whose `uneven` names a private match where a player was
+  substituted. Sizes count every player ever on a team (`readLobbies`), so a 2v2 with a substitute reads 3v2 and is
+  compared with other 3v2s, and Contribution leaves it out. None of the stored private matches (2026-12-26) has a
+  substitute, and counting only players present at the end is worse: three have someone who left before the end, and
+  would read 0v1, 1v2 or 0v0. Fit the rule to the first real one. Record: `docs/plans/2026-12-26-playlist-multiselect.md`.
 - [ ] **[bug, Low, Standard]** Trigger: a third match flagged `shots_have_touch` (a Shot with no touch by the shooter
   since the kickoff). Two so far, `EB1F51AA…` (2026-11-29) and `4866EB48…` (2026-12-01): one shot each, seconds after
   a kickoff, with no BallHit from the shooter before it, then a goal. Fit the check to the three. Record:

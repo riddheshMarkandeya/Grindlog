@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { amountText, comparisonText, fewJudged, meanJudged, nText, pillTone, rateJudged, shootingJudged, tierSentence, toneOf, vsAverage, winJudged } from "./tiers";
+import { amountText, avgText, comparisonText, fewJudged, meanCompared, meanJudged, nText, overText, pillTone, rateCompared, rateJudged, shootingJudged, tierSentence, toneOf, vsAverage, winJudged } from "./tiers";
 import { agg, none } from "./test-aggregate";
 
 const vs30 = { unit: "match", against: "30-day avg" } as const;
@@ -170,6 +170,40 @@ describe("shootingJudged", () => {
   test("nothing to compare: no compared baseline, or no shots", () => {
     expect(shootingJudged(agg({}), none, A)).toBeNull();
     expect(shootingJudged(agg({ totals: { ...agg({}).totals, goals: 0, shots: 0 }, shootingPct: null }), base, A)).toBeNull();
+  });
+});
+
+describe("compared by group", () => {
+  const per = (goals: number) => ({ goals, assists: 0, saves: 0, shots: 0, demos: 0, score: 0 });
+  const sd = { goals: 0.5, assists: 0, saves: 0, shots: 0, demos: 0, score: 0 };
+  const g = (group: string, s: Parameters<typeof agg>[0], b: Parameters<typeof agg>[0]) => ({ group, session: agg(s), baseline: agg(b) });
+  const twos = g("2v2", { matches: 10, perGame: per(2.4), wins: 8, losses: 2 }, { matches: 50, perGame: per(2.3), sd, wins: 25, losses: 25 });
+  const threes = g("3v3", { matches: 2, perGame: per(1), wins: 2, losses: 0 }, { matches: 4, perGame: per(1), sd });
+  test("one group gives the plain comparison's numbers", () => {
+    const a = agg({ matches: 10, perGame: per(2.4), wins: 8, losses: 2 });
+    const j = meanCompared(a, [twos], "goals", { against: A });
+    expect(j).toEqual({ ...meanJudged({ mean: 2.4, n: 10 }, { mean: 2.3, sd: 0.5, n: 50 }, m30), like: "at the same size" });
+    expect(rateCompared(a, [twos], "win", { against: A })).toEqual({ ...rateJudged(8, 10, 25, 50, vs30), like: "at the same size" });
+  });
+  test("some left out: n of the whole, and the sentence gives the compared value", () => {
+    const j = meanCompared(agg({ matches: 12, perGame: per(2.17) }), [twos, threes], "goals", { against: A });
+    if (!j) throw new Error("not compared");
+    expect(j).toMatchObject({ value: 2.4, avg: 2.3, n: 10, of: 12, tier: "usual" });
+    expect(nText(j)).toBe("10 of 12 matches");
+    expect(overText(j)).toBe("2.4 over 10 of 12 matches");
+    expect(avgText(j)).toBe("30-day avg (2.3)");
+    expect(tierSentence(j)).toBe("About your usual · 30-day avg at the same size (2.3) · 2.4 over 10 of 12 matches");
+  });
+  test("too few of the session compared says how many of it", () => {
+    const few = g("2v2", { matches: 4, perGame: per(2) }, { matches: 50, perGame: per(2), sd });
+    const j = meanCompared(agg({ matches: 12 }), [few, threes], "goals", { against: A });
+    expect(j && tierSentence(j)).toBe("Too few to tell · 4 of 12 matches (5 needed)");
+    expect(j && overText(j)).toBe("4 of 12 matches");
+  });
+  test("nothing to compare: no group with enough earlier matches, or a session with no result or no shots", () => {
+    expect(meanCompared(agg({}), [threes], "goals", { against: A })).toBeNull();
+    expect(rateCompared(agg({ wins: 0, losses: 0 }), [twos], "win", { against: A })).toBeNull();
+    expect(rateCompared(agg({ totals: { ...agg({}).totals, goals: 0, shots: 0 } }), [twos], "shooting", { against: A })).toBeNull();
   });
 });
 

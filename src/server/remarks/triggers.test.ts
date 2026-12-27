@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { aggregate, type MyMatch, type MyRow } from "../../shared/aggregate";
+import { aggregate, type Aggregate, type MyMatch, type MyRow } from "../../shared/aggregate";
 import { TRIGGERS, type TriggerId } from "./copy";
 import { demoZs, moodOf, triggersFor, type SessionFacts } from "./triggers";
 import type { Demo } from "../../shared/demos";
@@ -63,12 +63,12 @@ const ALEX = "Epic|alex|0";
 const SAMMY = { id: SAM, name: "Sammy" };
 const ALEXA = { id: ALEX, name: "Alexa" };
 /** A 1-hour evening session ending at 21:00 over these matches; a friend is present unless said otherwise, so soloqueue stays out of the way. */
-const facts = (matches: MyMatch[], over: Partial<SessionFacts> = {}): SessionFacts => ({
+const facts = (matches: MyMatch[], { baseline, ...over }: Partial<SessionFacts> & { baseline?: Aggregate } = {}): SessionFacts => ({
   startedAt: at(20),
   endedAt: at(21),
   matches,
   aggregate: aggregate(matches),
-  baseline: aggregate([]),
+  comparison: baseline ? [{ group: "2v2", session: aggregate(matches), baseline }] : [],
   friendsPresent: [SAMMY],
   teammate: "anyone",
   goals: [],
@@ -78,17 +78,20 @@ const facts = (matches: MyMatch[], over: Partial<SessionFacts> = {}): SessionFac
 const fired = (f: SessionFacts) => triggersFor(f).map((t) => t.id);
 const firedOne = (f: SessionFacts, id: TriggerId) => triggersFor(f).find((t) => t.id === id);
 
-const wl = (w: number, l: number) => ({ wins: w, losses: l });
+const wl = (w: number, l: number): MyMatch[] => [...Array.from({ length: w }, () => match()), ...Array.from({ length: l }, () => loss())];
+const group = (session: readonly MyMatch[], before: readonly MyMatch[], name = "2v2") => ({ group: name, session: aggregate(session), baseline: aggregate(before) });
+/** The mood with everything in one compare group. */
+const mood = (session: readonly MyMatch[], before: readonly MyMatch[]) => moodOf(aggregate(session), [group(session, before)]);
 
 describe("moodOf", () => {
   const even = wl(500, 500);
   test("under 4 decided matches is the short set, unjudged", () => {
-    expect(moodOf(wl(3, 0), even)).toEqual({ band: "short", z: null, n: 3 });
+    expect(mood(wl(3, 0), even)).toEqual({ band: "short", z: null, n: 3 });
   });
 
   test("4 matches with one undecided is still short: z counts decided matches", () => {
     const ms = [match(), match(), match(), match({ result: null, winnerTeamNum: null })];
-    expect(moodOf(aggregate(ms), even).band).toBe("short");
+    expect(mood(ms, even).band).toBe("short");
   });
 
   // Two-proportion z against 500–500; 100 decided matches step it about 0.19 per win.
@@ -102,31 +105,46 @@ describe("moodOf", () => {
     [37, -2.48, "rough"],
     [36, -2.67, "disaster"],
   ] as const)("%i of 100 is z %f: %s", (w, z, band) => {
-    const m = moodOf(wl(w, 100 - w), even);
+    const m = mood(wl(w, 100 - w), even);
     expect(m.band).toBe(band);
     expect(m.z).toBeCloseTo(z, 2);
     expect(m.n).toBe(100);
   });
 
   test("every band is open from 4 matches: 4–0 against a 20% baseline is great (z ≈ 3.72)", () => {
-    const m = moodOf(wl(4, 0), wl(20, 80));
+    const m = mood(wl(4, 0), wl(20, 80));
     expect(m.band).toBe("great");
     expect(m.z).toBeCloseTo(3.72, 2);
   });
 
   test("a baseline under 10 decided matches is the fresh set (too little history), not short; 10 compares", () => {
-    expect(moodOf(wl(8, 0), wl(5, 4))).toEqual({ band: "fresh", z: null, n: 8 });
-    expect(moodOf(wl(8, 0), wl(5, 5)).band).toBe("good");
-    expect(moodOf(wl(20, 0), { wins: null, losses: null })).toEqual({ band: "fresh", z: null, n: 20 });
+    expect(mood(wl(8, 0), wl(5, 4))).toEqual({ band: "fresh", z: null, n: 8 });
+    expect(mood(wl(8, 0), wl(5, 5)).band).toBe("good");
+    expect(mood(wl(20, 0), [])).toEqual({ band: "fresh", z: null, n: 20 });
+  });
+
+  test("mixed sizes: judged on the ones that can be compared, from 75% of the session's decided matches", () => {
+    const at = (compared: number) => moodOf(aggregate(wl(100, 0)), [group(wl(compared, 0), wl(10, 10))]).band;
+    expect(at(74)).toBe("fresh");
+    expect(at(75)).toBe("great");
+  });
+
+  test("4–0 at 2v2 with 0–6 at an uncompared 3v3 is fresh, not great", () => {
+    const session = [...wl(4, 0), ...wl(0, 6)];
+    expect(moodOf(aggregate(session), [group(wl(0, 6), wl(1, 3), "3v3"), group(wl(4, 0), wl(2, 18))])).toEqual({ band: "fresh", z: null, n: 10 });
+  });
+
+  test("under 4 compared decided matches is fresh, not short", () => {
+    expect(moodOf(aggregate(wl(4, 0)), [group(wl(3, 0), wl(10, 10))])).toMatchObject({ band: "fresh", n: 4 });
   });
 
   test("a short session is short whatever its baseline", () => {
-    expect(moodOf(wl(3, 0), { wins: null, losses: null })).toEqual({ band: "short", z: null, n: 3 });
+    expect(mood(wl(3, 0), [])).toEqual({ band: "short", z: null, n: 3 });
   });
 
   test("no spread on either side (all wins against all wins) is usual: the same as ever", () => {
-    expect(moodOf(wl(4, 0), wl(10, 0))).toEqual({ band: "usual", z: null, n: 4 });
-    expect(moodOf(wl(0, 4), wl(0, 10))).toEqual({ band: "usual", z: null, n: 4 });
+    expect(mood(wl(4, 0), wl(10, 0))).toEqual({ band: "usual", z: null, n: 4 });
+    expect(mood(wl(0, 4), wl(0, 10))).toEqual({ band: "usual", z: null, n: 4 });
   });
 });
 
@@ -267,10 +285,10 @@ describe("demo quips: the per-match rate past the house bar against the baseline
   });
 
   test("demoZs: z and n on each side; null z where taken was never measured", () => {
-    const zs = demoZs(aggregate(times(5, { demos: 2, demosTaken: null })), aggregate(times(10, { demosTaken: null })));
+    const zs = demoZs([group(times(5, { demos: 2, demosTaken: null }), times(10, { demosTaken: null }))]);
     expect(zs.taken).toEqual({ z: null, n: 0 });
     expect(zs.given).toEqual({ z: null, n: 5 });
-    const live = demoZs(aggregate(times(5, { demos: 2 })), varied(10, "demos"));
+    const live = demoZs([{ group: "2v2", session: aggregate(times(5, { demos: 2 })), baseline: varied(10, "demos") }]);
     expect(live.given.z).toBeGreaterThan(3);
     expect(live.given.n).toBe(5);
   });

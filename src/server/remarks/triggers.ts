@@ -1,11 +1,11 @@
 // What a session gives the remark picker: its mood band, and the quip triggers that fired with
 // the numbers their lines show. Thresholds are first guesses from the copy, kept here rather than
 // as settings; the inert triggers have no check here, so they never fire.
-import { comparedSample, sampleOf, type Aggregate, type MyMatch, type StatId } from "../../shared/aggregate";
+import type { Aggregate, MyMatch, StatId } from "../../shared/aggregate";
 import { matchClutch, type ClutchGoal, type MatchClutch } from "../../shared/clutch";
-import { BASELINE_MIN_N } from "../../shared/constants";
+import { COMPARED_MIN_SHARE, comparedMean, comparedRate, decided, type GroupComparison } from "../../shared/comparison";
 import { revengeCount, type MatchDemos } from "../../shared/demos";
-import { NOISE_Z, twoProportionZ, twoSampleZ } from "../../shared/noise";
+import { NOISE_Z } from "../../shared/noise";
 import type { TeammateFilter } from "../../shared/teammate-filter";
 import type { Band, GoalKind, TriggerId } from "./copy";
 
@@ -40,24 +40,21 @@ export interface Mood {
 }
 
 /**
- * The session's win % against the baseline's by the two-proportion z, over decided matches on both sides. The short
- * set under `shortUnder` decided matches; the fresh set (too little history) with a baseline under BASELINE_MIN_N
- * decided matches; usual with no spread at all (all wins, or all losses, then and now). The ruled playful exception
- * to the house tiers: bands at `usualBelowZ` and NOISE_Z, every one open from `shortUnder` matches, so a 4–0 can be
- * great while the Win % pill still says too few.
+ * The session's win % against your usual at the same team size, over decided matches on both sides. The short set under
+ * `shortUnder` decided matches; the fresh set (too little history) when no size can be compared, or the ones that can
+ * hold under `shortUnder` of them or under COMPARED_MIN_SHARE of the session; usual with no spread at all (all wins, or all
+ * losses, then and now). The ruled playful exception to the house tiers: bands at `usualBelowZ` and NOISE_Z, every one
+ * open from `shortUnder` matches, so a 4–0 can be great while the Win % pill still says too few.
  */
-export function moodOf(session: Pick<Aggregate, "wins" | "losses">, base: Pick<Aggregate, "wins" | "losses">): Mood {
-  const wins = session.wins ?? 0;
-  const n = wins + (session.losses ?? 0);
-  const bw = base.wins ?? 0;
-  const bn = bw + (base.losses ?? 0);
+export function moodOf(session: Pick<Aggregate, "wins" | "losses">, comparison: readonly GroupComparison[]): Mood {
+  const n = decided(session);
   if (n < THRESHOLDS.shortUnder) return { band: "short", z: null, n };
-  if (bn < BASELINE_MIN_N) return { band: "fresh", z: null, n };
-  const z = twoProportionZ(wins, n, bw, bn);
-  if (z === null) return { band: "usual", z: null, n };
-  const size = Math.abs(z);
-  const band: Band = size < THRESHOLDS.usualBelowZ ? "usual" : size < NOISE_Z ? (z > 0 ? "good" : "rough") : z > 0 ? "great" : "disaster";
-  return { band, z, n };
+  const c = comparedRate(comparison, "win", THRESHOLDS.shortUnder);
+  if (c === null || c.few === "n" || c.few === "baseline" || c.n / n < COMPARED_MIN_SHARE) return { band: "fresh", z: null, n };
+  if (c.z === null) return { band: "usual", z: null, n };
+  const size = Math.abs(c.z);
+  const band: Band = size < THRESHOLDS.usualBelowZ ? "usual" : size < NOISE_Z ? (c.z > 0 ? "good" : "rough") : c.z > 0 ? "great" : "disaster";
+  return { band, z: c.z, n };
 }
 
 export type RemarkValues = Partial<Record<"n" | "w" | "l" | "speed" | "hours" | "time", number>> & { friend?: string };
@@ -77,8 +74,8 @@ export interface SessionFacts {
   endedAt: number;
   matches: readonly MyMatch[];
   aggregate: Aggregate;
-  /** The same-filter baseline before the session, for the demo quips. */
-  baseline: Aggregate;
+  /** The session against the 30 days before, by compare group, for the demo quips. */
+  comparison: readonly GroupComparison[];
   /** Friends on your team in the session under the playlist filter, by display name. */
   friendsPresent: readonly { id: string; name: string }[];
   teammate: TeammateFilter;
@@ -117,20 +114,18 @@ function shutOut(m: MyMatch): boolean {
 
 export interface DemoZ { z: number | null; n: number }
 
-function demoZ(session: Aggregate, baseline: Aggregate, id: StatId): DemoZ {
-  const s = sampleOf(session, id);
-  const b = comparedSample(sampleOf(baseline, id));
-  return { z: s && b ? twoSampleZ(s, b) : null, n: s?.n ?? 0 };
+function demoZ(comparison: readonly GroupComparison[], id: StatId): DemoZ {
+  const c = comparedMean(comparison, id);
+  return { z: c?.z ?? null, n: c?.n ?? 0 };
 }
 
 /**
- * The session's per-match demos given and taken against the baseline's by the two-sample z, under the Recap Demos
- * card's gates (5 session matches, 10 in the baseline, a baseline with spread); null z where a gate fails. The card's
- * under-3% "settled" step is left out: past NOISE_Z on integer counts, a move that small would need a baseline SD
- * near 0.1.
+ * The session's per-match demos given and taken against your usual at the same team size, under the Recap Demos card's
+ * gates; `n` is the compared matches, z null where a gate fails. The card's under-3% "settled" step is left out: past
+ * NOISE_Z on integer counts, a move that small would need a baseline SD near 0.1.
  */
-export function demoZs(session: Aggregate, baseline: Aggregate): { given: DemoZ; taken: DemoZ } {
-  return { given: demoZ(session, baseline, "demos"), taken: demoZ(session, baseline, "demosTaken") };
+export function demoZs(comparison: readonly GroupComparison[]): { given: DemoZ; taken: DemoZ } {
+  return { given: demoZ(comparison, "demos"), taken: demoZ(comparison, "demosTaken") };
 }
 
 export function triggersFor(facts: SessionFacts): Fired[] {
@@ -179,7 +174,7 @@ export function triggersFor(facts: SessionFacts): Fired[] {
   // Ending on a loss streak is the loss-streak line's to tell.
   add(agg.endedOn?.result === "win" && (agg.losses ?? 0) > 0, "ended_win");
   add(agg.endedOn?.result === "loss" && agg.endedOn.length < THRESHOLDS.streak, "ended_loss");
-  const dz = demoZs(agg, facts.baseline);
+  const dz = demoZs(facts.comparison);
   add(dz.given.z !== null && dz.given.z >= NOISE_Z, "demos_given", { n: agg.totals.demos ?? 0 });
   // Over the matches where taken was measured; one stored before demo_events isn't a zero.
   const taken = agg.demosTaken?.total ?? 0;

@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
+import type { PlaylistFilter } from "../../shared/playlist-filter";
 import { createQueryReader } from "../query/read";
 import { createRecordWriter } from "../records/save";
 import { openStorage, type Storage } from "../storage";
@@ -317,15 +318,40 @@ describe("session detail", () => {
     expect(months("OCT1", "classic-ranked")).toEqual(["SEP3", null]);
   });
 
-  test("the baseline is the 30 days before the start, under the same filter", () => {
+  test("each compare group's baseline is its own matches in the 30 days before the start, under the same filter", () => {
     const { play, pages } = seed();
     play("OLD", t(9, 1, 10)); // over 30 days before
     play("R", t(10, 1, 10));
     play("C", t(10, 2, 10), { playlistId: CASUAL, won: false });
     play("S", t(10, 20, 10));
+    play("S2", t(10, 20, 10, 10), { playlistId: CASUAL });
+    play("S3", t(10, 20, 10, 20));
     const p = pages();
-    expect(p.sessionDetail("S", "classic-ranked")?.baseline).toMatchObject({ matches: 1, wins: 1, losses: 0 });
-    expect(p.sessionDetail("S", "classic")?.baseline).toMatchObject({ matches: 2, wins: 1, losses: 1 });
+    const groups = (filter: PlaylistFilter) => p.sessionDetail("S", filter)?.comparison.map((g) => [g.group, g.session.matches, g.baseline.matches, g.baseline.wins, g.baseline.losses]);
+    expect(groups("classic-ranked")).toEqual([["3v3", 2, 1, 1, 0]]);
+    expect(groups("classic")).toEqual([["3v3", 2, 1, 1, 0], ["2v2", 1, 1, 0, 1]]);
+    expect([p.sessionDetail("S", "classic-ranked")?.matchesBefore, p.sessionDetail("S", "classic")?.matchesBefore]).toEqual([1, 2]);
+  });
+
+  test("private matches are compared by the scoreboard's sizes, your side first; the log names the uneven ones", () => {
+    const writer = createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 });
+    const lobby = (guid: string, at: number, mine: number, other: number) => {
+      const side = (n: number, team: 0 | 1) => Array.from({ length: n }, (_, i) => player(`Epic|p${String(team)}${String(i)}|0`, team));
+      writer.save(record(guid, at, { players: [player(ME, 0), ...side(mine - 1, 0), ...side(other, 1)] }, { endedAt: at + 5 * MIN, playlistId: PRIVATE, winnerTeamNum: 0 }));
+    };
+    lobby("P22", t(10, 2, 10), 2, 2);
+    lobby("P12", t(10, 3, 10), 1, 2);
+    lobby("A", t(10, 20, 10), 2, 2);
+    lobby("B", t(10, 20, 10, 10), 2, 1);
+    lobby("C", t(10, 20, 10, 20), 1, 1);
+    writer.save(record("D", t(10, 20, 10, 30), { players: [{ ...player(ME, 0), teamNum: null }, player(THEM, 1)] }, { endedAt: t(10, 20, 10, 35), playlistId: PRIVATE, winnerTeamNum: 0 }));
+    const logger = memoryLogger();
+    const p = createPages({ reader: createQueryReader({ tracker: storage.tracker, logger: memoryLogger() }), logger, now: () => t(12, 31, 12) });
+    expect(p.sessionDetail("A", "private")?.comparison.map((g) => [g.group, g.baseline.matches])).toEqual([["private 2v2", 1], ["private 2v1", 0], ["private 1v1", 0]]);
+    expect(logger.lines.find((l) => l.event === "comparison")?.fields).toMatchObject({
+      key: "A", teammate: null, matchesBefore: 2, noGroup: ["D"], uneven: [{ guid: "B", mine: 2, other: 1 }],
+      groups: [{ group: "private 2v2", matches: 1, earlier: 1, compared: false }, { group: "private 2v1" }, { group: "private 1v1" }],
+    });
   });
 });
 
@@ -855,7 +881,7 @@ describe("the teammate filter", () => {
     play("N", t(10, 12, 10));
     const d = pages().sessionDetail("A", "classic", sam);
     expect(d?.matches.map((m) => m.guid)).toEqual(["A"]);
-    expect(d?.baseline).toMatchObject({ matches: 1, wins: 0 });
+    expect(d?.comparison).toMatchObject([{ group: "3v3", baseline: { matches: 1, wins: 0 } }]);
     expect([d?.prev, d?.next]).toEqual(["P", null]);
     expect(d?.friendsPresent).toEqual([{ id: ALEX, name: "Alex" }, { id: SAM, name: "Sammy" }]);
     expect(pages().sessionDetail("A", "classic-casual", sam)?.friendsPresent).toEqual([{ id: ALEX, name: "Alex" }]);

@@ -1,9 +1,10 @@
-// What the recap's Overview shows from a session's aggregate and its 30-day baseline. A value
+// What the recap's Overview shows from a session's aggregate and its comparison with the 30 days before. A value
 // with nothing behind it is left out rather than shown as a zero.
 import type { PlaylistFilter } from "../../shared/playlist-filter";
 import { isMapped, playlistInfo } from "../../shared/playlists";
-import { aggregate, comparedSample, sampleOf, type StatId } from "../../shared/aggregate";
+import type { StatId } from "../../shared/aggregate";
 import { BASELINE_DAYS, BASELINE_MIN_N } from "../../shared/constants";
+import { groupCounts, hasBaseline } from "../../shared/comparison";
 import { STOOD_OUT_MAX } from "../../shared/noise";
 import type { MatchClutch } from "../../shared/clutch";
 import type { FlagReason } from "../../shared/flags";
@@ -13,21 +14,27 @@ import { teammateValue, withTeammate, type TeammateFilter } from "../../shared/t
 import { clock, dayLabel, decimal, mmss, netText, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
 import { filterLabel } from "./filter-options";
 import type { IconKey } from "./icons";
-import { meanJudged, pct, shootingJudged, vsAverage, type Judged, type Vs } from "./tiers";
+import { meanCompared, pct, rateCompared, vsAverage, type Judged, type Vs } from "./tiers";
 
 export { pct };
 
-/**
- * The baseline every comparison reads: itself, or an empty one when it has under BASELINE_MIN_N
- * matches. Substituting the empty aggregate (rather than checking `matches` at each comparison)
- * means no comparison can miss a field a thin baseline still has, like its win %.
- */
-export const comparedBaseline = (base: AggregateWire): AggregateWire => (base.matches < BASELINE_MIN_N ? aggregate([]) : base);
+export type Comparison = SessionDetail["comparison"];
 
-/** The quiet line for a baseline with some matches but too few to compare with; null otherwise. */
-export function thinBaselineNote(base: AggregateWire): string | null {
-  if (base.matches === 0 || base.matches >= BASELINE_MIN_N) return null;
-  return `${plural(base.matches, "match", "matches")} in the ${String(BASELINE_DAYS)} days before: too few to compare (${String(BASELINE_MIN_N)} needed)`;
+/** Whether any part of the session has enough earlier matches to be compared. */
+export const anyCompared = (comparison: Comparison): boolean => comparison.some(hasBaseline);
+
+/**
+ * The quiet line for matches left out for too few earlier ones at their size: "Not compared: 3 matches at 3v3 (4 in the
+ * 30 days before, 10 needed)", groups joined by ";". Null when all are compared, or with nothing in those 30 days at any
+ * size, played in this session or not, where there's no comparison to miss.
+ */
+export function notComparedNote({ comparison, matchesBefore }: Pick<SessionDetail, "comparison" | "matchesBefore">): string | null {
+  const out = groupCounts(comparison).filter((g) => !g.compared);
+  if (!out.length || matchesBefore === 0) return null;
+  const lines = out.map(({ group, matches, earlier }) =>
+    // A plain size is played at; a kind of match is played in.
+    `${plural(matches, "match", "matches")} ${/^\dv\d$/.test(group) ? "at" : "in"} ${group} (${whole(earlier)} in the ${String(BASELINE_DAYS)} days before, ${String(BASELINE_MIN_N)} needed)`);
+  return `Not compared: ${lines.join("; ")}`;
 }
 
 /** What Recap compares with: "30-day avg". */
@@ -44,7 +51,7 @@ export interface Tile {
 export const letter = (r: "win" | "loss" | null) => (r === "win" ? "W" : r === "loss" ? "L" : "–");
 export const resultWord = (r: "win" | "loss" | null) => r ?? "no result";
 
-export function tilesFor(a: AggregateWire, base: AggregateWire): Tile[] {
+export function tilesFor(a: AggregateWire, comparison: Comparison): Tile[] {
   const tiles: Tile[] = [];
   if (a.bestWinStreak) tiles.push({ id: "streak", label: "Best win streak", value: String(a.bestWinStreak), icon: "streak" });
   if (a.endedOn) {
@@ -52,7 +59,7 @@ export function tilesFor(a: AggregateWire, base: AggregateWire): Tile[] {
     tiles.push({ id: "ended", label: "Finished on", value: result === "win" ? plural(length, "win") : plural(length, "loss", "losses") });
   }
   if (a.shootingPct !== null) {
-    const judged = shootingJudged(a, base, AGAINST);
+    const judged = rateCompared(a, comparison, "shooting", { against: AGAINST });
     tiles.push({ id: "shooting", label: "Shooting %", value: `${String(pct(a.shootingPct))}%`, icon: "shooting", ...(judged && { judged }) });
   }
   if (a.mvps) tiles.push({ id: "mvps", label: "MVPs", value: `×${String(a.mvps)}`, icon: "mvp" });
@@ -78,43 +85,38 @@ function perGameOf(a: AggregateWire, id: StatId): { perGame: number; total: numb
   return perGame === null || total === null ? null : { perGame, total };
 }
 
-/** `judged` is null with no compared baseline; every card carries its own tier, with no cap. */
+/** `judged` is null when nothing in the session can be compared; every card carries its own tier, with no cap. */
 export interface PerGameCard { id: StatId; label: string; icon: IconKey; perGame: number; total: number; lowerIsBetter: boolean; note: string | null; judged: Judged | null }
 
-/**
- * The per-game cards. Each side's own matches count: a baseline with plenty of matches can still hold only a few
- * with demos taken, so that side needs BASELINE_MIN_N of its own too, or it's too few in the baseline.
- */
-export function perGameCards(a: AggregateWire, base: AggregateWire): PerGameCard[] {
+/** The per-game cards: the big number is the whole session's, the tier over the matches that can be compared. */
+export function perGameCards(a: AggregateWire, comparison: Comparison): PerGameCard[] {
   return PER_GAME.flatMap(({ id, label, icon, lowerIsBetter }) => {
     const v = perGameOf(a, id);
-    const s = sampleOf(a, id);
-    if (v === null || s === null) return [];
-    const b = sampleOf(base, id);
-    const judged = base.matches === 0 ? null : meanJudged(s, comparedSample(b), { against: AGAINST, lowerIsBetter });
+    if (v === null) return [];
+    const judged = meanCompared(a, comparison, id, { against: AGAINST, lowerIsBetter });
     const note = id === "demos" && a.demosTaken !== null ? netText(a.demosTaken.netPerGame) : null;
     return [{ id, label, icon, perGame: v.perGame, total: v.total, lowerIsBetter, note, judged }];
   });
 }
 
-/** `n` is the session matches the stat is over (Demos taken: those that have it). */
-export interface StoodOut { id: StatId; label: string; icon: IconKey; perGame: number; avg: number; vs: Vs; lowerIsBetter: boolean; z: number; n: number }
+/** `perGame` and `n` are over the compared matches (Demos taken: those that have it); `share` is their part of the session's. */
+export interface StoodOut { id: StatId; label: string; icon: IconKey; perGame: number; avg: number; vs: Vs; lowerIsBetter: boolean; z: number; n: number; share: number }
 
 /**
  * Up to STOOD_OUT_MAX stats past the noise bar against the average, clearest (largest |z|) first: the share card
- * headline's list (the cards themselves show every tier, uncapped). Null with no baseline, [] when none is. A very
+ * headline's list (the cards themselves show every tier, uncapped). Null when nothing can be compared, [] when none is. A very
  * steady stat can pass the bar on a move that rounds under 3%; it's left out, so the direction always matches the
  * shown %.
  */
-export function stoodOut(a: AggregateWire, base: AggregateWire): StoodOut[] | null {
-  if (base.matches === 0) return null;
-  return perGameCards(a, base)
-    .flatMap(({ id, label, icon, perGame, lowerIsBetter, judged: j }): StoodOut[] => {
+export function stoodOut(a: AggregateWire, comparison: Comparison): StoodOut[] | null {
+  if (!anyCompared(comparison)) return null;
+  return perGameCards(a, comparison)
+    .flatMap(({ id, label, icon, lowerIsBetter, judged: j }): StoodOut[] => {
       // The card's own tier, so the share card never claims what the pill doesn't.
       if (j?.tier !== "higher" && j?.tier !== "lower") return [];
-      const vs = vsAverage(perGame, j.avg);
+      const vs = vsAverage(j.value, j.avg);
       if (j.z === null || j.avg === null || vs === null) return [];
-      return [{ id, label, icon, perGame, avg: j.avg, vs, lowerIsBetter, z: j.z, n: j.n }];
+      return [{ id, label, icon, perGame: j.value, avg: j.avg, vs, lowerIsBetter, z: j.z, n: j.n, share: j.n / (j.of ?? j.n) }];
     })
     .sort((x, y) => Math.abs(y.z) - Math.abs(x.z))
     .slice(0, STOOD_OUT_MAX);

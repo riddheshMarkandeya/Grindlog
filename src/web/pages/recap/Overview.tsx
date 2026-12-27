@@ -17,10 +17,10 @@ import { StatCard, StatCards } from "../../components/StatCard";
 import { TierNote, TierPill } from "../../components/TierPill";
 import { Tile, Tiles } from "../../components/Tile";
 import { clock, dayLabel, decimal, durationText, plural, whole } from "../../logic/format";
-import { winJudged } from "../../logic/tiers";
+import { rateCompared } from "../../logic/tiers";
 import {
+  anyCompared,
   clutchStory,
-  comparedBaseline,
   lateWinnerMark,
   extrasCards,
   highlights,
@@ -33,8 +33,8 @@ import {
   playlistRows,
   recapPath,
   scoreFor,
-  thinBaselineNote,
   mixedModesNote,
+  notComparedNote,
   contributionNote,
   tilesFor,
   uncountedLine,
@@ -116,18 +116,16 @@ function Remarks({ sessionKey, filter, teammate }: { sessionKey: string; filter:
 function Headline({ detail, filter, teammate }: { detail: SessionDetail; filter: PlaylistFilter; teammate: TeammateFilter }) {
   // Off, the lines aren't fetched either, so no pick is stored for a headline nobody saw.
   const { remarks } = useSettings();
-  const base = comparedBaseline(detail.baseline);
-  const win = winJudged(detail.aggregate, base, AGAINST);
-  const tiles = tilesFor(detail.aggregate, base);
-  const thin = thinBaselineNote(detail.baseline);
+  const win = rateCompared(detail.aggregate, detail.comparison, "win", { against: AGAINST });
+  const tiles = tilesFor(detail.aggregate, detail.comparison);
+  const notCompared = notComparedNote(detail);
   const mixed = mixedModesNote(filter, detail.byPlaylist);
   return (
     <div className={styles.sub}>
       {/* Keyed so a reroll's pending or failed state doesn't follow you to another session. */}
       {remarks && <Remarks key={`${detail.key}|${filterValue(filter)}|${teammateValue(teammate) ?? ""}`} sessionKey={detail.key} filter={filter} teammate={teammate} />}
       {win && <p className={styles.delta}>Win %<TierNote j={win} inline /></p>}
-      {/* A thin baseline compares nothing, so this never shows beside the line above. */}
-      {thin && <p className={cx(styles.delta, "muted")}>{thin}</p>}
+      {notCompared && <p className={cx(styles.delta, "muted")}>{notCompared}</p>}
       {mixed && <p className={cx(styles.delta, "muted")}>{mixed}</p>}
       {tiles.length > 0 && (
         <Tiles>
@@ -201,11 +199,10 @@ function PerGameCards({ cards }: { cards: ReturnType<typeof perGameCards> }) {
 }
 
 function PerGame({ detail }: { detail: SessionDetail }) {
-  const base = comparedBaseline(detail.baseline);
-  const cards = perGameCards(detail.aggregate, base);
+  const cards = perGameCards(detail.aggregate, detail.comparison);
   if (!cards.length) return null;
   return (
-    <Section title={base.matches > 0 ? "Per game vs your 30-day average" : "Per game"}>
+    <Section title={anyCompared(detail.comparison) ? "Per game vs your 30-day average at the same team size" : "Per game"}>
       <PerGameCards cards={cards} />
     </Section>
   );
