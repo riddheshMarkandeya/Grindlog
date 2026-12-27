@@ -6,6 +6,8 @@ All notable changes to Grindlog are listed here. The format is based on
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-12-27
+
 ### Added
 - The installer asks whether Grindlog starts with Windows and installs updates by itself. Both are ticked, and updates
   keep your choices.
@@ -175,7 +177,8 @@ The first release.
 - Update checks against GitHub releases, with signed downloads, installs only while the game is closed, and an
   automatic rollback if a new version doesn't start.
 
-[Unreleased]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.9...HEAD
+[Unreleased]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.10...HEAD
+[0.1.10]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.9...v0.1.10
 [0.1.9]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.8...v0.1.9
 [0.1.8]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.7...v0.1.8
 [0.1.7]: https://github.com/riddheshMarkandeya/Grindlog/compare/v0.1.6...v0.1.7
