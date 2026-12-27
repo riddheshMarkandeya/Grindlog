@@ -45,7 +45,7 @@ export interface LobbyMatch {
   result: Result | null;
   /** Your team's goals minus theirs; null without a final score. */
   goalDiff: number | null;
-  /** Players per final team, bots included. */
+  /** Players per final team, bots included; both 0 with no team of yours. */
   sizes: { mine: number; other: number };
   me: Line;
   /** Your final team's sums. */

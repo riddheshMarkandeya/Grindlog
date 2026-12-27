@@ -1,5 +1,8 @@
 # Grindlog: playlist scope map
 
+**Superseded in part (2026-12-26):** Filter groups, Stored filters and links, Dropdown edge cases, the "newer session"
+pick and the chip following the Recap default are replaced by `2026-12-26-playlist-multiselect.md`.
+
 **Frozen 2026-11-28; reopened once the same day for the Layman review (last decision), then frozen again.**
 "Decisions so far" is the design, and the build notes and order are in Notes. Where a decision is marked
 *(revised: Layman review)*, the Layman review entry wins. Edits stop

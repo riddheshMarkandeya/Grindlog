@@ -100,6 +100,7 @@ const RECAP_MAP = "docs/plans/2026-12-12-season-recap-map.md";
 const PLAN_RECAP_WP1 = "docs/plans/2026-12-14-season-recap-wp1-core.md";
 const PLAN_RECAP_WP2 = "docs/plans/2026-12-14-season-recap-wp2-fact-cards.md";
 const PLAN_RECAP_WP3 = "docs/plans/2026-12-15-season-recap-wp3-claim-lines.md";
+const PLAN_MULTISELECT = "docs/plans/2026-12-26-playlist-multiselect.md";
 const PLAN_WP1_NOISE = "docs/plans/2026-12-09-wp1-noise-module.md";
 const PLAN_WP2_RECAP = "docs/plans/2026-12-10-wp2-recap-tiers.md";
 const PLAN_WP3_TRENDS = "docs/plans/2026-12-10-wp3-trends-tiers.md";
@@ -989,13 +990,13 @@ export const RULES: readonly Rule[] = [
   {
     id: "noise_tier",
     area: "queries",
-    rule: "The house method for whether a number differs from its baseline by more than chance. A rate shows \"too few to tell\" under MIN_N matches (Wilson 95% interval) and needs FIRM_N for a firm \"no sign\". A rate against its baseline is compared by the two-proportion z on the pooled rate; a per-match stat by the two-sample z, (session mean − baseline mean) / (baseline SD · √(1/n_session + 1/n_baseline)), read as t on n_baseline − 1 degrees of freedom and mapped to the normal scale, and only with SESSION_MIN_N session matches. |z| under NOISE_Z is about your usual; past it, higher or lower than usual; no z (too few matches, or a baseline with no spread) is too few to tell.",
+    rule: "The house method for whether a number differs from its baseline by more than chance. A rate shows \"too few to tell\" under MIN_N matches (Wilson 95% interval) and needs FIRM_N for a firm \"no sign\". A rate against its baseline is compared by the two-proportion z on the pooled rate; a per-match stat by the two-sample z, (session mean − baseline mean) / (baseline SD · √(1/n_session + 1/n_baseline)), read as t on n_baseline − 1 degrees of freedom and mapped to the normal scale, and only with SESSION_MIN_N session matches. Where a session is compared by group (baseline_30_day), each group is set against its own baseline and weighted by its share of the session's n: the difference is Σ w·(session − baseline), its variance Σ w²·(the group's own variance), with Welch–Satterthwaite degrees of freedom for a mean and the normal scale for a rate; one group gives the plain z. A mean leaves out a group whose baseline has no spread; a rate keeps a group at 0% or 100% on both sides, which adds no difference and no variance. |z| under NOISE_Z is about your usual; past it, higher or lower than usual; no z (too few matches, or a baseline with no spread) is too few to tell.",
     constants: { NOISE_Z, SESSION_MIN_N, MIN_N, FIRM_N },
     checks: [],
-    evidence: "The stats honesty audit (2026-12-09), on a seeded permutation null over 422 played matches in 41 finished sessions: z 2.5 with 5+ session matches flagged 0.11 times per session on shuffled noise against 0.67 on real sessions (measured before the small-baseline guard, which only removes flags, and only on baselines under ~30). WP1's synthetic checks with the guard, 20,000 draws each, Poisson(1.2) per match: 1.35% flagged at 12 vs 200 matches, 1.35% at 12 vs 30, 1.63% at 5 vs 30, 1.69% at 12 vs 13, 1.67% at 5 vs 10 (3.5% and 3.9% at the last two without the guard; the normal tail is 1.24%). Coin flips, two-proportion: 1.03% at 12 vs 210, 1.46% at 12 vs 13, 0.17% at 5 vs 210.",
-    version: 1,
+    evidence: "The stats honesty audit (2026-12-09), on a seeded permutation null over 422 played matches in 41 finished sessions: z 2.5 with 5+ session matches flagged 0.11 times per session on shuffled noise against 0.67 on real sessions (measured before the small-baseline guard, which only removes flags, and only on baselines under ~30). WP1's synthetic checks with the guard, 20,000 draws each, Poisson(1.2) per match: 1.35% flagged at 12 vs 200 matches, 1.35% at 12 vs 30, 1.63% at 5 vs 30, 1.69% at 12 vs 13, 1.67% at 5 vs 10 (3.5% and 3.9% at the last two without the guard; the normal tail is 1.24%). Coin flips, two-proportion: 1.03% at 12 vs 210, 1.46% at 12 vs 13, 0.17% at 5 vs 210. By group (2026-12-26): 502 played matches, 43 finished sessions, shuffled within each group 1,000 times, private included: 0.074 per-game flags per session on noise against 0.16 on real sessions (pooling every size gave 0.093 against 0.42, so most real flags were the mix). Per test on noise: means 1.2–2.1% (Demos taken the highest), Win % 1.2%, Shooting % 1.9%. Classic alone: 0.075 per session.",
+    version: 2,
     applied: "read",
-    refs: [PLAN_HONESTY_AUDIT, PLAN_WP1_NOISE],
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP1_NOISE, PLAN_MULTISELECT],
   },
   {
     id: "stood_out",

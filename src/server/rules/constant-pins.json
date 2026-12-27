@@ -151,7 +151,7 @@
     }
   },
   "noise_tier": {
-    "version": 1,
+    "version": 2,
     "constants": {
       "NOISE_Z": 2.5,
       "SESSION_MIN_N": 5,

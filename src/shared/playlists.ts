@@ -102,7 +102,7 @@ export function playlistInfo(id: number | null): PlaylistInfo {
  * Players a side in each pickable playlist with a fixed size, duels included: one size is what lets a per-game line
  * show its chance range. Heatseeker (63) was seen live as a 2v2.
  */
-const TEAM_SIZE: Readonly<Record<number, number>> = {
+export const TEAM_SIZE: Readonly<Record<number, number>> = {
   1: 1, 10: 1, 53: 1,
   2: 2, 11: 2, 17: 2, 27: 2, 63: 2,
   3: 3, 12: 3, 13: 3, 15: 3, 30: 3, 18: 3, 28: 3, 23: 3, 29: 3,

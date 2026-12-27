@@ -291,7 +291,7 @@ describe("the recap log line", () => {
           clutch_playlists: 2,
           streaks: 1,
           session_cut: 1,
-          noise_tier: 1,
+          noise_tier: 2,
           stood_out: 2,
         },
       },

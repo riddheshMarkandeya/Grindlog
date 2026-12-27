@@ -49,6 +49,56 @@ export function twoSampleZ(s: { mean: number; n: number }, b: { mean: number; sd
   return tToZ((s.mean - b.mean) / (b.sd * Math.sqrt(1 / s.n + 1 / b.n)), b.n - 1);
 }
 
+export interface MeanStratum { s: { mean: number; n: number }; b: { mean: number; sd: number | null; n: number } }
+export interface RateStratum { k1: number; n1: number; k2: number; n2: number }
+
+/**
+ * z of a session's per-match mean against the baseline's, each group compared with its own baseline and weighted by
+ * its share of the session, so a different mix of groups isn't read as a change. Each group's variance is on its own
+ * baseline's spread, the degrees of freedom by Welch–Satterthwaite. One group is twoSampleZ itself. Null under
+ * SESSION_MIN_N session matches in all, or with no spread anywhere. The caller drops a group with an empty session
+ * side, and needs 2 baseline matches in each.
+ */
+export function stratifiedMeanZ(groups: readonly MeanStratum[]): number | null {
+  const [only] = groups;
+  if (only !== undefined && groups.length === 1) return twoSampleZ(only.s, only.b);
+  const n = groups.reduce((sum, g) => sum + g.s.n, 0);
+  if (n < SESSION_MIN_N) return null;
+  let diff = 0;
+  let variance = 0;
+  let perDf = 0;
+  for (const { s, b } of groups) {
+    const w = s.n / n;
+    const v = w * w * (b.sd ?? 0) ** 2 * (1 / s.n + 1 / b.n);
+    diff += w * (s.mean - b.mean);
+    variance += v;
+    perDf += (v * v) / (b.n - 1);
+  }
+  return variance === 0 ? null : tToZ(diff / Math.sqrt(variance), (variance * variance) / perDf);
+}
+
+/**
+ * z of a session's rate against the baseline's, group by group on the same weights (a group's share of the session's
+ * n), each group on its own pooled rate. k is clamped to n on both sides: goals can exceed shots. One group is
+ * twoProportionZ itself. A group at 0% or 100% on both sides adds nothing but its weight; null when every one is.
+ * The caller drops a group with an empty side.
+ */
+export function stratifiedRateZ(groups: readonly RateStratum[]): number | null {
+  const clamped = groups.map(({ k1, n1, k2, n2 }) => ({ k1: Math.min(k1, n1), n1, k2: Math.min(k2, n2), n2 }));
+  const [only] = clamped;
+  if (only !== undefined && clamped.length === 1) return twoProportionZ(only.k1, only.n1, only.k2, only.n2);
+  const n = clamped.reduce((sum, g) => sum + g.n1, 0);
+  let diff = 0;
+  let variance = 0;
+  for (const { k1, n1, k2, n2 } of clamped) {
+    const w = n1 / n;
+    const pooled = (k1 + k2) / (n1 + n2);
+    diff += w * (k1 / n1 - k2 / n2);
+    variance += w * w * pooled * (1 - pooled) * (1 / n1 + 1 / n2);
+  }
+  return variance === 0 ? null : diff / Math.sqrt(variance);
+}
+
 export type Tier = "few" | "usual" | "higher" | "lower";
 
 /** The wording tier of a z: raw direction only ("lower is better" is the caller's colour). "few" also

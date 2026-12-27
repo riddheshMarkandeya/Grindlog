@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { NOISE_Z, tier, tToZ, twoProportionZ, twoSampleZ, wilson } from "./noise";
+import { NOISE_Z, stratifiedMeanZ, stratifiedRateZ, tier, tToZ, twoProportionZ, twoSampleZ, wilson } from "./noise";
 import { mulberry32 } from "./random";
 
 describe("tier", () => {
@@ -56,6 +56,48 @@ describe("twoSampleZ", () => {
     expect(twoSampleZ({ mean: 2, n: 12 }, { mean: 1, sd: 0, n: 200 })).toBeNull();
     expect(twoSampleZ({ mean: 2, n: 12 }, { mean: 1, sd: null, n: 200 })).toBeNull();
     expect(twoSampleZ({ mean: 2, n: 12 }, { mean: 1, sd: 1, n: 1 })).toBeNull();
+  });
+});
+
+describe("stratifiedMeanZ", () => {
+  const a = { s: { mean: 2, n: 6 }, b: { mean: 1, sd: 1, n: 30 } };
+  const b = { s: { mean: 3, n: 4 }, b: { mean: 3, sd: 2, n: 20 } };
+  test("one group is the two-sample z, its gates included", () => {
+    expect(stratifiedMeanZ([a])).toBe(twoSampleZ(a.s, a.b));
+    expect(stratifiedMeanZ([b])).toBeNull(); // 4 session matches
+  });
+  test("two groups: weighted by session share, each on its own spread", () => {
+    // diff 0.6 · 1; variance 0.36 · 0.2 + 0.16 · 4 · 0.3 = 0.264; t 1.1678 on 32.9 degrees of freedom
+    expect(stratifiedMeanZ([a, b])).toBeCloseTo(1.147, 3);
+  });
+  test("under 5 session matches in all, no spread in any group, or no groups can't tell", () => {
+    expect(stratifiedMeanZ([{ ...a, s: { mean: 2, n: 2 } }, { ...b, s: { mean: 2, n: 2 } }])).toBeNull();
+    const flat = { s: { mean: 2, n: 6 }, b: { mean: 1, sd: 0, n: 30 } };
+    expect(stratifiedMeanZ([flat, flat])).toBeNull();
+    expect(stratifiedMeanZ([])).toBeNull();
+  });
+});
+
+describe("stratifiedRateZ", () => {
+  const a = { k1: 6, n1: 6, k2: 15, n2: 30 };
+  const b = { k1: 2, n1: 4, k2: 10, n2: 20 };
+  test("one group is the two-proportion z", () => {
+    expect(stratifiedRateZ([a])).toBe(twoProportionZ(6, 6, 15, 30));
+  });
+  test("two groups: weighted by session share, each on its own pooled rate", () => {
+    // diff 0.6 · 0.5; variance 0.36 · 0.24306 · 0.2 + 0.16 · 0.25 · 0.3 = 0.0295
+    expect(stratifiedRateZ([a, b])).toBeCloseTo(1.7467, 3);
+  });
+  test("a group at 100% on both sides stays in, adding no difference and no variance; all of them can't tell", () => {
+    const full = { k1: 6, n1: 6, k2: 30, n2: 30 };
+    // half of a's difference over half of its standard error
+    expect(stratifiedRateZ([a, full])).toBeCloseTo(twoProportionZ(6, 6, 15, 30) ?? 0, 6);
+    expect(stratifiedRateZ([full, full])).toBeNull();
+    expect(stratifiedRateZ([])).toBeNull();
+  });
+  test("more goals than shots count as all of them, on either side", () => {
+    expect(stratifiedRateZ([{ k1: 8, n1: 6, k2: 15, n2: 30 }, b])).toBe(stratifiedRateZ([a, b]));
+    expect(stratifiedRateZ([{ k1: 8, n1: 6, k2: 40, n2: 30 }])).toBeNull();
   });
 });
 
