@@ -1,13 +1,28 @@
-// The playlist filters pages offer, and the scope predicates stats are built on. The counted set is
-// the classic, duel and extra scopes; hidden playlists (LTMs, unmapped ids, tournaments) can't be
-// picked singly. Tilt's pool is every playlist but private (friends' lobbies) and offline (bot
-// games), so neither reaches its baseline.
+// The modes Recap and Trends pick between, and the scope predicates stats are built on. The counted set is
+// the classic, duel and extra scopes. Hidden playlists (LTMs, unmapped ids), tournaments and offline ones go
+// with no mode, so no filter holds them. Tilt's pool is every playlist but private (friends' lobbies) and
+// offline (bot games), so neither reaches its baseline.
 import { playlistInfo } from "./playlists";
 
-/** The filters with a name, in Settings' order; any other filter is one playlist. */
-export const NAMED_FILTERS = ["classic", "duel", "extra", "classic-ranked", "classic-casual", "private"] as const;
-export type NamedFilter = (typeof NAMED_FILTERS)[number];
-export type PlaylistFilter = NamedFilter | { playlist: number };
+/** The modes a filter picks from, in the order lists show them and queries write them. */
+export const MODES = [
+  { pick: "1", label: "Casual 1v1" },
+  { pick: "53", label: "Honor Duel" },
+  { pick: "10", label: "Ranked 1v1" },
+  { pick: "2", label: "Casual 2v2" },
+  { pick: "11", label: "Ranked 2v2" },
+  { pick: "3", label: "Casual 3v3" },
+  { pick: "13", label: "Ranked 3v3" },
+  { pick: "extra", label: "Extra modes" },
+  { pick: "private", label: "Private matches" },
+] as const;
+/** One mode: a playlist's id, or a scope picked as one. */
+export type ModePick = (typeof MODES)[number]["pick"];
+/** Every match with a mode, or the matches of any of the picks (at least one, in `MODES` order). */
+export type PlaylistFilter = "everything" | { picks: ModePick[] };
+
+const PICKS: readonly ModePick[] = MODES.map((m) => m.pick);
+const isPick = (v: string): v is ModePick => (PICKS as readonly string[]).includes(v);
 
 const scopeOf = (id: number | null) => playlistInfo(id).scope;
 
@@ -23,66 +38,77 @@ export const inTiltPool = (id: number | null): boolean => !["private", "offline"
 /** Whether a playlist is hidden; a tournament reads as hidden until a real one is captured. */
 export const isHidden = (id: number | null): boolean => ["hidden", "tournament"].includes(scopeOf(id));
 
-/** The filter's query-string value: its name, or the playlist id. */
-export const filterValue = (f: PlaylistFilter): string => (typeof f === "object" ? String(f.playlist) : f);
+const RETIRED_SOLO_STANDARD = 12;
 
-/** Whether a match's playlist is in the filter; a hidden one is in none of the named filters. */
+/** The mode a playlist goes with; null for a hidden, tournament, offline or missing one. */
+export function pickOf(id: number | null): ModePick | null {
+  if (id === null) return null;
+  const scope = scopeOf(id);
+  if (scope === "extra" || scope === "private") return scope;
+  const own = String(id === RETIRED_SOLO_STANDARD ? 13 : id);
+  return isPick(own) ? own : null;
+}
+
+/** The filter for some picks, in list order without repeats; none is Everything. */
+export function picksFilter(picks: readonly ModePick[]): PlaylistFilter {
+  const ordered = PICKS.filter((p) => picks.includes(p));
+  return ordered.length ? { picks: ordered } : "everything";
+}
+
+/** The filter's picks; none under Everything. */
+export const picksOf = (f: PlaylistFilter): readonly ModePick[] => (f === "everything" ? [] : f.picks);
+
+/** The filter's query-string value: its picks joined by commas, or "everything". */
+export const filterValue = (f: PlaylistFilter): string => (f === "everything" ? f : f.picks.join(","));
+
+/** Whether a match's playlist is in the filter; one with no mode is in none. */
 export function inFilter(playlistId: number | null, f: PlaylistFilter): boolean {
-  if (typeof f === "object") return playlistId === f.playlist;
-  const { scope, ranked } = playlistInfo(playlistId);
-  switch (f) {
-    case "classic":
-      return scope === "classic";
-    case "classic-ranked":
-      return scope === "classic" && ranked;
-    case "classic-casual":
-      return scope === "classic" && !ranked;
-    case "duel":
-      return scope === "duel";
-    case "extra":
-      return scope === "extra";
-    case "private":
-      return scope === "private";
-  }
+  const pick = pickOf(playlistId);
+  return pick !== null && (f === "everything" || f.picks.includes(pick));
 }
 
+/** What links written before the multiselect named. */
+const OLD_VALUES: ReadonlyMap<string, readonly ModePick[]> = new Map([
+  ["classic", ["2", "11", "3", "13"]],
+  ["classic-ranked", ["11", "13"]],
+  ["classic-casual", ["2", "3"]],
+  ["duel", ["1", "53", "10"]],
+]);
+
 /**
- * The pick a link to one match opens under: its own playlist, or "private" for a friends' lobby (private
- * playlists are only picked together). Null for a hidden or tournament playlist, which can't be picked singly,
- * and for a missing id.
+ * The picks in a query value, in list order without repeats: modes joined by commas, or an old link's group name.
+ * A playlist's id stands for its mode. Null when any part is neither.
  */
+export function parsePicks(value: string): ModePick[] | null {
+  const old = OLD_VALUES.get(value);
+  if (old) return [...old];
+  const picks = value.split(",").map((part) => (isPick(part) ? part : /^[1-9]\d{0,8}$/.test(part) ? pickOf(Number(part)) : null));
+  return picks.includes(null) ? null : PICKS.filter((p) => picks.includes(p));
+}
+
+/** The filter a link to one match opens under: its own mode, or null when it has none. */
 export function matchFilter(playlistId: number | null): PlaylistFilter | null {
-  if (playlistId === null || isHidden(playlistId)) return null;
-  return scopeOf(playlistId) === "private" ? "private" : { playlist: playlistId };
+  const pick = pickOf(playlistId);
+  return pick === null ? null : { picks: [pick] };
 }
 
-/** The distinct playlists among some matches, for a dropdown; hidden ones can't be picked, so they're left out. */
+/** The distinct playlists among some matches that go with a mode, by id. */
 export function playlistsPresent(ids: readonly (number | null)[]): number[] {
-  return [...new Set(ids.filter((id): id is number => id !== null && !isHidden(id)))].sort((a, b) => a - b);
+  return [...new Set(ids.filter((id): id is number => pickOf(id) !== null))].sort((a, b) => a - b);
 }
 
-const PICK_SCOPES = ["classic", "duel", "extra", "private"] as const;
-type PickScope = (typeof PICK_SCOPES)[number];
-const isPickScope = (scope: string): scope is PickScope => (PICK_SCOPES as readonly string[]).includes(scope);
-
-/**
- * The pick a link to another session should open, from its matches' playlist ids in start order: the scope
- * holding most of them (a tie goes to whichever tied scope has the newer match), with hidden, tournament and
- * offline left out, so a session of only those gets null. The link is that scope's filter, which holds every one
- * of its matches; `matches` counts them.
- */
-export function linkPick(ids: readonly (number | null)[]): { filter: string; matches: number } | null {
-  // Per scope: how many matches, and the position of its newest one.
-  const tally = new Map<PickScope, { n: number; at: number }>();
-  ids.forEach((id, at) => {
-    const scope = scopeOf(id);
-    if (!isPickScope(scope)) return;
-    tally.set(scope, { n: (tally.get(scope)?.n ?? 0) + 1, at });
-  });
-  let best: [PickScope, { n: number; at: number }] | null = null;
-  for (const entry of tally) {
-    const [, t] = entry;
-    if (best === null || t.n > best[1].n || (t.n === best[1].n && t.at > best[1].at)) best = entry;
+/** The mode with the most of some matches, given in start order; a tie goes to the one with the newer match. Null when none has a mode. */
+export function mostPlayed(ids: readonly (number | null)[]): ModePick | null {
+  const tally = new Map<ModePick, number>();
+  for (const id of ids) {
+    const pick = pickOf(id);
+    if (pick === null) continue;
+    const n = (tally.get(pick) ?? 0) + 1;
+    // Re-inserted, so the map runs from the longest unplayed mode to the newest.
+    tally.delete(pick);
+    tally.set(pick, n);
   }
-  return best === null ? null : { filter: best[0], matches: best[1].n };
+  let best: { pick: ModePick; n: number } | null = null;
+  for (const [pick, n] of tally) if (best === null || n >= best.n) best = { pick, n };
+  return best?.pick ?? null;
 }

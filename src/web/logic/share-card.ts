@@ -2,7 +2,6 @@
 // from the session, so the component only lays it out.
 import { COMPARED_MIN_SHARE } from "../../shared/comparison";
 import type { PlaylistFilter } from "../../shared/playlist-filter";
-import { playlistInfo } from "../../shared/playlists";
 import type { Result } from "../../shared/result";
 import type { TeammateFilter } from "../../shared/teammate-filter";
 import type { AggregateWire, SessionDetail, SessionSummary } from "../../shared/schemas/responses";
@@ -131,7 +130,7 @@ const slugOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replac
 export function shareFilename({ startedAt }: { startedAt: number }, filter: PlaylistFilter, teammate: ShareTeammate = "anyone"): string {
   const d = new Date(startedAt);
   const when = `${String(d.getFullYear())}-${two(d.getMonth() + 1)}-${two(d.getDate())}-${two(d.getHours())}${two(d.getMinutes())}`;
-  const slug = typeof filter === "object" ? slugOf(playlistInfo(filter.playlist).name) : filter;
+  const slug = slugOf(filterLabel(filter));
   // A name with no ASCII letters or digits slugs to nothing.
   const withSlug = teammate === "anyone" ? "" : teammate === "solo" ? "-solo" : `-with-${slugOf(teammate.name) || "friend"}`;
   return `rl-session-${when}-${slug}${withSlug}.png`;

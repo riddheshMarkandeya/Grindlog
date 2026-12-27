@@ -10,7 +10,7 @@ import { cx } from "../../components/cx";
 import { Section } from "../../components/Section";
 import { useIndicator } from "../../components/useIndicator";
 import { useWidth } from "../../components/useWidth";
-import { autoNote, bandGeometry, chartSummary, FEW, lineGeometry, linePoints, modeText, rangeText, rangeTitle, seasonMarks, teamSizeNote, type ChartMode, type LineGeometry, type LinePoint } from "../../logic/trend-chart";
+import { autoNote, bandGeometry, chartSummary, FEW, lineGeometry, linePoints, modeText, rangeText, rangeTitle, seasonMarks, noRangeNote, type ChartMode, type LineGeometry, type LinePoint } from "../../logic/trend-chart";
 import { formatMetric, METRICS, polyline, rawValue, type MetricId, type XMode } from "../../logic/trends";
 import { useSaveSettings } from "../../queries";
 import { useDrawOnce, useTweenedPoints } from "./chart-motion";
@@ -97,7 +97,7 @@ export function TrendChart({ view, choice, range, metric, chart, seasons, onX }:
   const g = useMemo(() => (width > 0 ? lineGeometry(points, avg, { width, height }, { fmt: (v) => formatMetric(metric, v), rate: isRateMetric(metric), centred: mode === "date" }) : null), [points, avg, width, height, metric, mode]);
   const { phase, onDrawEnd } = useDrawOnce("trend", points, styles.drawLine);
   const marks = g && mode === "date" ? seasonMarks(view.buckets, seasons).map((m) => ({ x: g.xOf(m.i), name: m.name })) : [];
-  const mixNote = teamSizeNote(metric, view.playlistsShown, mode);
+  const noRange = mode === "match" ? noRangeNote(metric, view.playlistsShown) : null;
   // The range is By match's alone; the page passes it only then, and only for this metric's line.
   const live = mode === "match" ? range : null;
   const chance = live && { text: rangeText(metric, live), n: live.n, title: rangeTitle(metric, live) };
@@ -147,7 +147,7 @@ export function TrendChart({ view, choice, range, metric, chart, seasons, onX }:
             </span>
           )}
         </div>
-        {mixNote !== null && <p className={styles.note}>{mixNote}</p>}
+        {noRange !== null && <p className={styles.note}>{noRange}</p>}
       </div>
     </Section>
   );

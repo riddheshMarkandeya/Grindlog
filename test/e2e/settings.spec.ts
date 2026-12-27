@@ -2,7 +2,6 @@
 // so what it saves can't reach the other specs. Each test starts from the defaults.
 import AxeBuilder from "@axe-core/playwright";
 import type { APIRequestContext, Page, Request } from "@playwright/test";
-import { dropdown, options, pick } from "./dropdown";
 import { expect, test } from "./fixtures";
 import { openCard, shareDialog } from "./share-card";
 import { indPos, leftOf } from "./indicator";
@@ -10,7 +9,7 @@ import { indPos, leftOf } from "./indicator";
 test.use({ seed: "settings" });
 
 const THEMES = ["carbon", "slate", "oled"] as const;
-const DEFAULTS = "theme=carbon&clock=24h&speed=kmh&startPage=recap&recapFilter=classic&trendsFilter=classic&trendsWindow=auto&remarks=true&moodLine=true&autoSeasons=true";
+const DEFAULTS = "theme=carbon&clock=24h&speed=kmh&startPage=recap&trendsWindow=auto&remarks=true&moodLine=true&autoSeasons=true";
 const HEADER = { "X-Grindlog-Request": "1" };
 // The failed saves tests bring about on purpose.
 const SAVE_FAILED = /^Failed to load resource: .* (500|409|429) .*\/api\/(settings|autostart|update)/;
@@ -75,15 +74,6 @@ test("each setting saves, says so, and survives a reload", async ({ page }) => {
   await expect(saved(page, "Speed")).toHaveText("✓ Saved");
   await page.getByRole("radio", { name: "Trends" }).click();
   await expect(saved(page, "Start page")).toHaveText("✓ Saved");
-  await pick(page, "Recap playlist", "Private matches");
-  await expect(saved(page, "Recap playlist")).toHaveText("✓ Saved");
-  await expect(dropdown(page, "Trends playlist")).toHaveText("Classic (2v2, 3v3)");
-  await dropdown(page, "Trends playlist").click();
-  await expect(options(page)).toHaveText(["Classic (2v2, 3v3)", "Duel (1v1)", "Extra modes", "Classic ranked", "Classic casual", "Private matches"]);
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("listbox")).toHaveCount(0);
-  await pick(page, "Trends playlist", "Duel (1v1)");
-  await expect(saved(page, "Trends playlist")).toHaveText("✓ Saved");
   await page.getByRole("switch", { name: "Mood line" }).click();
   await expect(saved(page, "Mood line")).toHaveText("✓ Saved");
   await page.getByRole("switch", { name: "Add new seasons automatically" }).click();
@@ -95,16 +85,9 @@ test("each setting saves, says so, and survives a reload", async ({ page }) => {
   await expect(page.getByRole("radio", { name: "12h" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "mph" })).toBeChecked();
   await expect(page.getByRole("radio", { name: "Trends" })).toBeChecked();
-  await expect(dropdown(page, "Recap playlist")).toHaveText("Private matches");
-  await expect(dropdown(page, "Trends playlist")).toHaveText("Duel (1v1)");
   await expect(page.getByRole("switch", { name: "Mood line" })).not.toBeChecked();
   await expect(page.getByRole("switch", { name: "Show remarks" })).toBeChecked();
   await expect(page.getByRole("switch", { name: "Add new seasons automatically" })).not.toBeChecked();
-});
-
-test("under the two playlist rows, a line says what stats count", async ({ page }) => {
-  await page.goto("/settings");
-  await expect(page.getByText(/^Stats count Classic, Duel \(1v1\) and Extra modes\. Limited-time modes, tournaments and unknown playlists stay in a session's match list, marked, and count toward nothing\.$/)).toBeVisible();
 });
 
 test("a segmented choice's pill slides to the picked option", async ({ page }) => {
@@ -149,28 +132,16 @@ test("12h times and mph speeds on the recap", async ({ page, request }) => {
   await expect(extras.getByRole("listitem").filter({ hasText: "Hardest shot" })).toContainText("63.07 mph");
 });
 
-test("the start page and each page's default filter; a filter in the URL still wins", async ({ page, request }) => {
-  await put(request, "startPage=trends&recapFilter=private&trendsFilter=extra");
+test("the start page", async ({ page, request }) => {
+  await put(request, "startPage=trends");
   await page.goto("/");
-  await expect(page).toHaveURL(/\/trends$/);
-  await expect(dropdown(page, "Playlist")).toHaveText("Extra modes");
-  await page.goto("/recap");
-  await expect(page).toHaveURL(/\/recap\/e2e-private\?filter=private$/);
-  // The chip follows the Recap default: the current session has nothing private, but it's still running.
-  // The button check retries until the current session has loaded, so the chip's absence after it is real.
-  await expect(page.getByRole("button", { name: "Start new session" })).not.toHaveAttribute("aria-disabled", "true");
-  await expect(page.getByText(/^This session: /)).toHaveCount(0);
-  // An old value from a link is a bad value now: the page's default stands in.
-  await page.goto("/recap/e2e-first-a?filter=everything");
-  await expect(dropdown(page, "Playlist")).toHaveText("Private matches");
-  await page.goto("/trends?filter=ranked");
-  await expect(dropdown(page, "Playlist")).toHaveText("Extra modes");
+  await expect(page).toHaveURL(/\/trends\?filter=[^&]+$/);
 });
 
-test("an old filter value can't be saved as a default", async ({ request }) => {
-  for (const value of ["everything", "ranked", "casual"]) {
-    const res = await request.post(`/api/settings?recapFilter=${value}`, { headers: HEADER });
-    expect(res.status(), value).toBe(400);
+test("Trends' saved picks take modes only, and the old playlist settings are gone", async ({ request }) => {
+  for (const query of ["trendsPicks=everything", "trendsPicks=nope", "recapFilter=private", "trendsFilter=extra"]) {
+    const res = await request.post(`/api/settings?${query}`, { headers: HEADER });
+    expect(res.status(), query).toBe(400);
   }
 });
 

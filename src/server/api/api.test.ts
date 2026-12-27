@@ -262,7 +262,7 @@ describe("latest session", () => {
   test("lists the playlists played across all history, whatever the filter", async () => {
     createRecordWriter({ tracker: storage.tracker, logger: memoryLogger(), now: () => 1 }).save(record("C", T0 + 60 * MIN, {}, { endedAt: T0 + 65 * MIN, playlistId: 6 }));
     const body = await get(latestResponse, "/api/sessions/latest?filter=17");
-    expect(body).toMatchObject({ session: null, playlistsPresent: [6, 13], newer: { key: "C", filter: "private" } });
+    expect(body).toMatchObject({ session: null, playlistsPresent: [6, 13], mostPlayed: "13", friendPairs: [], newer: { key: "C", matches: 1 } });
   });
 });
 
@@ -325,10 +325,12 @@ describe("settings", () => {
     expect(await get(settingsSchema, "/api/settings")).toEqual(DEFAULT_SETTINGS);
   });
 
-  test("the current session follows the saved Recap default", async () => {
-    expect((await save("recapFilter=private")).status).toBe(200);
-    expect(await get(currentResponse, "/api/sessions/current")).toEqual({ running: true, session: null });
+  test("Trends' picks are saved from a comma-joined value, in list order", async () => {
+    expect((await save("trendsPicks=13,2")).status).toBe(200);
+    expect((await get(settingsSchema, "/api/settings")).trendsPicks).toEqual(["2", "13"]);
+    for (const q of ["trendsPicks=everything", "trendsPicks=", "trendsPicks=38"]) expect((await save(q)).status, q).toBe(400);
   });
+
 
   test("a period takes the window and says which it used", async () => {
     const at = (window: string) => get(periodResponse, `/api/period?kind=all&window=${window}`);

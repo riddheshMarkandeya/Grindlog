@@ -2,7 +2,7 @@
 // Buckets are cut on local days like the periods themselves, so their edges stay at the cutoff
 // hour across a DST change.
 import type { Aggregate, Played } from "./aggregate";
-import { teamSizesOf } from "./playlists";
+import { mixParts, PRIVATE_PART } from "./compare-group";
 import { mulberry32, shuffleInPlace } from "./random";
 import { dayOf, dayStart, monthStart, nextMonthStart, periodRange, rollingDays, seasonsByStart, shiftDay, weekStart, type PeriodRange, type PeriodSpec, type Season } from "./periods";
 
@@ -159,11 +159,15 @@ export type MetricId = (typeof METRIC_IDS)[number];
 export const isRateMetric = (id: MetricId): boolean => id === "win" || id === "shooting";
 
 /**
- * Whether a By match line gets its chance range: always on a rate, and on a per-game stat only over one known team
- * size. The 2v2/3v3 mix moved per-game lines past their ranges where one playlist never did, so a range there would
- * read the mix as form.
+ * Whether a By match line gets its chance range: always on a rate, and on a per-game stat only over one known kind and
+ * size of match. The 2v2/3v3 mix moved per-game lines past their ranges where one playlist never did, so a range there
+ * would read the mix as form.
  */
-export const rangeShown = (metric: MetricId, playlistIds: readonly number[]): boolean => isRateMetric(metric) || teamSizesOf(playlistIds).length === 1;
+export function rangeShown(metric: MetricId, playlistIds: readonly number[]): boolean {
+  if (isRateMetric(metric)) return true;
+  const [part, ...more] = mixParts(playlistIds);
+  return part !== undefined && !more.length && part !== PRIVATE_PART;
+}
 
 /** A match's share of a window's value: the window reads Σnum/Σden, as `trendStats(aggregate(window))` does. */
 export type RangePair = readonly [num: number, den: number];

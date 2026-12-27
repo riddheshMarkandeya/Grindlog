@@ -39,7 +39,7 @@ import type { IdAnswer, SeasonInput } from "../shared/schemas/tables";
 import { codeOf, getJson, postJson } from "./api";
 import { namedPairs } from "./logic/friends";
 import { invalidateFresh, staleAfterTables, type CachedQuery } from "./logic/invalidation";
-import { keepDetailWhileWithChanges } from "./logic/recap";
+import { keepDetailInSession } from "./logic/recap";
 import { patchQuery } from "./logic/settings";
 import { periodQuery } from "./logic/trends";
 
@@ -55,17 +55,10 @@ const withKey = (t: TeammateFilter) => teammateValue(t) ?? "anyone";
 
 /**
  * The current session, for the header chip and the Start new session button: `running` when it has a match you
- * played in any playlist, and `session` under the Recap default from Settings, which the server reads itself.
- * The default is in the key so a saved one refetches; waiting on settings saves a second fetch on a cold load.
+ * played in any playlist, and `session` under Everything, as Recap opens.
  */
 export function useCurrentSession() {
-  const settingsQuery = useSettingsQuery();
-  const recapFilter = settingsQuery.data?.recapFilter ?? DEFAULT_SETTINGS.recapFilter;
-  return useQuery({
-    queryKey: ["sessions", "current", recapFilter],
-    queryFn: () => getJson("/api/sessions/current", currentResponse),
-    enabled: !settingsQuery.isPending,
-  });
+  return useQuery({ queryKey: ["sessions", "current"], queryFn: () => getJson("/api/sessions/current", currentResponse) });
 }
 
 const LATEST_SESSION_KEY = ["sessions", "latest"] as const;
@@ -78,6 +71,9 @@ export function useLatestSession(filter: PlaylistFilter, teammate: TeammateFilte
     queryFn: () => getJson(`/api/sessions/latest?filter=${f}${withQuery(teammate)}`, latestResponse),
   });
 }
+
+/** What your whole history holds, whatever the filters: its playlists, most-played mode and friend pairs. */
+export const useEverPlayed = () => useLatestSession("everything", "anyone");
 
 /** Sessions whose day is in [from, to], newest first. */
 export function useSessionList(filter: PlaylistFilter, from: string, to: string, teammate: TeammateFilter) {
@@ -96,7 +92,7 @@ export function useSessionDetail(key: string, filter: PlaylistFilter, teammate: 
   return useQuery({
     queryKey,
     queryFn: () => getJson(`/api/sessions/${encodeURIComponent(key)}?filter=${f}${withQuery(teammate)}`, sessionDetailResponse),
-    placeholderData: (prev, prevQuery) => (keepDetailWhileWithChanges(prevQuery?.queryKey, queryKey) ? prev : undefined),
+    placeholderData: (prev, prevQuery) => (keepDetailInSession(prevQuery?.queryKey, queryKey) ? prev : undefined),
   });
 }
 

@@ -2,6 +2,7 @@
 // the quick picks, ‹ › and their bounds, the header's lines, the tiles and the year strip's layout.
 // Days are local `YYYY-MM-DD` with the 4am cutoff; the page passes today as `dayOf(Date.now())`.
 import { calendarSpan, daysBetween, monthOf, monthStart, nextMonthStart, seasonsByStart, shiftDay, weekStart, type PeriodSpec, type Season } from "../../shared/periods";
+import { mixParts } from "../../shared/compare-group";
 import { filterValue, type PlaylistFilter } from "../../shared/playlist-filter";
 import { teammateValue, type TeammateFilter } from "../../shared/teammate-filter";
 import { periodParams, playedDaysParams } from "../../shared/schemas/params";
@@ -68,8 +69,10 @@ export function parseTrends(params: URLSearchParams, defaultFilter: PlaylistFilt
   }
 
   const parsed = parseFilter(params.get("filter"), defaultFilter);
-  if (parsed.bad) bad.push("filter");
-  const filter = parsed.filter;
+  // Trends always names its modes; Everything is Recap's.
+  const badFilter = parsed.bad || parsed.filter === "everything";
+  if (badFilter) bad.push("filter");
+  const filter = badFilter ? defaultFilter : parsed.filter;
 
   const withParsed = parseTeammate(params.get("with"));
   if (withParsed.bad) bad.push("with");
@@ -111,7 +114,7 @@ export function periodQuery(spec: PeriodSpec): URLSearchParams {
 export function trendsPath({ spec, filter, teammate, metric, year, x }: TrendsState): string {
   const q = periodQuery(spec);
   if (spec.kind === DEFAULT_SPEC.kind) q.delete("kind");
-  // Always written: the default filter is a setting, so leaving it out would change what a link means.
+  // Always written: the default is your last picks, so leaving it out would change what a link means.
   q.set("filter", filterValue(filter));
   const t = teammateValue(teammate);
   if (t !== null) q.set("with", t);
@@ -132,6 +135,14 @@ export const patchTrends = (state: TrendsState, patch: Partial<TrendsState>): Tr
 /** The strip's year: the one asked for, else the year the period ends in, but never past today's. */
 export const stripYear = (asked: number | null, lastDay: string, today: string): number =>
   asked ?? Number((lastDay < today ? lastDay : today).slice(0, 4));
+
+export const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
+
+/** The caveat under Trends' filters when the matches counted mix kinds or sizes; null for one, or none. */
+export function mixNote(playlistIds: readonly number[]): string | null {
+  const parts = mixParts(playlistIds);
+  return parts.length < 2 ? null : `Mixing ${AND.format(parts)}: per-game numbers move with how much of each you played, so trends are less accurate.`;
+}
 
 export const specEqual = (a: PeriodSpec, b: PeriodSpec): boolean => JSON.stringify(normal(a)) === JSON.stringify(normal(b));
 

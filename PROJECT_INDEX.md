@@ -65,9 +65,10 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   tabs from a SharedWorker (`worker.ts`, in-page fallback in `client.ts`; it reads each status's `version`
   leniently first and posts it on its own), `live.ts` header state, `useLiveEvents.ts` refetch on events and
   one reload when the tracker's version changes (`logic/version-watch.ts`); `logic/` pure header logic; `components/` header and empty
-  state, `Select.tsx` every single-choice dropdown (React Aria Components' Select, themed in `Select.module.css`;
-  playlist, account and the Settings playlist pickers) and `TeammateFilter.tsx` the With list on the same classes (RAC
-  multi-select: up to two friends, greyed by `friendChoices` in `logic/filter-options.ts`),
+  state, `Select.tsx` the single-choice dropdown (React Aria Components' Select, themed in `Select.module.css`), and
+  two multi-selects on the same classes with their rules in `logic/filter-options.ts`: `PlaylistFilter.tsx` (any number of
+  modes; `togglePick`, `modeChoices`, `holds` for what a session has) and `TeammateFilter.tsx` the With list (up to two
+  friends; `friendChoices`),
   `AccountPicker.tsx` the header's account dropdown (2+ confirmed ids; `logic/accounts.ts`), `Icon.tsx` every dashboard icon by `IconKey` (`logic/icons.ts`; Lucide, Phosphor's ball, two drawn),
   `Contribution.tsx` the share bars (Friends and the recap), `TouchThirds.tsx` touches by third (`logic/thirds.ts`),
   `TierPill.tsx` the noise-tier pill and its average/n note (`logic/tiers.ts`: a number judged against a baseline, and
@@ -104,7 +105,7 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   and verdict (the server counts, the web reads the verdict), `noise.ts` the house noise method (Wilson, the two z tests
   with the small-baseline guard, the same two stratified by group, tiers and their constants; Recap's "What stood out", Tilt and the Trends tiles read it), `random.ts` the seeded RNG
   and shuffle, `trends.ts` the Trends stats, `rangePair`/`chanceRange` (a By match line's chance range by seeded
-  shuffles) and `autoWindow` (the By match window under Auto; the `trendsWindow` setting is picked on the chart), `periods.ts` local days and periods, `playlist-filter.ts` filter values and scope predicates, `accounts.ts` which account the dashboard shows (server and picker share
+  shuffles) and `autoWindow` (the By match window under Auto; the `trendsWindow` setting is picked on the chart), `periods.ts` local days and periods, `playlist-filter.ts` the modes (`MODES`), a filter's picks and scope predicates, `accounts.ts` which account the dashboard shows (server and picker share
   it), `schemas/` API params
   and response shapes),
   `scripts/` (standalone `capture.ts`; `make-icons.ts` packs `src/web/assets/icon.svg` and
@@ -191,7 +192,7 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
   Scheduler End (it ends the whole tree).
 - `docs/decisions/2026-10-21-query-sessions-baseline.md`: sessions cut at read time over every
   match, key = first match's GUID; baseline = 30 days before the session; "everything" leaves out
-  private and offline (since replaced: filters default to Classic under the playlist scope map).
+  private and offline (since replaced: Recap's Everything has private in, under the playlist multiselect plan).
 - `docs/decisions/2026-10-20-raw-thinning.md`: retention thins old UpdateStates and keeps every
   other event; dense outputs snapshotted; flagged matches kept whole; dense rules in the registry.
 - `docs/decisions/2026-10-20-rule-registry-versions.md`: one rule registry generates the
@@ -212,7 +213,7 @@ mobile app maybe later. It was called RL Tracker; the internal ids moved to grin
 Newest first. Decisions, Plans and Research together hold at most 50 entries; decisions and research are
 never archived, so when the total passes 50, move the oldest plan entries (a plan with its review) to the top
 of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
-- `docs/reviews/2026-12-26-playlist-multiselect-step1.md`: compare at each team size, review summary (2 rounds, 1 deferred).
+- `docs/reviews/2026-12-26-playlist-multiselect-step1.md` and `-step2.md`: compare at each team size, and the picker: review summaries (2 and 3 rounds, 1 deferred each).
 - `docs/plans/2026-12-26-playlist-multiselect.md`: step 1, Recap compares at each team size (stratified z, measured); step 2, the playlist picker as a multiselect on Recap and Trends.
 - `docs/reviews/2026-12-21-season-recap-wp4a-stage.md`: season recap WP4a review summary (2 rounds, nothing deferred).
 - `docs/plans/2026-12-15-season-recap-wp4a-stage.md`: season recap WP4a, the Stage with every card in its final
@@ -264,7 +265,7 @@ of Plans in [`PROJECT_INDEX_ARCHIVE.md`](PROJECT_INDEX_ARCHIVE.md).
 - `docs/reviews/2026-12-08-demo-stats-wp2.md`: demo stats WP2 review summary (2 rounds; joined-match bias kept by the user).
 - `docs/reviews/2026-12-07-demo-stats-wp1.md`: demo stats WP1 review summary (2 rounds; `demos_match_statfeed` check added).
 - `docs/plans/2026-11-27-playlist-scope-map.md`: the playlist scope map (charted 2026-11-27): Classic (2v2, 3v3)
-  as the default, Duel and Extra apart, LTMs, unmapped ids and tournaments hidden; filter values `classic`, `classic-ranked`, `classic-casual`, `extra`, `private`; the 30-day comparison needs 10 baseline matches; the goal timeline keeps its own playlist set; Contribution keeps its team-size modes. Two plan reviews and a layman-readability review (Duel (1v1) entry, the chip following the Recap default, tags that say why) folded in; frozen 2026-11-28; built WP1–WP10 by 2026-12-07.
+  as the default, Duel and Extra apart, LTMs, unmapped ids and tournaments hidden; filter values `classic`, `classic-ranked`, `classic-casual`, `extra`, `private`; the 30-day comparison needs 10 baseline matches; the goal timeline keeps its own playlist set; Contribution keeps its team-size modes. Two plan reviews and a layman-readability review (Duel (1v1) entry, the chip following the Recap default, tags that say why) folded in; frozen 2026-11-28; built WP1–WP10 by 2026-12-07; its filters and defaults since replaced by the playlist multiselect plan.
 - `docs/reviews/2026-12-06-playlist-scope-wp8.md`: playlist scope WP8 (Friends) review summary (2 rounds, 1 disputed: the Recap index fetching friends for a name).
 
 ## Research

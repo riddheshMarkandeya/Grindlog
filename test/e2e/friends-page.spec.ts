@@ -102,11 +102,10 @@ test("add moves focus to the next suggestion, the one before after the last; nev
   await expect(never).toHaveCount(0);
   await expect(h1(page)).toBeFocused();
 
-  // Lee and Max are now offered by the recap's With on a session they're in.
-  // Casual Quads is an Extra mode, outside the Classic default.
-  await page.goto("/recap/e2e-pair-0?filter=extra");
+  // Lee and Max are now offered by the recap's With.
+  await page.goto("/recap/e2e-pair-0");
   await dropdown(page, "With").click();
-  await expect(options(page)).toHaveText(["Anyone", "Soloqueue", "Lee", "Max"]);
+  await expect(options(page)).toHaveText(["Anyone", "SoloqueueNot in this session", "Lee", "Max", "SammyNot in this session"]);
 });
 
 test("a friend: scorebug, both zones, the mode switch, the pager and a match link", async ({ page }) => {
@@ -156,14 +155,15 @@ test("a friend: scorebug, both zones, the mode switch, the pager and a match lin
   await expect(page).toHaveURL(/\/recap\/e2e-h2h-00\/match\/e2e-h2h-11\?filter=private$/);
 });
 
-test("Matches with Sammy opens the latest Classic session with them, saying how many more they played there in other modes", async ({ page }) => {
+test("Matches with Sammy opens the latest session with them; under some modes Recap says how many more they played there in others", async ({ page }) => {
   await page.goto(SAM);
   await page.getByRole("region", { name: "On your team" }).getByRole("link", { name: "Matches with Sammy →" }).click();
-  // No filter= in the link, so the Settings default (Classic) picks the session: the 18th's, where two of the five
-  // matches with Sammy were private.
-  await expect(page).toHaveURL(/\/recap\/e2e-tog-0\?filter=classic&with=Steam%7Ce2e-sam%7C0$/);
-  await expect(page.getByText("Showing Classic (2v2, 3v3): 2 more with Sammy this session in other modes")).toBeVisible();
-  // Under Private the other way round: the three Classic matches are the ones elsewhere.
+  // Everything: the 18th's five matches, two of them private.
+  await expect(page).toHaveURL(/\/recap\/e2e-tog-0\?filter=everything&with=Steam%7Ce2e-sam%7C0$/);
+  await expect(page.getByRole("img", { name: "3 wins, 2 losses", exact: true })).toBeVisible();
+  await expect(page.getByText(/more with Sammy/)).toHaveCount(0);
+  await page.goto("/recap/e2e-tog-0?filter=classic&with=Steam%7Ce2e-sam%7C0");
+  await expect(page.getByText("Showing Casual 2v2 + 3 more: 2 more with Sammy this session in other modes")).toBeVisible();
   await page.goto("/recap/e2e-tog-0?filter=private&with=Steam%7Ce2e-sam%7C0");
   await expect(page.getByText("Showing Private matches: 3 more with Sammy this session in other modes")).toBeVisible();
 });
@@ -224,16 +224,12 @@ test("a pair: the Together card, both zones, the four-way carry and the links to
   await expect(page.getByRole("region", { name: "Both on the other team" })).toContainText("You haven't played against Kim and Lee on the same team yet.");
 
   await zone.getByRole("link", { name: "Matches with Kim and Lee →" }).click();
-  // No filter= in the link, and the pair only played Casual Quads (Extra): the Classic default has no session with
-  // them, so /recap offers the newest one under Extra and says how many matches with them are elsewhere.
-  await expect(page).toHaveURL(/\/recap\?with=Epic%7Ce2e-kim%7C0%2CEpic%7Ce2e-lee%7C0$/);
-  await expect(page.getByText("Showing Classic (2v2, 3v3): 3 more with Kim + Lee in other modes")).toBeVisible();
-  await page.getByRole("link", { name: /^A newer session \(.+, 1 match\) is under Extra modes$/ }).click();
-  await expect(page).toHaveURL(/\/recap\/e2e-pair-2\?filter=extra&with=Epic%7Ce2e-kim%7C0%2CEpic%7Ce2e-lee%7C0$/);
+  // Everything, so their Casual Quads matches (an Extra mode) are found.
+  await expect(page).toHaveURL(/\/recap\/e2e-pair-2\?filter=everything&with=Epic%7Ce2e-kim%7C0%2CEpic%7Ce2e-lee%7C0$/);
   await expect(dropdown(page, "With")).toHaveText("Kim + Lee");
   await page.goto(PAIR);
   await zone.getByRole("link", { name: "Trends with Kim and Lee →" }).click();
-  await expect(page).toHaveURL(/\/trends\?with=Epic%7Ce2e-kim%7C0%2CEpic%7Ce2e-lee%7C0$/);
+  await expect(page).toHaveURL(/\/trends\?filter=[^&]+&with=Epic%7Ce2e-kim%7C0%2CEpic%7Ce2e-lee%7C0$/);
   await expect(dropdown(page, "With")).toHaveText("Kim + Lee");
 });
 

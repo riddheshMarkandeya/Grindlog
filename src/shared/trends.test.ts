@@ -355,7 +355,7 @@ describe("autoWindow", () => {
 });
 
 describe("rangeShown", () => {
-  test("always on a rate; on a per-game stat only over one team size, since a mix moves the line past chance", () => {
+  test("always on a rate; on a per-game stat only over one kind and size of match, since a mix moves the line past chance", () => {
     expect(rangeShown("win", [11, 13])).toBe(true);
     expect(rangeShown("shooting", [])).toBe(true);
     expect(rangeShown("goals", [11, 2])).toBe(true);
@@ -364,5 +364,10 @@ describe("rangeShown", () => {
     expect(rangeShown("demosTaken", [4, 15])).toBe(false);
     // No playlist with a known size (private matches): the mix can't be told, so none.
     expect(rangeShown("saves", [6])).toBe(false);
+    // Same size, but played by other rules or lengths.
+    expect(rangeShown("goals", [1, 53])).toBe(false);
+    expect(rangeShown("goals", [11, 17])).toBe(false);
+    expect(rangeShown("goals", [11, 6])).toBe(false);
+    expect(rangeShown("goals", [17, 63])).toBe(true);
   });
 });

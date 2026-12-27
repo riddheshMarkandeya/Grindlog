@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { picksFilter } from "../../shared/playlist-filter";
+import { CLASSIC, CLASSIC_RANKED, DUELS, EXTRA_MODES, PRIVATE_MATCHES } from "../../shared/testing";
 import type { MatchClutch } from "../../shared/clutch";
 import type { AggregateWire, MatchDetail, MyMatchWire } from "../../shared/schemas/responses";
 import { BASELINE_MIN_N } from "../../shared/constants";
-import type { PlaylistFilter } from "../../shared/playlist-filter";
 import {
   AGAINST,
   anyCompared,
@@ -13,7 +14,7 @@ import {
   uncountedLine,
   uncountedTag,
   WHAT_COUNTS,
-  keepDetailWhileWithChanges,
+  keepDetailInSession,
   extrasCards,
   flagLines,
   flagShort,
@@ -154,34 +155,32 @@ test("match cards get dense above 24 matches", () => {
 });
 
 test("a session's path carries the filter only when it isn't the default", () => {
-  expect(recapPath("ABC", "classic")).toBe("/recap/ABC?filter=classic");
-  expect(recapPath("ABC", { playlist: 53 })).toBe("/recap/ABC?filter=53");
-  expect(recapPath(null, "classic-ranked")).toBe("/recap?filter=classic-ranked");
+  expect(recapPath("ABC", CLASSIC)).toBe("/recap/ABC?filter=2,11,3,13");
+  expect(recapPath("ABC", picksFilter(["53"]))).toBe("/recap/ABC?filter=53");
+  expect(recapPath(null, CLASSIC_RANKED)).toBe("/recap?filter=11,13");
 });
 
 test("the teammate filter rides along encoded, left out for anyone", () => {
   const sam = { friends: ["Epic|sam|0"] };
-  expect(recapPath("ABC", "classic", "overview", sam)).toBe("/recap/ABC?filter=classic&with=Epic%7Csam%7C0");
-  expect(recapPath("ABC", "classic-ranked", { match: "G" }, "solo")).toBe("/recap/ABC/match/G?filter=classic-ranked&with=solo");
-  expect(recapPath(null, "classic-ranked", "overview", "anyone")).toBe("/recap?filter=classic-ranked");
+  expect(recapPath("ABC", CLASSIC, "overview", sam)).toBe("/recap/ABC?filter=2,11,3,13&with=Epic%7Csam%7C0");
+  expect(recapPath("ABC", CLASSIC_RANKED, { match: "G" }, "solo")).toBe("/recap/ABC/match/G?filter=11,13&with=solo");
+  expect(recapPath(null, CLASSIC_RANKED, "overview", "anyone")).toBe("/recap?filter=11,13");
 });
 
-test("a null filter leaves filter= out, so Recap opens on the Settings default", () => {
-  expect(recapPath(null, null, "overview", { friends: ["Epic|sam|0"] })).toBe("/recap?with=Epic%7Csam%7C0");
-  expect(recapPath(null, null)).toBe("/recap");
-  expect(recapPath("ABC", null, "matches")).toBe("/recap/ABC/matches");
+test("Everything is written too, so a link names what it shows", () => {
+  expect(recapPath(null, "everything", "overview", { friends: ["Epic|sam|0"] })).toBe("/recap?filter=everything&with=Epic%7Csam%7C0");
+  expect(recapPath("ABC", "everything", "matches")).toBe("/recap/ABC/matches?filter=everything");
 });
 
-test("the friend line: matches with them in other modes, in this session or over all history", () => {
-  expect(withElsewhereText("Classic (2v2, 3v3)", "Sammy", 2, true)).toBe("Showing Classic (2v2, 3v3): 2 more with Sammy this session in other modes");
-  expect(withElsewhereText("Classic (2v2, 3v3)", "Sammy", 12, false)).toBe("Showing Classic (2v2, 3v3): 12 more with Sammy in other modes");
-  expect(withElsewhereText("Duel", "Sammy and Alex", 1, true)).toBe("Showing Duel: 1 more with Sammy and Alex this session in other modes");
+test("the friend line: matches with them this session in other modes", () => {
+  expect(withElsewhereText("Classic (2v2, 3v3)", "Sammy", 2)).toBe("Showing Classic (2v2, 3v3): 2 more with Sammy this session in other modes");
+  expect(withElsewhereText("Duel", "Sammy and Alex", 1)).toBe("Showing Duel: 1 more with Sammy and Alex this session in other modes");
 });
 
 test("the matches page and a match's page, under the same filter", () => {
-  expect(recapPath("ABC", "classic", "matches")).toBe("/recap/ABC/matches?filter=classic");
-  expect(recapPath("ABC", "classic-ranked", { match: "G/1 2" })).toBe("/recap/ABC/match/G%2F1%202?filter=classic-ranked");
-  expect(recapPath("ABC", "classic", "overview")).toBe("/recap/ABC?filter=classic");
+  expect(recapPath("ABC", CLASSIC, "matches")).toBe("/recap/ABC/matches?filter=2,11,3,13");
+  expect(recapPath("ABC", CLASSIC_RANKED, { match: "G/1 2" })).toBe("/recap/ABC/match/G%2F1%202?filter=11,13");
+  expect(recapPath("ABC", CLASSIC, "overview")).toBe("/recap/ABC?filter=2,11,3,13");
 });
 
 describe("flagLines", () => {
@@ -469,16 +468,16 @@ describe("highlights", () => {
   });
 });
 
-describe("keepDetailWhileWithChanges", () => {
+describe("keepDetailInSession", () => {
   // The session detail's query key: ["session", key, filter, with].
   test("keeps the shown detail when only the With filter changed", () => {
-    expect(keepDetailWhileWithChanges(["session", "K1", "classic-ranked", "anyone"], ["session", "K1", "classic-ranked", "Epic|sam|0"])).toBe(true);
+    expect(keepDetailInSession(["session", "K1", CLASSIC_RANKED, "anyone"], ["session", "K1", CLASSIC_RANKED, "Epic|sam|0"])).toBe(true);
   });
 
   test("waits for the session when the session or the playlist changed, or nothing was shown", () => {
-    expect(keepDetailWhileWithChanges(["session", "K1", "classic-ranked", "anyone"], ["session", "K2", "classic-ranked", "Epic|sam|0"])).toBe(false);
-    expect(keepDetailWhileWithChanges(["session", "K1", "classic-ranked", "anyone"], ["session", "K1", "classic-casual", "anyone"])).toBe(false);
-    expect(keepDetailWhileWithChanges(undefined, ["session", "K1", "classic-ranked", "anyone"])).toBe(false);
+    expect(keepDetailInSession(["session", "K1", CLASSIC_RANKED, "anyone"], ["session", "K2", CLASSIC_RANKED, "Epic|sam|0"])).toBe(false);
+    expect(keepDetailInSession(["session", "K1", "11,13", "anyone"], ["session", "K1", "2,3", "anyone"])).toBe(true);
+    expect(keepDetailInSession(undefined, ["session", "K1", CLASSIC_RANKED, "anyone"])).toBe(false);
   });
 });
 
@@ -519,25 +518,18 @@ describe("hidden rows", () => {
   });
 
   test("WHAT_COUNTS names the counted modes and what stays out", () => {
-    expect(WHAT_COUNTS).toBe("Stats count Classic, Duel (1v1) and Extra modes. Limited-time modes, tournaments and unknown playlists stay in a session's match list, marked, and count toward nothing.");
+    expect(WHAT_COUNTS).toBe("Stats count casual and ranked matches, Honor Duel, Extra modes and private matches. Limited-time modes, tournaments and unknown playlists stay in a session's match list, marked, and count toward nothing.");
   });
 });
 
 describe("newerSessionText", () => {
-  const TODAY = "2026-11-29";
-  const newer = (day: string, matches: number, filter: PlaylistFilter) => ({ day, matches, filter });
-
-  test("today, or the day; one match or many", () => {
-    expect(newerSessionText(newer(TODAY, 3, "duel"), TODAY)).toBe("A newer session (today, 3 matches) is under Duel (1v1)");
-    expect(newerSessionText(newer("2026-11-27", 1, "duel"), TODAY)).toBe(`A newer session (${dayLabel("2026-11-27")}, 1 match) is under Duel (1v1)`);
+  test("says when and how many, and that the picks have none of them", () => {
+    expect(newerSessionText({ day: "2026-11-28", matches: 3 }, "2026-11-28", false)).toBe("A newer session (today, 3 matches) has none of these modes");
+    expect(newerSessionText({ day: "2026-11-27", matches: 1 }, "2026-11-28", false)).toBe(`A newer session (${dayLabel("2026-11-27")}, 1 match) has none of these modes`);
   });
 
-  test("names the pick as the dropdown will", () => {
-    const under = (filter: PlaylistFilter) => newerSessionText(newer(TODAY, 2, filter), TODAY).split(" is under ")[1];
-    expect(under("extra")).toBe("Extra modes");
-    expect(under({ playlist: 27 })).toBe("Ranked Hoops");
-    expect(under("private")).toBe("Private matches");
-    expect(under("classic")).toBe("Classic (2v2, 3v3)");
+  test("with a teammate filter, that no match fits both: the session can have the mode without them", () => {
+    expect(newerSessionText({ day: "2026-11-28", matches: 1 }, "2026-11-28", true)).toBe("A newer session (today, 1 match) has no match under both filters");
   });
 });
 
@@ -545,22 +537,25 @@ describe("Extra modes notes", () => {
   const shown = (...ids: (number | null)[]) => ids.map((playlistId) => ({ playlistId }));
 
   test("mixed modes: under extra with two or more modes, named in the shown order", () => {
-    expect(mixedModesNote("extra", shown(17, 18))).toBe("Mixed modes: Hoops, Rumble");
-    expect(mixedModesNote("extra", shown(4, 27, 17, 63))).toBe("Mixed modes: Casual Quads, Hoops, Heatseeker");
+    expect(mixedModesNote(EXTRA_MODES, shown(17, 18))).toBe("Mixed modes: Hoops, Rumble");
+    expect(mixedModesNote(EXTRA_MODES, shown(4, 27, 17, 63))).toBe("Mixed modes: Casual Quads, Hoops, Heatseeker");
   });
 
   test("no mixed-modes note for one mode, ranked and casual of it included, or outside extra", () => {
-    expect(mixedModesNote("extra", shown(27, 17))).toBeNull();
-    expect(mixedModesNote("extra", shown(18))).toBeNull();
-    expect(mixedModesNote("extra", shown())).toBeNull();
-    expect(mixedModesNote("classic", shown(11, 13))).toBeNull();
-    expect(mixedModesNote({ playlist: 17 }, shown(17))).toBeNull();
+    expect(mixedModesNote(EXTRA_MODES, shown(27, 17))).toBeNull();
+    expect(mixedModesNote(EXTRA_MODES, shown(18))).toBeNull();
+    expect(mixedModesNote(EXTRA_MODES, shown())).toBeNull();
+    expect(mixedModesNote(CLASSIC, shown(11, 13))).toBeNull();
+    expect(mixedModesNote(picksFilter(["11", "extra"]), shown(17, 18))).toBeNull();
   });
 
   test("contribution: under extra when a shown mode other than Casual Quads has no team breakdown", () => {
-    expect(contributionNote("extra", shown(4, 17))).toBe("Quads only (other modes have no team breakdown)");
-    expect(contributionNote("extra", shown(4))).toBeNull();
-    expect(contributionNote("classic", shown(11, 13))).toBeNull();
+    expect(contributionNote(EXTRA_MODES, shown(4, 17))).toBe("Quads only (other modes have no team breakdown)");
+    expect(contributionNote(EXTRA_MODES, shown(4))).toBeNull();
+    // While the new picks load, the last ones' matches are still listed.
+    expect(contributionNote(EXTRA_MODES, shown(11, 4))).toBeNull();
+    expect(mixedModesNote(EXTRA_MODES, shown(11, 13, 17))).toBeNull();
+    expect(contributionNote(CLASSIC, shown(11, 13))).toBeNull();
   });
 });
 
@@ -572,29 +567,29 @@ describe("notInViewFix", () => {
   const match = (playlistId: number | null, friends: string[] = [], played = true) => ({ playlistId, friends, played });
 
   test("a spectated match gets no link: the session's list never holds it", () => {
-    expect(notInViewFix(match(DOUBLES, [], false), "duel", sam)).toBeNull();
+    expect(notInViewFix(match(DOUBLES, [], false), DUELS, sam)).toBeNull();
   });
 
   test("a hidden match the teammate filter leaves out: drop the teammate filter, keep the playlist pick", () => {
-    expect(notInViewFix(match(LTM), "classic", sam)).toEqual({ kind: "teammate", filter: "classic", teammate: "anyone", label: "Show it with no teammate filter" });
+    expect(notInViewFix(match(LTM), CLASSIC, sam)).toEqual({ kind: "teammate", filter: CLASSIC, teammate: "anyone", label: "Show it with no teammate filter" });
   });
 
   test("the playlist pick holds it, the teammate filter doesn't: drop the teammate filter", () => {
-    expect(notInViewFix(match(DOUBLES), "classic", sam)).toEqual({ kind: "teammate", filter: "classic", teammate: "anyone", label: "Show it with no teammate filter" });
+    expect(notInViewFix(match(DOUBLES), CLASSIC, sam)).toEqual({ kind: "teammate", filter: CLASSIC, teammate: "anyone", label: "Show it with no teammate filter" });
   });
 
   test("the teammate filter holds it, the playlist pick doesn't: open its own playlist, same teammate", () => {
-    expect(notInViewFix(match(DOUBLES, [SAM]), "duel", sam)).toEqual({ kind: "filter", filter: { playlist: DOUBLES }, teammate: sam, label: "Show it under Ranked Doubles" });
-    expect(notInViewFix(match(6), "classic", "anyone")).toEqual({ kind: "filter", filter: "private", teammate: "anyone", label: "Show it under Private matches" });
+    expect(notInViewFix(match(DOUBLES, [SAM]), DUELS, sam)).toEqual({ kind: "filter", filter: picksFilter(["11"]), teammate: sam, label: "Show it under Ranked 2v2" });
+    expect(notInViewFix(match(6), CLASSIC, "anyone")).toEqual({ kind: "filter", filter: PRIVATE_MATCHES, teammate: "anyone", label: "Show it under Private matches" });
   });
 
   test("neither holds it: its own playlist with anyone", () => {
-    expect(notInViewFix(match(DOUBLES), "duel", sam)).toEqual({ kind: "both", filter: { playlist: DOUBLES }, teammate: "anyone", label: "Show it with no filters" });
+    expect(notInViewFix(match(DOUBLES), DUELS, sam)).toEqual({ kind: "both", filter: "everything", teammate: "anyone", label: "Show it with no filters" });
   });
 
   test("no link when both hold it, or a hidden match the teammate filter holds", () => {
-    expect(notInViewFix(match(DOUBLES, [SAM]), "classic", sam)).toBeNull();
-    expect(notInViewFix(match(LTM, [SAM]), "classic", sam)).toBeNull();
-    expect(notInViewFix(match(LTM), "classic", "anyone")).toBeNull();
+    expect(notInViewFix(match(DOUBLES, [SAM]), CLASSIC, sam)).toBeNull();
+    expect(notInViewFix(match(LTM, [SAM]), CLASSIC, sam)).toBeNull();
+    expect(notInViewFix(match(LTM), CLASSIC, "anyone")).toBeNull();
   });
 });

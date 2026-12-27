@@ -864,12 +864,12 @@ export const RULES: readonly Rule[] = [
   {
     id: "playlist_filters",
     area: "queries",
-    rule: "Classic is the classic scope, Classic ranked and Classic casual split it by the ranked flag, Duel is the duel scope and Extra modes is the extra scope (LTMs out); Recap and Trends default to Classic, as does a request that names no filter. The counted set is Classic, Duel and Extra scopes; Friends' set is the counted set plus private; Tilt's pool is every playlist but private and offline. A single playlist can be picked unless it's hidden or a tournament. Friends (records, cards, pair and friend suggestions, the match table) counts Friends' set; hidden matches with a friend show only as a count of matches in modes that don't count.",
+    rule: "Recap and Trends filter by mode: casual or ranked 1v1, 2v2 and 3v3 (the retired ranked solo 3v3 goes with ranked 3v3), Honor Duel, Extra modes (the extra scope) and Private matches (the private scope). A filter holds the matches of any of its modes, or, as Everything (Recap only), of every mode; hidden, tournament and offline matches have none, so no filter holds them. Recap opens on Everything, as does a request that names no filter; Trends opens on the modes last picked there, before any on the one played most (a tie goes to the newer match), or on ranked 2v2 when there is none. The counted set is Classic, Duel and Extra scopes; Friends' set is the counted set plus private; Tilt's pool is every playlist but private and offline. Friends (records, cards, pair and friend suggestions, the match table) counts Friends' set; hidden matches with a friend show only as a count of matches in modes that don't count.",
     checks: [],
-    evidence: "Friends' lobbies and bot games would skew overall stats and the baseline, and extra modes or 1v1 pooled with team modes would skew per-game stats (map; user's choices). LTMs score differently, so a friend's records leave them out like the rest of the app, but still say they played (map, Layman review).",
-    version: 5,
+    evidence: "Friends' lobbies and bot games would skew overall stats and the baseline, and extra modes or 1v1 pooled with team modes would skew per-game stats (map; user's choices). Recap can open on Everything since each match is compared at its own team size; Trends compares without groups, so it keeps to modes and says when they mix (user's choices, 2026-12-26). LTMs score differently, so a friend's records leave them out like the rest of the app, but still say they played (map, Layman review).",
+    version: 6,
     applied: "read",
-    refs: [MAP, PLAN_WP5AA, PLAYLIST_SCOPE_MAP],
+    refs: [MAP, PLAN_WP5AA, PLAYLIST_SCOPE_MAP, PLAN_MULTISELECT],
   },
   {
     id: "baseline_30_day",
@@ -1057,14 +1057,14 @@ export const RULES: readonly Rule[] = [
   {
     id: "chance_range",
     area: "queries",
-    rule: "Trends' By match line, on any metric, shows a chance range: the pooled value over the windows' matches (the period's, plus the up to window − 1 before it that the first windows reach), as Σnum/Σden of each match's pair (win %: a win over a decided match; shooting %: goals over shots; a per-game stat: its value over 1; demos taken: taken over 1 where measured), ± the half-width that RANGE_COVERAGE of RANGE_SHUFFLES seeded shuffles of those matches keep their whole rolling line inside. The shuffles start from the pairs sorted, never the real order; windows that weigh nothing are skipped, as the line skips them; a point on the edge is inside. It stops at 0, and at 100% for the two rates. No range without a full window, or with every match that weighs in at the same ratio; a per-game stat (not the two rates) shows one only when the period's shown matches hold one team size.",
+    rule: "Trends' By match line, on any metric, shows a chance range: the pooled value over the windows' matches (the period's, plus the up to window − 1 before it that the first windows reach), as Σnum/Σden of each match's pair (win %: a win over a decided match; shooting %: goals over shots; a per-game stat: its value over 1; demos taken: taken over 1 where measured), ± the half-width that RANGE_COVERAGE of RANGE_SHUFFLES seeded shuffles of those matches keep their whole rolling line inside. The shuffles start from the pairs sorted, never the real order; windows that weigh nothing are skipped, as the line skips them; a point on the edge is inside. It stops at 0, and at 100% for the two rates. No range without a full window, or with every match that weighs in at the same ratio; a per-game stat (not the two rates) shows one only when the period's shown matches are one kind at one team size (Honor Duel, Extra modes and private matches are kinds of their own, casual and ranked aren't), and never for private matches, whose size isn't in the playlist.",
     // The seed is pinned too: another one draws every range a little differently.
     constants: { RANGE_SHUFFLES, RANGE_COVERAGE, RANGE_SEED },
     checks: [],
-    evidence: "The stats honesty audit (2026-12-09), M8: the rolling-20 win % line's range sat within what shuffled orders give, so its swings read as form when they're chance; a ±SE band would ignore the many overlapping points, so the range covers the whole line at once. 99% matches the house bar's z 2.5 (user's choice, 2026-12-10). WP3 on 422 real Classic matches, every metric: at 10,000 fresh shuffles 0.49–1.63% of random lines leave the range under the Auto windows, and down to 0.19% at window 20, where small whole-number stats tie the edge often (exits plus edge ties 0.69–3.08%); the edge counts as inside, erring toward 'may be chance' (user's choice, 2026-12-10). Goals and Shots left their ranges in 2 and 4 of 11 stepped Classic periods but never within Doubles or Standard alone, so the 2v2/3v3 mix drives them and per-game ranges need one team size. 28–32 ms per range on all time with the read.",
-    version: 1,
+    evidence: "The stats honesty audit (2026-12-09), M8: the rolling-20 win % line's range sat within what shuffled orders give, so its swings read as form when they're chance; a ±SE band would ignore the many overlapping points, so the range covers the whole line at once. 99% matches the house bar's z 2.5 (user's choice, 2026-12-10). WP3 on 422 real Classic matches, every metric: at 10,000 fresh shuffles 0.49–1.63% of random lines leave the range under the Auto windows, and down to 0.19% at window 20, where small whole-number stats tie the edge often (exits plus edge ties 0.69–3.08%); the edge counts as inside, erring toward 'may be chance' (user's choice, 2026-12-10). Goals and Shots left their ranges in 2 and 4 of 11 stepped Classic periods but never within Doubles or Standard alone, so the 2v2/3v3 mix drives them and per-game ranges need one team size. 28–32 ms per range on all time with the read. The kinds are baseline_30_day's (user's choices, 2026-12-26).",
+    version: 2,
     applied: "read",
-    refs: [PLAN_HONESTY_AUDIT, PLAN_WP3_TRENDS],
+    refs: [PLAN_HONESTY_AUDIT, PLAN_WP3_TRENDS, PLAN_MULTISELECT],
   },
   {
     id: "rolling_window",

@@ -2,23 +2,17 @@
 // real `YYYY-MM-DD`, a number is a whole number, a filter is one the logic knows.
 import { z } from "zod";
 import type { PeriodSpec } from "../periods";
-import { isHidden, type PlaylistFilter } from "../playlist-filter";
+import type { PlaylistFilter } from "../playlist-filter";
 import { pairKey, type TeammateFilter } from "../teammate-filter";
 import { METRIC_IDS, WINDOWS, type WindowChoice } from "../trends";
-import { boolParam, pageFilter, windowParam } from "./settings";
+import { boolParam, picksParam, windowParam } from "./settings";
 
 export const wholeId = z.string().regex(/^\d{1,9}$/).transform(Number);
 
-/**
- * `classic | duel | extra | classic-ranked | classic-casual | private | <playlist id>`, classic when left out.
- * A hidden or tournament playlist can't be picked singly.
- */
+/** `everything`, or picks as `picksParam` takes them; everything when left out. */
 export const filterParam = z
-  .union([
-    pageFilter,
-    wholeId.refine((id) => !isHidden(id), "hidden playlist").transform((playlist) => ({ playlist })),
-  ])
-  .default("classic") satisfies z.ZodType<PlaylistFilter, string | undefined>;
+  .union([z.literal("everything"), picksParam.transform((picks) => ({ picks }))])
+  .default("everything") satisfies z.ZodType<PlaylistFilter, string | undefined>;
 
 const friendId = z.string().max(100).regex(/^[^|,]+\|[^,]*\|[^,]*$/);
 

@@ -1,12 +1,12 @@
 // The dashboard's settings: one value each, read when a page renders or a query runs. Stored in
 // tracker.db's settings table, one JSON row per key; a key with no row has its default.
 import { z } from "zod";
-import { NAMED_FILTERS } from "../playlist-filter";
+import { MODES, parsePicks } from "../playlist-filter";
 import { WINDOWS } from "../trends";
 
 export const THEMES = ["carbon", "slate", "oled"] as const;
-/** The filters Settings offers as a page's default: every named filter, in the rows' order. */
-export const pageFilter = z.enum(NAMED_FILTERS);
+/** One mode a playlist filter can pick. */
+export const modePick = z.enum(MODES.map((m) => m.pick));
 /** The `account` setting's value for every account together. */
 export const ALL_ACCOUNTS = "all";
 /** The Trends By match window: "auto", or one of WINDOWS. */
@@ -18,8 +18,8 @@ export const settingFields = {
   clock: z.enum(["24h", "12h"]),
   speed: z.enum(["kmh", "mph"]),
   startPage: z.enum(["recap", "trends"]),
-  recapFilter: pageFilter,
-  trendsFilter: pageFilter,
+  /** The modes last ticked on Trends; null before any. */
+  trendsPicks: z.array(modePick).min(1).nullable(),
   trendsWindow,
   remarks: z.boolean(),
   moodLine: z.boolean(),
@@ -38,8 +38,7 @@ export const DEFAULT_SETTINGS: Settings = {
   clock: "24h",
   speed: "kmh",
   startPage: "recap",
-  recapFilter: "classic",
-  trendsFilter: "classic",
+  trendsPicks: null,
   trendsWindow: "auto",
   remarks: true,
   moodLine: true,
@@ -49,21 +48,28 @@ export const DEFAULT_SETTINGS: Settings = {
 
 export const SETTINGS_SECTIONS = {
   appearance: ["theme", "clock", "speed"],
-  defaults: ["startPage", "recapFilter", "trendsFilter"],
+  defaults: ["startPage"],
   remarks: ["remarks", "moodLine"],
   seasons: ["autoSeasons"],
 } as const satisfies Record<string, readonly SettingKey[]>;
 export type SectionId = keyof typeof SETTINGS_SECTIONS;
-/** Settings changed outside the Settings page (the header's account, the chart's window), so "reset to defaults" leaves them alone. */
-export const OUTSIDE_SETTINGS = ["account", "trendsWindow"] as const satisfies readonly SettingKey[];
+/** Settings changed outside the Settings page (the header's account, Trends' modes and window), so "reset to defaults" leaves them alone. */
+export const OUTSIDE_SETTINGS = ["account", "trendsPicks", "trendsWindow"] as const satisfies readonly SettingKey[];
 
 /** The window as a query value: "auto" or a window's digits, exactly. */
 export const windowParam = z.enum(["auto", ...WINDOWS.map(String)] as [string, ...string[]]).transform((v) => (v === "auto" ? v : Number(v))).pipe(trendsWindow);
+/** Modes as a query value, joined by commas, in list order without repeats; an old link's group name gives its modes. */
+export const picksParam = z.string().max(100).transform((value, ctx) => {
+  const picks = parsePicks(value);
+  if (picks !== null) return picks;
+  ctx.addIssue({ code: "custom", message: "not a list of modes" });
+  return z.NEVER;
+});
 export const boolParam = z.stringbool({ truthy: ["true"], falsy: ["false"] });
 
 /** A save as `POST /api/settings` takes it, in the query string: any of the keys, at least one, nothing else. */
 export const settingsPatch = z
-  .object({ ...settingFields, trendsWindow: windowParam, remarks: boolParam, moodLine: boolParam, autoSeasons: boolParam })
+  .object({ ...settingFields, trendsPicks: picksParam, trendsWindow: windowParam, remarks: boolParam, moodLine: boolParam, autoSeasons: boolParam })
   .partial()
   .strict()
   .refine((p) => Object.keys(p).length > 0, "no settings to save");

@@ -4,6 +4,7 @@ import type { LobbyMatch } from "./lobby";
 import { playlistInfo, TEAM_SIZE } from "./playlists";
 
 const HONOR_DUEL = 53;
+export const PRIVATE_PART = "private matches";
 
 const even = (size: number) => `${String(size)}v${String(size)}`;
 
@@ -20,4 +21,22 @@ export function compareGroup(playlistId: number | null, sizes: LobbyMatch["sizes
   const size = TEAM_SIZE[playlistId];
   if (size === undefined) return null;
   return scope === "extra" ? `Extra ${even(size)}` : even(size);
+}
+
+/** Sorts the parts of a mix: the standard sizes with Honor Duel after 1v1, then extra modes by size, then private. */
+function partRank(id: number): number {
+  const { scope } = playlistInfo(id);
+  if (scope === "private") return 20;
+  return (TEAM_SIZE[id] ?? 0) + (scope === "extra" ? 10 : id === HONOR_DUEL ? 0.5 : 0);
+}
+
+/**
+ * The kinds of match some playlists pool, worded for a note: their compare groups, with private matches as one, since
+ * their size isn't in the playlist. One part is like with like, unless it's private.
+ */
+export function mixParts(playlistIds: readonly number[]): string[] {
+  const parts = playlistIds
+    .toSorted((a, b) => partRank(a) - partRank(b))
+    .flatMap((id) => (playlistInfo(id).scope === "private" ? PRIVATE_PART : (compareGroup(id, undefined) ?? [])));
+  return [...new Set(parts)];
 }

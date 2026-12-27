@@ -21,4 +21,10 @@ describe("settings page logic", () => {
     expect(q).toBe("theme=oled&trendsWindow=50&remarks=false");
     expect(settingsPatch.parse(Object.fromEntries(new URLSearchParams(q)))).toEqual(patch);
   });
+
+  test("Trends' picks go out joined by commas", () => {
+    const patch = { trendsPicks: ["11" as const, "13" as const] };
+    const q = patchQuery(patch);
+    expect(settingsPatch.parse(Object.fromEntries(new URLSearchParams(q)))).toEqual(patch);
+  });
 });

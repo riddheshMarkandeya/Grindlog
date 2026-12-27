@@ -21,10 +21,10 @@ test("the longest of everything still fits: no overflow, the footer inside, the 
     await route.fulfill({ response: res, json: { ...body, mood: { ...body.mood, text: LONGEST } } });
   });
   // Both filters, with a 32-character nickname: the longest label, taking width from the name.
-  await page.goto("/recap/e2e-share-00?filter=13&with=Steam%7Ce2e-sam%7C0");
+  await page.goto("/recap/e2e-share-00?filter=13,private&with=Steam%7Ce2e-sam%7C0");
   await openCard(page);
   const dialog = shareDialog(page);
-  await expect(dialog.locator("[data-part=filter]")).toHaveText(`Ranked Standard · with ${"W".repeat(32)}`);
+  await expect(dialog.locator("[data-part=filter]")).toHaveText(`Ranked 3v3 + Private matches · with ${"W".repeat(32)}`);
   expect(await filterLines(page)).toBe(2);
   await expect(dialog.getByText("● live")).toBeVisible();
   await expect(dialog.getByText(LONGEST)).toBeVisible();

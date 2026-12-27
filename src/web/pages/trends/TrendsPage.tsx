@@ -10,12 +10,14 @@ import { teammateValue } from "../../../shared/teammate-filter";
 import { EmptyState } from "../../components/EmptyState";
 import { Loading } from "../../components/Loading";
 import { useNow } from "../../components/useNow";
-import { offeredFriends, teammateMissing } from "../../logic/filter-options";
+import { offeredFriends, parseFilter, teammateMissing } from "../../logic/filter-options";
 import { rangeShown } from "../../../shared/trends";
 import { chartMode } from "../../logic/trend-chart";
 import { ENOUGH_MATCHES, parseTrends, patchTrends, stripYear, trendsPath, type TrendsState } from "../../logic/trends";
-import { useFriends, usePeriod, usePlayedDays, useRange, useSeasons, useSettings } from "../../queries";
-import { redirect } from "../../redirect";
+import { codeOf } from "../../api";
+import { filterValue, picksFilter, picksOf, type PlaylistFilter } from "../../../shared/playlist-filter";
+import { useEverPlayed, useFriends, usePeriod, usePlayedDays, useRange, useSaveSettings, useSeasons, useSettings } from "../../queries";
+import { Redirect, redirect } from "../../redirect";
 import { Clutch } from "./Clutch";
 import { Demos } from "./Demos";
 import { MetricTiles } from "./MetricTiles";
@@ -31,11 +33,29 @@ const Title = () => <h1 className="visually-hidden">Trends</h1>;
 
 const NOT_ENOUGH = `Not enough data yet. Trends appear once you've played ${String(ENOUGH_MATCHES)} matches with the tracker running.`;
 
-function useTrendsState(): TrendsState {
+/** What Trends opens on with nothing saved when there's no most-played mode to go by. */
+const LAST_RESORT = picksFilter(["11"]);
+
+/** The modes Trends opens on when the URL names none: the last ones picked, else the most played; null while that loads and is needed. */
+function useOpeningPicks(): PlaylistFilter | null {
+  const { trendsPicks } = useSettings();
+  const history = useEverPlayed();
+  const most = history.data?.mostPlayed ?? null;
+  const saved = useMemo(() => (trendsPicks === null ? null : picksFilter(trendsPicks)), [trendsPicks]);
+  const played = useMemo(() => (most === null ? null : picksFilter([most])), [most]);
+  const lastResort = saved === null && played === null && !history.isPending;
+  const code = history.error ? codeOf(history.error) : null;
+  useEffect(() => {
+    if (lastResort) console.info("[grindlog] trends/default_picks", { picks: filterValue(LAST_RESORT), reason: code === null ? "nothing_played" : "failed", code });
+  }, [lastResort, code]);
+  return saved ?? played ?? (lastResort ? LAST_RESORT : null);
+}
+
+/** The state in the URL; `opening` stands in for a missing or bad filter. */
+function useTrendsState(opening: PlaylistFilter): TrendsState {
   const [params] = useSearchParams();
   const query = params.toString();
-  const { trendsFilter } = useSettings();
-  const { state, bad } = useMemo(() => parseTrends(new URLSearchParams(query), trendsFilter), [query, trendsFilter]);
+  const { state, bad } = useMemo(() => parseTrends(new URLSearchParams(query), opening), [query, opening]);
   const badKey = bad.join(",");
   useEffect(() => {
     if (badKey) console.warn("[grindlog] trends/bad_param", { params: badKey, query });
@@ -44,7 +64,44 @@ function useTrendsState(): TrendsState {
 }
 
 export function TrendsPage() {
-  const state = useTrendsState();
+  const [params] = useSearchParams();
+  // Everything isn't a Trends filter, so it stands for a missing or bad value.
+  const named = parseFilter(params.get("filter"), "everything").filter !== "everything";
+  return named ? <Trends /> : <TrendsIndex />;
+}
+
+/** Trends with no modes in the URL. */
+function TrendsIndex() {
+  const opening = useOpeningPicks();
+  return opening === null ? <TrendsLoading /> : <OpenOn opening={opening} />;
+}
+
+/**
+ * Writes the opening modes into the URL, so the page has one source for them: a tick saves its picks, and an entry
+ * without modes would then read as the new ones, on Back and while the tick is still on its way.
+ */
+function OpenOn({ opening }: { opening: PlaylistFilter }) {
+  const state = useTrendsState(opening);
+  return (
+    <>
+      <TrendsLoading />
+      <Redirect to={trendsPath(state)} />
+    </>
+  );
+}
+
+function TrendsLoading() {
+  return (
+    <>
+      <Title />
+      <Loading label="Loading your trends…" className={styles.loading} />
+    </>
+  );
+}
+
+function Trends() {
+  const state = useTrendsState(LAST_RESORT);
+  const saveSettings = useSaveSettings();
   const navigate = useNavigate();
   const location = useLocation();
   const now = useNow();
@@ -68,6 +125,14 @@ export function TrendsPage() {
   const days = fromDay !== null && range && range.to > (range.from ?? -Infinity) ? { from: fromDay, last: lastDay < fromDay ? fromDay : lastDay } : null;
 
   const go = (patch: Partial<TrendsState>) => { void navigate(trendsPath(patchTrends(state, patch))); };
+
+  // Saved on a tick, not when a link opens, so a shared link never changes what Trends opens on. The URL
+  // carries the picks, so a failed save loses only the memory of them.
+  const onFilter = (filter: PlaylistFilter) => {
+    go({ filter });
+    const trendsPicks = [...picksOf(filter)];
+    saveSettings.mutate({ trendsPicks }, { onError: (error) => { console.warn("[grindlog] trends/picks_save_failed", { trendsPicks, code: codeOf(error) }); } });
+  };
 
   // Once the friends load, an id that isn't one offered goes back to Anyone; replaced, so Back doesn't
   // return to it. Not a patch: the x axis the URL set stays, as the user changed nothing.
@@ -99,8 +164,8 @@ export function TrendsPage() {
     if (orphans) console.warn("[grindlog] trends/day_no_session", { days: orphans.split(",") });
   }, [orphans]);
 
-  // The filter's options are the period's playlists; kept from the last load, so the select stays
-  // mounted (and focused) while the next period loads.
+  // The modes are dimmed by the period's playlists; kept from the last load, so they don't flash while
+  // the next period loads.
   const [present, setPresent] = useState<number[] | null>(null);
   const loaded = period.data?.playlistsPresent;
   if (loaded && loaded !== present) setPresent(loaded);
@@ -125,14 +190,7 @@ export function TrendsPage() {
       </>
     );
   }
-  if (!seasons.data || !played.data) {
-    return (
-      <>
-        <Title />
-        <Loading label="Loading your trends…" className={styles.loading} />
-      </>
-    );
-  }
+  if (!seasons.data || !played.data) return <TrendsLoading />;
   if (played.data.totalMatches < ENOUGH_MATCHES) {
     return (
       <>
@@ -155,9 +213,10 @@ export function TrendsPage() {
         playedDays={played.data.days}
         selected={days && { from: days.from, to: shiftDay(days.last, 1) }}
         present={present}
+        shown={period.data?.playlistsShown ?? []}
         friends={offered ?? []}
         onPeriod={(spec, keepYear) => { go({ spec, year: keepYear ? state.year : null }); }}
-        onFilter={(filter) => { go({ filter }); }}
+        onFilter={onFilter}
         onTeammate={(teammate) => { go({ teammate }); }}
         onYear={(y) => { go({ year: y }); }}
       />

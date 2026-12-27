@@ -109,7 +109,3 @@ export const TEAM_SIZE: Readonly<Record<number, number>> = {
   4: 4,
 };
 
-/** The distinct team sizes among the ids, smallest first; an id with no fixed size is left out. */
-export function teamSizesOf(ids: readonly number[]): number[] {
-  return [...new Set(ids.flatMap((id) => TEAM_SIZE[id] ?? []))].sort((a, b) => a - b);
-}

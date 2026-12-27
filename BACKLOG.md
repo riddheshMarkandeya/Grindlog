@@ -128,18 +128,11 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   period on Trends, as a density view, since ~1,900 goals as dots would just be clutter. Lowest priority: the
   recap's "Where the goals came from" already shows scored and conceded per session and match. Record:
   `docs/plans/2026-11-23-analytics-map.md`.
-- [ ] **[design, Low, Substantial]** Per-mode playlist categories vs a mode-matched baseline (user, 2026-12-09;
-  deferred). Classic mixes 2v2 and 3v3, which inflates per-game spread and lets an all-3v3 session "stand out"
-  against a mostly-2v2 baseline (audit M1, M8). Option A: categories per mode (1v1, 2v2, 3v3, each ranked and
-  casual; Extra; Private), with a default per page (most-played on Recap, 2v2 Ranked on Trends, or a multi-select
-  of played modes on Recap) — costs n per filter, so more "too few". Option B: keep Classic and compare each match
-  with its own mode's baseline. Revisits the playlist scope map (`docs/plans/2026-11-27-playlist-scope-map.md`).
-  Audit record: `docs/plans/2026-12-09-stats-honesty-audit.md`.
-  - **Also in scope (WP3):** the Trends chance range on per-game lines. Under a mixed team-size filter (Classic by
-    default), per-game charts show no range, only the team-size note. The way to try: a stratified shuffle that
-    permutes each match only among its own team size, so a run of one mode can't push the line out. It's a new
-    method, so it needs a re-measure and a `chance_range` rule change. Record:
-    `docs/plans/2026-12-10-wp3-trends-tiers.md` (A5).
+- [ ] **[design, Low, Standard]** A chance range for Trends' per-game lines when modes mix (WP3, 2026-12-10). They get
+  a range only over one kind and size of match, else a note saying why not. The way to try: a stratified shuffle that
+  permutes each match only among its own compare group, so a run of one mode can't push the line out. It's a new
+  method, so it needs a re-measure and a `chance_range` rule change. Record:
+  `docs/plans/2026-12-10-wp3-trends-tiers.md` (A5), `docs/plans/2026-12-26-playlist-multiselect.md`.
 - [ ] **[design, Med, Standard]** Trends' year strip cuts a period at New Year (user, 2026-12-26; shows from 2027-01-01).
   Tested with the clock at 2027-02-10: with S25 picked, the stats and title cover 14 Dec – 10 Feb, but the strip
   opens on 2027 and shades only Jan and Feb; December's part is behind ‹, with no hint it's there. Last 30 days in
@@ -200,6 +193,11 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   S25 start and the Casual Mercy Rule watch item below.
 
 ## Watch list
+- [ ] **[bug, Low, Standard]** Trigger: a filter, period or tile picked right after another one on Recap or Trends undoes the
+  first. Controls build the next URL from the page's location, which stays on the old one until the crossfade swaps.
+  `useTicks` covers quick ticks within one dropdown, the case that happened; two different controls would have to be used
+  within a fraction of a second. If it shows up, let every control start from the router's live location and drop
+  `useTicks`. Record: `docs/plans/2026-12-26-playlist-multiselect.md`.
 - [ ] **[bug, Low, Standard]** Trigger: a `query/comparison` log line whose `uneven` names a private match where a player was
   substituted. Sizes count every player ever on a team (`readLobbies`), so a 2v2 with a substitute reads 3v2 and is
   compared with other 3v2s, and Contribution leaves it out. None of the stored private matches (2026-12-26) has a
@@ -257,11 +255,6 @@ Order agreed with the user on 2026-11-26; each step is an item below. Take them 
   Recheck `TIMELINE_PLAYLISTS` for 22 and 34 at the same time. After the check is removed, flagged rows stay whole
   until a recorded rule bump re-decides them (`playlist_map` is a read rule), so make that bump or clear them by hand.
   Record: `docs/plans/2026-11-27-playlist-scope-map.md`, `git log --grep="playlist scope WP10"`.
-- [ ] **[bug (latent), Low, Standard]** Trigger: a header chip that disagrees with its tab's Settings page, or a
-  report of a stale chip after saving the Recap default in another tab. The chip's query key uses the tab's cached
-  `recapFilter` while the server reads the saved one, and settings are never refetched (`staleTime: Infinity`, no
-  focus refetch), so a save in another tab leaves this tab's key and the server's answer apart. Record:
-  `git log --grep="playlist scope WP3"`.
 - [ ] **[bug (latent), Low, Standard]** Trigger: a `seasons_changed` or `match_ended` log with `subscribers: 0` while a
   tab was loading, or a page that stays stale after a fresh load. An event published before a tab's first stream `open`
   is lost: that open doesn't invalidate, since `wasDown` is false while connecting (`src/web/events/live.ts:13`).

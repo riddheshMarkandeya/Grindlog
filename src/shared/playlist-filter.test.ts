@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { inFilter, inFriendsSet, inTiltPool, isCounted, isHidden, linkPick, matchFilter, NAMED_FILTERS, playlistsPresent } from "./playlist-filter";
+import { filterValue, inFilter, inFriendsSet, inTiltPool, isCounted, isHidden, matchFilter, MODES, mostPlayed, parsePicks, picksFilter, picksOf, pickOf, playlistsPresent } from "./playlist-filter";
 
 // One id per scope, plus the second private id and an unmapped one.
 const RANKED = 13;
@@ -20,41 +20,83 @@ const CASUAL_QUADS = 4;
 const ROCKET_LABS = 16;
 const CUSTOM_TOURNAMENT = 22;
 
-const matching = (id: number | null) => NAMED_FILTERS.filter((f) => inFilter(id, f));
+const SOLO_STANDARD = 12;
 
-describe("inFilter", () => {
+describe("pickOf", () => {
   test.each([
-    [RANKED, ["classic", "classic-ranked"]],
-    [CASUAL, ["classic", "classic-casual"]],
-    [EXTRA, ["extra"]],
-    [LTM, []],
-    [PRIVATE, ["private"]],
-    [EXTERNAL, ["private"]],
-    [TOURNAMENT, []],
-    [OFFLINE, []],
-    [UNKNOWN, []],
-    [null, []],
-    [DUEL, ["duel"]],
-    [RANKED_DUEL, ["duel"]],
-    // "extra" is the Extra scope: Honor Duel is Duel, Rocket Labs 16 is hidden.
-    [HONOR_DUEL, ["duel"]],
-    [RANKED_HOOPS, ["extra"]],
-    [CASUAL_QUADS, ["extra"]],
-    [ROCKET_LABS, []],
-  ] as const)("playlist %s is in %j", (id, expected) => {
-    expect(matching(id)).toEqual(expected);
+    [DUEL, "1"], [HONOR_DUEL, "53"], [RANKED_DUEL, "10"], [2, "2"], [11, "11"], [CASUAL, "3"], [RANKED, "13"],
+    // The retired ranked solo 3v3 goes with ranked 3v3.
+    [SOLO_STANDARD, "13"],
+    [EXTRA, "extra"], [RANKED_HOOPS, "extra"], [CASUAL_QUADS, "extra"], [63, "extra"],
+    [PRIVATE, "private"], [EXTERNAL, "private"],
+    [LTM, null], [ROCKET_LABS, null], [TOURNAMENT, null], [CUSTOM_TOURNAMENT, null], [OFFLINE, null], [UNKNOWN, null], [null, null],
+  ] as const)("playlist %s goes with %s", (id, expected) => {
+    expect(pickOf(id)).toBe(expected);
+  });
+});
+
+describe("a filter", () => {
+  test("the modes in list order", () => {
+    expect(MODES.map((m) => m.pick)).toEqual(["1", "53", "10", "2", "11", "3", "13", "extra", "private"]);
   });
 
-  test("extra is the Extra scope: ranked and casual extra modes and Casual Quads, no LTMs", () => {
-    for (const id of [27, 28, 29, 30, 63, 4, 15, 17, 18, 23]) expect(inFilter(id, "extra")).toBe(true);
-    for (const id of [LTM, ROCKET_LABS, HONOR_DUEL, RANKED, PRIVATE, OFFLINE]) expect(inFilter(id, "extra")).toBe(false);
+  test("Everything holds every match with a pick, private included, and nothing else", () => {
+    for (const id of [RANKED, SOLO_STANDARD, HONOR_DUEL, EXTRA, PRIVATE]) expect(inFilter(id, "everything"), String(id)).toBe(true);
+    for (const id of [LTM, TOURNAMENT, OFFLINE, UNKNOWN, null]) expect(inFilter(id, "everything"), String(id)).toBe(false);
   });
 
-  test("a single playlist matches only itself, in any scope", () => {
-    expect(inFilter(OFFLINE, { playlist: OFFLINE })).toBe(true);
-    expect(inFilter(PRIVATE, { playlist: PRIVATE })).toBe(true);
-    expect(inFilter(RANKED, { playlist: OFFLINE })).toBe(false);
-    expect(inFilter(null, { playlist: OFFLINE })).toBe(false);
+  test("picks hold a match of any of them", () => {
+    const f = picksFilter(["13", "extra"]);
+    for (const id of [RANKED, SOLO_STANDARD, EXTRA, RANKED_HOOPS]) expect(inFilter(id, f), String(id)).toBe(true);
+    for (const id of [CASUAL, DUEL, PRIVATE, LTM, null]) expect(inFilter(id, f), String(id)).toBe(false);
+  });
+
+  test("picks go in list order without repeats; none is Everything", () => {
+    expect(picksFilter(["private", "13", "2", "13", "53"])).toEqual({ picks: ["53", "2", "13", "private"] });
+    expect(picksFilter([])).toBe("everything");
+    expect(picksOf("everything")).toEqual([]);
+    expect(picksOf(picksFilter(["11"]))).toEqual(["11"]);
+  });
+
+  test("the query value: the picks joined, or everything", () => {
+    expect(filterValue(picksFilter(["13", "11"]))).toBe("11,13");
+    expect(filterValue("everything")).toBe("everything");
+  });
+});
+
+describe("parsePicks", () => {
+  test("list order, no repeats", () => {
+    expect(parsePicks("13,2")).toEqual(["2", "13"]);
+    expect(parsePicks("private,extra,1,1")).toEqual(["1", "extra", "private"]);
+  });
+
+  test("old values: the groups, and a single playlist by its id", () => {
+    expect(parsePicks("classic")).toEqual(["2", "11", "3", "13"]);
+    expect(parsePicks("classic-ranked")).toEqual(["11", "13"]);
+    expect(parsePicks("classic-casual")).toEqual(["2", "3"]);
+    expect(parsePicks("duel")).toEqual(["1", "53", "10"]);
+    expect(parsePicks("12")).toEqual(["13"]);
+    expect(parsePicks("17")).toEqual(["extra"]);
+    expect(parsePicks("26")).toEqual(["private"]);
+  });
+
+  test("null when any part is hidden, offline, unknown or not a pick", () => {
+    for (const bad of ["", "everything", "38", "34", "8", "999", "13,38", "13,", "11,classic", "Extra", "-1", "1.5", "013", " 13", "constructor"]) expect(parsePicks(bad), bad).toBeNull();
+  });
+});
+
+describe("mostPlayed", () => {
+  test("the pick with the most matches; extra modes and private matches count as one pick each", () => {
+    expect(mostPlayed([RANKED, CASUAL, RANKED])).toBe("13");
+    expect(mostPlayed([RANKED, EXTRA, RANKED_HOOPS])).toBe("extra");
+  });
+  test("a tie goes to the tied pick with the newer match", () => {
+    expect(mostPlayed([RANKED, CASUAL, CASUAL, RANKED, DUEL])).toBe("13");
+    expect(mostPlayed([RANKED, CASUAL])).toBe("3");
+  });
+  test("null with nothing that can be picked", () => {
+    expect(mostPlayed([LTM, OFFLINE, null])).toBeNull();
+    expect(mostPlayed([])).toBeNull();
   });
 });
 
@@ -87,74 +129,19 @@ describe("playlistsPresent", () => {
     expect(playlistsPresent([])).toEqual([]);
   });
 
-  test("without hidden or tournament ids", () => {
-    expect(playlistsPresent([13, LTM, TOURNAMENT, CUSTOM_TOURNAMENT, ROCKET_LABS, UNKNOWN, 6])).toEqual([6, 13]);
-  });
-});
-
-describe("linkPick", () => {
-  const SNOW_DAY = 15;
-
-  test("the scope with the most matches, counting what the link opens", () => {
-    expect(linkPick([CASUAL, DUEL, RANKED, DUEL, DUEL])).toEqual({ filter: "duel", matches: 3 });
-  });
-
-  test("a tie goes to the newest counted match's scope", () => {
-    expect(linkPick([DUEL, CASUAL, RANKED, DUEL])).toEqual({ filter: "duel", matches: 2 });
-    expect(linkPick([DUEL, CASUAL, DUEL, RANKED, LTM])).toEqual({ filter: "classic", matches: 2 });
-  });
-
-  test("a tie among the leaders goes to the leader with the newest match, not the newest match overall", () => {
-    expect(linkPick([CASUAL, DUEL, CASUAL, DUEL, PRIVATE])).toEqual({ filter: "duel", matches: 2 });
-  });
-
-  test("Honor Duel counts as Duel", () => {
-    expect(linkPick([HONOR_DUEL, SNOW_DAY, HONOR_DUEL])).toEqual({ filter: "duel", matches: 2 });
-  });
-
-  test("hidden matches never sway the pick", () => {
-    expect(linkPick([LTM, LTM, DUEL])).toEqual({ filter: "duel", matches: 1 });
-  });
-
-  test("no line for a session with nothing pickable", () => {
-    expect(linkPick([LTM, ROCKET_LABS])).toBeNull();
-    expect(linkPick([OFFLINE, OFFLINE])).toBeNull();
-    expect(linkPick([UNKNOWN, null])).toBeNull();
-    expect(linkPick([TOURNAMENT, CUSTOM_TOURNAMENT])).toBeNull();
-    expect(linkPick([])).toBeNull();
-  });
-
-  test("private matches", () => {
-    expect(linkPick([PRIVATE, EXTERNAL])).toEqual({ filter: "private", matches: 2 });
-  });
-
-  test("extra links to the Extra scope, ranked extra modes and Casual Quads included", () => {
-    expect(linkPick([EXTRA, SNOW_DAY])).toEqual({ filter: "extra", matches: 2 });
-    expect(linkPick([RANKED_HOOPS, EXTRA])).toEqual({ filter: "extra", matches: 2 });
-    expect(linkPick([CASUAL_QUADS, RANKED_DUEL, CASUAL_QUADS])).toEqual({ filter: "extra", matches: 2 });
+  test("without ids that can't be picked", () => {
+    expect(playlistsPresent([13, LTM, TOURNAMENT, CUSTOM_TOURNAMENT, ROCKET_LABS, UNKNOWN, OFFLINE, 6])).toEqual([6, 13]);
   });
 });
 
 describe("matchFilter", () => {
-  test("a classic, duel or extra playlist opens under its own id", () => {
-    expect(matchFilter(RANKED)).toEqual({ playlist: RANKED });
-    expect(matchFilter(DUEL)).toEqual({ playlist: DUEL });
-    expect(matchFilter(EXTRA)).toEqual({ playlist: EXTRA });
+  test("a match opens under its own pick", () => {
+    expect(matchFilter(RANKED)).toEqual({ picks: ["13"] });
+    expect(matchFilter(EXTRA)).toEqual({ picks: ["extra"] });
+    expect(matchFilter(EXTERNAL)).toEqual({ picks: ["private"] });
   });
 
-  test("private playlists open under the private filter", () => {
-    expect(matchFilter(PRIVATE)).toBe("private");
-    expect(matchFilter(EXTERNAL)).toBe("private");
-  });
-
-  test("offline opens under its id, as it can be picked singly", () => {
-    expect(matchFilter(OFFLINE)).toEqual({ playlist: OFFLINE });
-  });
-
-  test("hidden, tournament, unmapped and missing ids have no pick", () => {
-    expect(matchFilter(LTM)).toBeNull();
-    expect(matchFilter(TOURNAMENT)).toBeNull();
-    expect(matchFilter(UNKNOWN)).toBeNull();
-    expect(matchFilter(null)).toBeNull();
+  test("hidden, tournament, offline, unmapped and missing ids have no pick", () => {
+    for (const id of [LTM, TOURNAMENT, OFFLINE, UNKNOWN, null]) expect(matchFilter(id), String(id)).toBeNull();
   });
 });

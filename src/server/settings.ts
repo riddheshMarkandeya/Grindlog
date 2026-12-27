@@ -1,7 +1,6 @@
 // The settings rows in tracker.db: one JSON value per key, a missing key at its default. A row
 // that no longer parses falls back to its default and is logged, so it can't break the dashboard.
 import { DEFAULT_SETTINGS, settingFields, type SettingKey, type Settings, type SettingsPatch } from "../shared/schemas/settings";
-import type { NamedFilter } from "../shared/playlist-filter";
 import { isDbError, type Db } from "./db/sqlite";
 import { createOnce, type Logger } from "./log";
 
@@ -9,17 +8,15 @@ const C = "settings";
 
 const isKey = (key: string): key is SettingKey => Object.hasOwn(settingFields, key);
 
-// Default filters saved before v0.1.8 under names the filters no longer have. Each is rewritten once, on
-// the first read, so no other code keeps these aliases; `extra` and `private` kept their names.
-const OLD_PAGE_FILTERS: Readonly<Record<string, NamedFilter>> = { everything: "classic", ranked: "classic-ranked", casual: "classic-casual" };
-const FILTER_KEYS: readonly SettingKey[] = ["recapFilter", "trendsFilter"];
-
-const oldFilter = (key: SettingKey, raw: unknown): NamedFilter | undefined =>
-  FILTER_KEYS.includes(key) && typeof raw === "string" && Object.hasOwn(OLD_PAGE_FILTERS, raw) ? OLD_PAGE_FILTERS[raw] : undefined;
-
-// Keys replaced by a new one that starts at its default. The window left the Settings page for the chart, where
-// nobody had picked one yet (a reset there wrote 20), so an old value isn't carried over. Each row is deleted once.
-const RETIRED: ReadonlyMap<string, SettingKey> = new Map([["rollingWindow", "trendsWindow"]]);
+// Keys no longer read, with the key that replaced one, starting at its default (null: nothing did). The window left
+// the Settings page for the chart, where nobody had picked one yet (a reset there wrote 20), so an old value isn't
+// carried over; the pages' default playlists went when Recap began opening on Everything and Trends on its last
+// picks. Each row is deleted once.
+const RETIRED: ReadonlyMap<string, SettingKey | null> = new Map([
+  ["rollingWindow", "trendsWindow"],
+  ["recapFilter", null],
+  ["trendsFilter", null],
+]);
 
 export function createSettings({ tracker, logger }: { tracker: Db; logger: Logger }) {
   // Read on every scoped query (for the account), so each bad row is logged once per run.
@@ -28,20 +25,8 @@ export function createSettings({ tracker, logger }: { tracker: Db; logger: Logge
     once(`${key}|${reason}`, () => { logger.warn(C, "bad_stored", { key, reason }); });
   };
 
-  /** Rewrites an old default filter's row; a failed write is retried on the next read, and logged once per run. */
-  function convert(key: SettingKey, from: unknown, to: string): void {
-    try {
-      tracker.run("UPDATE settings SET value = ? WHERE key = ?", JSON.stringify(to), key);
-    } catch (err) {
-      if (!isDbError(err)) throw err;
-      once(`${key}|convert_failed`, () => { logger.warn(C, "convert_failed", { key, from, to, err }); });
-      return;
-    }
-    logger.info(C, "converted", { key, from, to });
-  }
-
   /** Deletes a retired key's row; a failed delete is retried on the next read, and logged once per run. */
-  function retire(key: string, value: string, as: SettingKey): void {
+  function retire(key: string, value: string, as: SettingKey | null): void {
     let from: unknown = value;
     try {
       from = JSON.parse(value);
@@ -55,7 +40,8 @@ export function createSettings({ tracker, logger }: { tracker: Db; logger: Logge
       once(`${key}|convert_failed`, () => { logger.warn(C, "convert_failed", { key, from, as, err }); });
       return;
     }
-    logger.info(C, "converted", { key, from, to: DEFAULT_SETTINGS[as], as });
+    if (as === null) logger.info(C, "retired", { key, from });
+    else logger.info(C, "converted", { key, from, to: DEFAULT_SETTINGS[as], as });
   }
 
   function get(): Settings {
@@ -76,11 +62,6 @@ export function createSettings({ tracker, logger }: { tracker: Db; logger: Logge
       } catch {
         bad(key, "bad_json");
         continue;
-      }
-      const to = oldFilter(key, raw);
-      if (to !== undefined) {
-        convert(key, raw, to);
-        raw = to;
       }
       const parsed = settingFields[key].safeParse(raw);
       if (parsed.success) out[key] = parsed.data;

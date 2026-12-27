@@ -1,5 +1,5 @@
 /* The app's dropdowns (React Aria Select): a themed button and a listbox popover. TeammateFilter
-   reuses these classes for its multi-select. */
+   and PlaylistFilter reuse these classes for their multi-selects. */
 
 .select { display: inline-flex; align-items: center; gap: var(--s2); min-width: 0; }
 .label { font-size: 12px; color: var(--ink2); }
@@ -43,4 +43,7 @@
 .option[data-selected] { font-weight: 600; }
 .option[data-selected]::after { content: "✓" / ""; color: var(--accent); grid-column: 2; grid-row: 1; }
 .option[data-disabled] { color: var(--muted); cursor: default; }
+/* Nothing of it in the session or period shown: muted like a disabled one, but clickable, so it keeps the pointer. */
+.option.dimmed { color: var(--muted); }
+.tag { grid-column: 2; grid-row: 1; align-self: center; font-size: 11px; font-weight: 400; color: var(--muted); }
 .reason { grid-column: 1; font-size: 12px; font-weight: 400; color: var(--muted); }

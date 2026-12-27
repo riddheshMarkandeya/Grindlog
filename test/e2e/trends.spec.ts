@@ -26,7 +26,7 @@ const strip = (page: Page) => page.getByRole("group", { name: /^Seasons and mont
 
 /** Last month, from the current month's strip cell (later months are disabled) and ‹. */
 async function lastMonth(page: Page) {
-  await page.goto("/trends");
+  await page.goto("/trends?filter=classic");
   await strip(page).getByRole("button", { name: /^[A-Z][a-z]{2}$/ }).and(page.locator(":enabled")).last().click();
   await expect(page).toHaveURL(/kind=month/);
   await page.getByRole("button", { name: "Earlier month" }).click();
@@ -44,7 +44,7 @@ test.afterEach(async ({ consoleErrors, request }) => {
 });
 
 test("every quick pick shows its title line, pressed, then its stats or the empty-period note", async ({ page }) => {
-  await page.goto("/trends");
+  await page.goto("/trends?filter=classic");
   const picks = page.getByRole("group", { name: "Quick periods" });
   await expect(picks.getByRole("button", { name: "Last 30 days" })).toHaveAttribute("aria-pressed", "true");
   for (const name of ["Last 7 days", "Last 30 days", "This week", "Last week", "This year", "All time"]) {
@@ -57,7 +57,7 @@ test("every quick pick shows its title line, pressed, then its stats or the empt
 });
 
 test("while the next period loads, the old one stays dimmed under aria-busy, without the old compared text", async ({ page }) => {
-  await page.goto("/trends");
+  await page.goto("/trends?filter=classic");
   await charted(page);
   const region = page.locator("[class*=period][aria-busy]");
   const titleLine = page.locator("[class*=head] .muted");
@@ -88,7 +88,7 @@ test("the current month's strip cell, then ‹, reaches last month with its stat
 });
 
 test("the steppers: a week, a month and a season each show their title, then charts or the empty note", async ({ page }) => {
-  await page.goto("/trends");
+  await page.goto("/trends?filter=classic");
   await page.getByRole("group", { name: "Quick periods" }).getByRole("button", { name: "This week" }).click();
   await page.getByRole("button", { name: "Earlier week" }).click();
   await expect(title(page)).toHaveText("Last week");
@@ -133,12 +133,12 @@ test("a day's W/L column opens that day's first session's recap under the filter
   await lastMonth(page);
   // Day 12 is the only 2–3 day last month: e2e-first-a's 2–2 and e2e-second's loss, both Classic.
   await page.getByRole("link", { name: /: 2 wins, 3 losses\. Open its recap\.$/ }).click();
-  await expect(page).toHaveURL(/\/recap\/e2e-first-a\?filter=classic$/);
+  await expect(page).toHaveURL(/\/recap\/e2e-first-a\?filter=2,11,3,13$/);
   await expect(page.getByRole("img", { name: "2 wins, 2 losses" })).toContainText(/4 matches/i);
 });
 
 test("on all time a month's W/L column opens that month", async ({ page }) => {
-  await page.goto("/trends?kind=all");
+  await page.goto("/trends?kind=all&filter=classic");
   await charted(page);
   const link = page.getByRole("link", { name: /Open that month\.$/ }).first();
   const month = (await link.getAttribute("aria-label"))?.split(":")[0] ?? "";
@@ -157,7 +157,7 @@ test("Clutch: its tiles over last month's Classic matches, and the best comeback
   await expect(clutch.getByText("won 1 of 2 after going 2+ up")).toBeVisible();
   await expect(clutch.getByText("1 won, 0 lost").first()).toBeAttached();
   await clutch.getByRole("link", { name: "Best: won 3–2 from 0–2" }).click();
-  await expect(page).toHaveURL(/\/recap\/e2e-first-a\/match\/e2e-first-a\?filter=classic$/);
+  await expect(page).toHaveURL(/\/recap\/e2e-first-a\/match\/e2e-first-a\?filter=2,11,3,13$/);
 });
 
 test("Demos: below Clutch, how often a demo came just before a goal; hidden for a month without demos", async ({ page }) => {
@@ -182,7 +182,7 @@ test("Demos: below Clutch, how often a demo came just before a goal; hidden for 
 });
 
 test("Tilt: below Clutch, a verdict, both charts with match counts; the seed is too small to judge", async ({ page }) => {
-  await page.goto("/trends?kind=all");
+  await page.goto("/trends?kind=all&filter=classic");
   await loaded(page);
   const tilt = page.getByRole("region", { name: "Tilt" });
   await expect(tilt.getByRole("heading", { level: 3, name: "Tilt" })).toBeVisible();
@@ -200,7 +200,7 @@ test("Tilt: below Clutch, a verdict, both charts with match counts; the seed is 
 });
 
 test("a tile selects the metric in the URL", async ({ page }) => {
-  await page.goto("/trends?kind=all");
+  await page.goto("/trends?kind=all&filter=classic");
   await tiles(page).getByRole("button", { name: /^Saves \/ game/ }).click();
   await expect(page).toHaveURL(/metric=saves/);
   await expect(tiles(page).getByRole("button", { name: /^Saves \/ game/ })).toHaveAttribute("aria-pressed", "true");
@@ -228,7 +228,7 @@ test("last month's tiles carry tier pills against the month before; on a button 
 });
 
 test("all time has nothing earlier: no pill and an empty comparison line", async ({ page }) => {
-  await page.goto("/trends?kind=all");
+  await page.goto("/trends?kind=all&filter=classic");
   await expect(tiles(page).getByRole("button")).toHaveCount(8);
   await expect(tiles(page).locator("[aria-hidden=true][title]")).toHaveCount(0);
   await expect(tiles(page).getByRole("button", { name: /^Win %/ })).not.toHaveAttribute("aria-describedby");
@@ -244,25 +244,21 @@ test("at 320px each tile's pill sits on its border, clear of every word in the t
   expect(clashes.out).toEqual([]);
 });
 
-test("the team-size note: on a per-game line over Doubles and Standard, gone on Win % and on one playlist", async ({ page }) => {
-  const note = page.getByText(/^These matches mix 2v2 and 3v3, which run different per-game numbers/);
+test("the mixing note: with 2v2 and 3v3 in the period, gone on one mode", async ({ page }) => {
+  const note = page.getByText("Mixing 2v2 and 3v3: per-game numbers move with how much of each you played, so trends are less accurate.", { exact: true });
   await lastMonth(page);
   await expect(bigChart(page)).toBeVisible();
-  await expect(note).toHaveCount(0);
-  await tiles(page).getByRole("button", { name: /^Goals \/ game/ }).click();
-  await expect(note).toBeVisible();
-  await page.getByRole("button", { name: "By date" }).click();
   await expect(note).toBeVisible();
   const url = new URL(page.url());
   url.searchParams.set("filter", "11");
   await page.goto(url.toString());
   await loaded(page);
-  await expect(page.getByRole("heading", { level: 3, name: /^Goals \/ game · / })).toBeVisible();
+  await expect(bigChart(page)).toBeVisible();
   await expect(note).toHaveCount(0);
 });
 
 test("the demos tiles: given with the net in its note, taken charts like any metric", async ({ page }) => {
-  await page.goto("/trends?kind=all");
+  await page.goto("/trends?kind=all&filter=classic");
   const taken = tiles(page).getByRole("button", { name: /^Demos taken \/ game/ });
   await expect(tiles(page).getByRole("button", { name: /^Demos \/ game/ })).toContainText(/[+−]?\d+(\.\d+)? net$/);
   await taken.click();
@@ -277,14 +273,14 @@ test("the demos tiles: given with the net in its note, taken charts like any met
 
 test("at 320px the page has no sideways scroll; only the strip scrolls", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
-  await page.goto("/trends?kind=all");
+  await page.goto("/trends?kind=all&filter=classic");
   await loaded(page);
   // A string expression: the root tsconfig has no DOM lib for a page-side function.
   expect(await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")).toBe(0);
 });
 
 test("axe: Trends in every theme has no violations", async ({ page }) => {
-  for (const path of ["/trends", "/trends?kind=all"]) {
+  for (const path of ["/trends?filter=classic", "/trends?kind=all&filter=classic"]) {
     await page.goto(path);
     await loaded(page);
     for (const theme of THEMES) {
@@ -300,7 +296,7 @@ const band = (page: Page) => page.locator("svg[role=img] rect[class*=bandFill]")
 const windowGroup = (page: Page) => page.getByRole("group", { name: "Window" });
 
 test("the chance range: on By match Win % a band, a key entry with its meaning, and the summary; none By date", async ({ page }) => {
-  await page.goto("/trends?kind=all&x=match");
+  await page.goto("/trends?kind=all&x=match&filter=classic");
   await expect(chanceKey(page)).toHaveText(/^chance range \d+–\d+%$/);
   await expect(chanceKey(page)).toHaveAttribute("title", /^Chance range: if these \d+ matches came in a random order, the line would stay between \d+% and \d+% 99 times in 100\. A rise or dip inside it may be chance alone; one past it likely means something changed\.$/);
   await expect(band(page)).toHaveCount(1);
@@ -310,10 +306,10 @@ test("the chance range: on By match Win % a band, a key entry with its meaning, 
   await expect(band(page)).toHaveCount(0);
 });
 
-test("a per-game line gets its range over one team size; over Doubles and Standard the note says why it has none", async ({ page }) => {
-  await page.goto("/trends?kind=all&x=match&metric=goals");
+test("a per-game line gets its range over one team size; over 2v2 and 3v3 a note says why it has none", async ({ page }) => {
+  await page.goto("/trends?kind=all&x=match&metric=goals&filter=classic");
   await expect(page.getByRole("heading", { level: 3, name: /^Goals \/ game · / })).toBeVisible();
-  await expect(page.getByText(/Pick one playlist to compare like with like and to see the line's chance range\.$/)).toBeVisible();
+  await expect(page.getByText("No chance range on this line: it needs one kind and size of match, and these mix 2v2 and 3v3.")).toBeVisible();
   await expect(chanceKey(page)).toHaveCount(0);
   await page.goto("/trends?kind=all&x=match&metric=goals&filter=13");
   await expect(chanceKey(page)).toHaveText(/^chance range \d+(\.\d+)?–\d+(\.\d+)?$/);
@@ -336,7 +332,7 @@ test("switching tiles never shows the last metric's range: it goes, then the new
 test("a failed range request leaves the line without a range and logs a warning", async ({ page }) => {
   const warned = page.waitForEvent("console", (m) => m.type() === "warning" && m.text().includes("[grindlog] trends/range_failed"));
   await page.route("**/api/range?*", (route) => route.fulfill({ status: 500, json: { error: "internal" } }));
-  await page.goto("/trends?kind=all&x=match");
+  await page.goto("/trends?kind=all&x=match&filter=classic");
   await warned;
   await expect(bigChart(page)).toBeVisible();
   await expect(page.getByText(/^each point = your last 20 matches$/)).toBeVisible();
@@ -345,7 +341,7 @@ test("a failed range request leaves the line without a range and logs a warning"
 });
 
 test("the window: Auto shows the window it resolved to; a pick by keyboard redraws, and holds across a reload", async ({ page }) => {
-  await page.goto("/trends?kind=all&x=match");
+  await page.goto("/trends?kind=all&x=match&filter=classic");
   const auto = windowGroup(page).getByRole("button", { name: "Auto (20)" });
   await expect(auto).toHaveAttribute("aria-pressed", "true");
   await expect(bigChart(page)).toHaveText("Win % · rolling 20 matches");
@@ -370,7 +366,7 @@ test("the window: Auto shows the window it resolved to; a pick by keyboard redra
 });
 
 test("a failed window save keeps the stored choice and logs a warning", async ({ page }) => {
-  await page.goto("/trends?kind=all&x=match");
+  await page.goto("/trends?kind=all&x=match&filter=classic");
   await page.route("**/api/settings?*", (route) => (route.request().method() === "POST" ? route.fulfill({ status: 500, json: { error: "internal" } }) : route.continue()));
   const warned = page.waitForEvent("console", (m) => m.type() === "warning" && m.text().includes("[grindlog] trends/window_save_failed"));
   await windowGroup(page).getByRole("button", { name: "30", exact: true }).click();

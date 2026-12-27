@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
 import { BASELINE_MIN_N } from "../../shared/constants";
+import { CLASSIC, CLASSIC_CASUAL, CLASSIC_RANKED } from "../../shared/testing";
+import { picksFilter } from "../../shared/playlist-filter";
 import { createPages } from "../api/pages";
 import { createQueryReader } from "../query/read";
 import { createRecordWriter } from "../records/save";
@@ -72,10 +74,10 @@ describe("remarks store", () => {
     baseline();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i), { events: i === 0 ? { HatTrick: 1 } : {} });
     const later = T0 + 2 * DAY;
-    const first = remarks(later).get("M0", "classic");
+    const first = remarks(later).get("M0", CLASSIC);
     expect(first?.quip).toMatchObject({ trigger: "hat_trick", values: { n: 1 } });
     expect(first?.mood.band).toBe("great");
-    expect(remarks(later + DAY).get("M0", "classic")).toEqual(first);
+    expect(remarks(later + DAY).get("M0", CLASSIC)).toEqual(first);
     expect(picked().map((f) => f.reason)).toEqual(["first"]);
   });
 
@@ -83,11 +85,11 @@ describe("remarks store", () => {
     const { play, remarks, picked } = setup();
     play("M0", slot(0));
     const r = remarks(T0 + DAY);
-    expect(r.get("M0", "classic")).not.toBeNull();
-    expect(r.get("M0", { playlist: 13 })).not.toBeNull();
-    expect(r.get("M0", "classic-casual")).toBeNull();
-    expect(r.get("nope", "classic")).toBeNull();
-    expect(picked().map((f) => f.filter)).toEqual(["classic", "13"]);
+    expect(r.get("M0", CLASSIC)).not.toBeNull();
+    expect(r.get("M0", picksFilter(["13"]))).not.toBeNull();
+    expect(r.get("M0", CLASSIC_CASUAL)).toBeNull();
+    expect(r.get("nope", CLASSIC)).toBeNull();
+    expect(picked().map((f) => f.filter)).toEqual(["2,11,3,13", "13"]);
   });
 
   test("a teammate filter keys its own pick; anyone keeps the playlist filter's key, so older picks still match", () => {
@@ -95,29 +97,29 @@ describe("remarks store", () => {
     baseline();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i));
     const r = remarks(T0 + DAY);
-    storage.tracker.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, quip_trigger, quip_line, picked_at) VALUES ('M0', 'classic', 'great', 'great-1', NULL, NULL, ?)", T0 + DAY);
-    expect(r.get("M0", "classic", "anyone")?.mood.band).toBe("great");
-    expect(r.get("M0", "classic", "solo")).not.toBeNull();
-    expect(r.get("M0", "classic-ranked", { friends: ["Epic|sam|0"] })).toBeNull();
-    expect(picked().map((f) => f.filter)).toEqual(["classic|solo"]);
+    storage.tracker.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, quip_trigger, quip_line, picked_at) VALUES ('M0', '2,11,3,13', 'great', 'great-1', NULL, NULL, ?)", T0 + DAY);
+    expect(r.get("M0", CLASSIC, "anyone")?.mood.band).toBe("great");
+    expect(r.get("M0", CLASSIC, "solo")).not.toBeNull();
+    expect(r.get("M0", CLASSIC_RANKED, { friends: ["Epic|sam|0"] })).toBeNull();
+    expect(picked().map((f) => f.filter)).toEqual(["2,11,3,13|solo"]);
   });
 
   test("a picked account keys its own pick, after the filters; all accounts keeps the old key", () => {
     const { play, remarks, picked, baseline } = setup();
     baseline();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i));
-    storage.tracker.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, quip_trigger, quip_line, picked_at) VALUES ('M0', 'classic', 'great', 'great-1', NULL, NULL, ?)", T0 + DAY);
+    storage.tracker.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, quip_trigger, quip_line, picked_at) VALUES ('M0', '2,11,3,13', 'great', 'great-1', NULL, NULL, ?)", T0 + DAY);
     const mine = remarks(T0 + DAY, cycling(), () => ME);
-    expect(mine.get("M0", "classic")).not.toBeNull();
-    expect(mine.get("M0", "classic", "solo")).not.toBeNull();
-    expect(remarks(T0 + DAY).get("M0", "classic")?.mood.band).toBe("great"); // the stored pick: no new one is logged
-    expect(picked().map((f) => f.filter)).toEqual([`classic|acct:${ME}`, `classic|solo|acct:${ME}`]);
+    expect(mine.get("M0", CLASSIC)).not.toBeNull();
+    expect(mine.get("M0", CLASSIC, "solo")).not.toBeNull();
+    expect(remarks(T0 + DAY).get("M0", CLASSIC)?.mood.band).toBe("great"); // the stored pick: no new one is logged
+    expect(picked().map((f) => f.filter)).toEqual([`2,11,3,13|acct:${ME}`, `2,11,3,13|solo|acct:${ME}`]);
   });
 
   test("a soloqueue night fires its quip once you've played 4 with no friend on your team", () => {
     const { play, remarks, picked } = setup();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i));
-    remarks(T0 + DAY).get("M0", "classic");
+    remarks(T0 + DAY).get("M0", CLASSIC);
     expect(picked()[0]?.fired).toContain("soloqueue");
   });
 
@@ -126,13 +128,13 @@ describe("remarks store", () => {
     play("M0", slot(0));
     play("M1", slot(1), { events: { HatTrick: 1 } });
     const r = remarks(T0 + DAY);
-    const first = r.get("M0", "classic");
-    const rolled = r.reroll("M0", "classic");
+    const first = r.get("M0", CLASSIC);
+    const rolled = r.reroll("M0", CLASSIC);
     expect(rolled?.mood.text).not.toBe(first?.mood.text);
     expect(rolled?.quip?.text).not.toBe(first?.quip?.text);
-    expect(remarks(T0 + 2 * DAY).get("M0", "classic")).toEqual(rolled);
+    expect(remarks(T0 + 2 * DAY).get("M0", CLASSIC)).toEqual(rolled);
     expect(picked().map((f) => f.reason)).toEqual(["first", "reroll"]);
-    expect(r.reroll("nope", "classic")).toBeNull();
+    expect(r.reroll("nope", CLASSIC)).toBeNull();
   });
 
   test("lines shown in the last 10 sessions are avoided, older ones are fair game", () => {
@@ -143,7 +145,7 @@ describe("remarks store", () => {
     shown("S1", "short-4", 101);
     for (let s = 2; s <= 10; s++) shown(`S${String(s)}`, `short-${String((s % 3) + 1)}`, 100 + s);
     play("M0", slot(0));
-    expect(remarks(T0 + DAY, () => 0).get("M0", "classic")?.mood.text).toBe("Blink and you'd miss it.");
+    expect(remarks(T0 + DAY, () => 0).get("M0", CLASSIC)?.mood.text).toBe("Blink and you'd miss it.");
     expect(picked()[0]).toMatchObject({ moodLine: "short-5", poolExhausted: false, recentCount: 4 });
   });
 
@@ -152,10 +154,10 @@ describe("remarks store", () => {
     baseline();
     for (let i = 0; i < 3; i++) play(`M${String(i)}`, slot(i), { events: i === 0 ? { HatTrick: 1 } : {} });
     const live = (n: number) => slot(n) + 6 * MIN;
-    const short = remarks(live(2)).get("M0", "classic");
+    const short = remarks(live(2)).get("M0", CLASSIC);
     expect(short?.mood.band).toBe("short");
     play("M3", slot(3));
-    const full = remarks(live(3)).get("M0", "classic");
+    const full = remarks(live(3)).get("M0", CLASSIC);
     expect(full?.mood.band).toBe("great");
     expect(full?.quip).toEqual(short?.quip);
     const [, refit] = picked();
@@ -167,10 +169,10 @@ describe("remarks store", () => {
     const { play, remarks, picked, baseline } = setup();
     baseline();
     for (let i = 0; i < 2; i++) play(`M${String(i)}`, slot(i));
-    expect(remarks(slot(1) + 6 * MIN).get("M0", "classic")?.mood.band).toBe("short");
+    expect(remarks(slot(1) + 6 * MIN).get("M0", CLASSIC)?.mood.band).toBe("short");
     for (let i = 2; i < 5; i++) play(`M${String(i)}`, slot(i)); // played with the recap closed
-    expect(remarks(T0 + DAY).get("M0", "classic")?.mood.band).toBe("great");
-    expect(remarks(T0 + 2 * DAY).get("M0", "classic")?.mood.band).toBe("great");
+    expect(remarks(T0 + DAY).get("M0", CLASSIC)?.mood.band).toBe("great");
+    expect(remarks(T0 + 2 * DAY).get("M0", CLASSIC)?.mood.band).toBe("great");
     expect(picked().map((f) => f.reason)).toEqual(["first", "refit"]);
   });
 
@@ -178,13 +180,13 @@ describe("remarks store", () => {
     const { play, remarks, picked, logged, baseline } = setup();
     baseline();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i));
-    const live = remarks(slot(3) + 6 * MIN).get("M0", "classic");
+    const live = remarks(slot(3) + 6 * MIN).get("M0", CLASSIC);
     expect(live?.mood.band).toBe("great");
     play("M4", slot(4)); // still great
-    expect(remarks(T0 + DAY).get("M0", "classic")?.mood).toEqual(live?.mood);
-    expect(remarks(T0 + 2 * DAY).get("M0", "classic")?.mood).toEqual(live?.mood);
+    expect(remarks(T0 + DAY).get("M0", CLASSIC)?.mood).toEqual(live?.mood);
+    expect(remarks(T0 + 2 * DAY).get("M0", CLASSIC)?.mood).toEqual(live?.mood);
     expect(picked().map((f) => [f.reason, f.groups])).toEqual([["first", [{ group: "3v3", matches: 4, decided: 4, earlier: BASELINE_MIN_N, earlierDecided: BASELINE_MIN_N, compared: true }]]]);
-    expect(logged("remark_final")).toEqual([{ sessionKey: "M0", filter: "classic", pickedAt: slot(3) + 6 * MIN, endedAt: slot(4) + 5 * MIN, at: T0 + DAY }]);
+    expect(logged("remark_final")).toEqual([{ sessionKey: "M0", filter: "2,11,3,13", pickedAt: slot(3) + 6 * MIN, endedAt: slot(4) + 5 * MIN, at: T0 + DAY }]);
   });
 
   test("a finished session whose band moves on a late import re-picks the mood line and keeps the quip", () => {
@@ -192,15 +194,15 @@ describe("remarks store", () => {
     baseline();
     for (let i = 0; i < 3; i++) play(`M${String(i)}`, slot(i));
     const later = T0 + DAY;
-    const before = remarks(later).get("M0", "classic");
+    const before = remarks(later).get("M0", CLASSIC);
     expect(before?.mood.band).toBe("short");
     expect(before?.quip).toMatchObject({ trigger: "mvp_haul", values: { n: 3 } });
     play("M3", slot(3)); // a late import into the same session: 4–0 is great
-    const after = remarks(later).get("M0", "classic");
+    const after = remarks(later).get("M0", CLASSIC);
     expect(after?.mood.band).toBe("great");
     expect(after?.quip).toEqual({ ...before?.quip, values: { n: 4 } });
     expect(picked()[1]).toMatchObject({ reason: "band_changed", storedBand: "short", band: "great", computedBand: "great", n: 4 });
-    expect(remarks(later + DAY).get("M0", "classic")).toEqual(after);
+    expect(remarks(later + DAY).get("M0", CLASSIC)).toEqual(after);
     expect(picked()).toHaveLength(2);
   });
 
@@ -208,9 +210,9 @@ describe("remarks store", () => {
     const { play, remarks, picked, baseline } = setup();
     baseline();
     for (let i = 0; i < 4; i++) play(`M${String(i)}`, slot(i));
-    expect(remarks(T0 + DAY).get("M0", "classic")?.mood.band).toBe("great");
+    expect(remarks(T0 + DAY).get("M0", CLASSIC)?.mood.band).toBe("great");
     baseline({ wins: BASELINE_MIN_N, from: BASELINE_MIN_N }); // 12–8 in all: 4–0 is now only good (z ≈ 1.55)
-    expect(remarks(T0 + 2 * DAY).get("M0", "classic")?.mood.band).toBe("good");
+    expect(remarks(T0 + 2 * DAY).get("M0", CLASSIC)?.mood.band).toBe("good");
     expect(picked().map((f) => [f.reason, f.storedBand, f.band])).toEqual([["first", undefined, "great"], ["band_changed", "great", "good"]]);
   });
 
@@ -223,12 +225,12 @@ describe("remarks store", () => {
     const later = T0 + DAY;
     const seedSavior = (filter: string) =>
       storage.tracker.run("INSERT INTO remark_picks (session_key, filter, mood_band, mood_line, quip_trigger, quip_line, picked_at) VALUES ('M0', ?, 'great', 'great-1', 'savior', 'savior-2', ?)", filter, later);
-    seedSavior(`classic|with:${SAM}`);
-    seedSavior("classic");
+    seedSavior(`2,11,3,13|with:${SAM}`);
+    seedSavior("2,11,3,13");
     const r = remarks(later);
-    expect(r.get("M0", "classic", { friends: [SAM] })?.quip).toMatchObject({ trigger: "duo_good", values: { friend: "Sammy", w: 4, l: 0 } });
-    expect(r.get("M0", "classic")?.quip?.trigger).toBe("savior");
+    expect(r.get("M0", CLASSIC, { friends: [SAM] })?.quip).toMatchObject({ trigger: "duo_good", values: { friend: "Sammy", w: 4, l: 0 } });
+    expect(r.get("M0", CLASSIC)?.quip?.trigger).toBe("savior");
     expect(picked()).toHaveLength(1);
-    expect(picked()[0]).toMatchObject({ filter: `classic|with:${SAM}`, reason: "kept_changed", pinned: ["duo_good"], trigger: "duo_good" });
+    expect(picked()[0]).toMatchObject({ filter: `2,11,3,13|with:${SAM}`, reason: "kept_changed", pinned: ["duo_good"], trigger: "duo_good" });
   });
 });

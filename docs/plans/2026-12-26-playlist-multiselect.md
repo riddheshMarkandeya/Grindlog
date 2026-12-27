@@ -217,6 +217,21 @@ UI work uses `ui-implementation-guidelines`; each step ends with `independent-re
   mood line is meant to be funny and the card flashy, so some error there is fine. One constant, `COMPARED_MIN_SHARE` in
   `comparison.ts`, replaces `MOOD_MIN_SHARE`.
 
+## Results: step 2 (2026-12-26)
+- Built as planned. Rules: `playlist_filters` v6, `chance_range` v2; `rules-diff` moves no stored match.
+- Found while testing: a second tick made before the page's crossfade had swapped started from the old filters and
+  dropped the first (1 in 16 fast keyboard runs; With had it before this step too). Both lists now show a tick at once
+  (`components/useTicks.ts`), with an e2e test for each that stalls the crossfade.
+- A pick that leaves another ticked mode with matches here stays on the session (picks match any), so ticking a dimmed
+  mode jumps only when nothing else ticked is in it.
+- Closed with it: the BACKLOG Watch item on a stale header chip after saving the Recap default, a setting that's gone.
+- Checked in Chrome on a copy of the installed data: Recap on Everything, dimming, several ticks, an old
+  `?filter=classic` link, a jump by friend, Trends on the most played mode, its note, and the saved picks after a reload.
+  "Never played" doesn't occur in that data; e2e covers it. Logs read: `settings/retired` for a stored `recapFilter`
+  there, `trends/picks_save_failed` in e2e.
+- After the review's fixes: unit tests (2,747 passed, 1 skipped), e2e (227), typecheck and lint pass; `rules-diff` moves
+  no stored match.
+
 ## Review log
 **Step 1, round 1** (2026-12-26): code-review high, arch-reviewer (Opus), security-reviewer (no findings), simplify.
 - [Deferred → BACKLOG] A private match with a substitute counts both players, so a 2v2 reads 3v2 (code-review). No stored
@@ -239,6 +254,37 @@ UI work uses `ui-implementation-guidelines`; each step ends with `independent-re
 
 **Step 1, round 2** (2026-12-26, delta only): correctness-reviewer, arch-reviewer (Sonnet), security-reviewer. No findings but
 one comment to re-wrap [Fixed]. One-size identity again: 657 comparisons, 0 differences. Review closed.
+
+**Step 2, round 1** (2026-12-26): code-review high, arch-reviewer (Opus), security-reviewer (no findings), simplify.
+- [Fixed] On Trends a tick's own save could drop the tick, so a quick second one lost the first (code-review, arch). And Back
+  after a first tick showed the picks just saved, not what Trends had opened on (both). One cause: a URL without modes read
+  the saved picks live. Trends now writes its opening modes into the URL, as Recap does. Both failed in e2e before the fix.
+- [Fixed] With a teammate filter, "has none of these modes" could be said of a session that has them, without that friend
+  (code-review). It then says "has no match under both filters".
+- [Fixed] The index's "more with Sam in other modes" line could no longer show, since the reset always redirects first; it
+  and `latest.withElsewhere` are gone (arch). The session page keeps its line.
+- [Fixed] No test for Trends falling back to Ranked 2v2 on a failed request (arch); added.
+- [Fixed] `playlist_filters` names that fallback; the scope map's index entry says its filters were replaced; two comments, a
+  misleading name, one list formatter defined twice, a squeezed import (arch).
+- [Verified, no fix needed] `stat-honesty` item 7 still says "under Classic" (arch): outside this diff.
+- [Fixed] Simplify: one `toggledKey` and one `NOT_HERE` for both dropdowns; Trends uses `useEverPlayed`; `elsewhere` inlined;
+  Recap's `resetByFilter` removed, as a pick no longer lands on a session that resets the friend.
+- [Deferred → BACKLOG] Simplify: every control should start from the router's live location, not only the dropdowns through
+  `useTicks`. Two different controls within one crossfade would be needed to lose a change. Watch list.
+- [Verified, no fix needed] Simplify: a one-state `useTicks` would show a stale tick after Back, as "everything" is one string;
+  Recap's read of `/api/friends` takes 16 ms at 514 matches, about a session's own 13 ms; the notes' re-filtering while new
+  picks load, `OpenOn`, `PRIVATE_PART` and three one-line tidies stay.
+
+**Step 2, round 2** (2026-12-26, delta only): correctness-reviewer, arch-reviewer (Sonnet), security-reviewer (no findings).
+- [Fixed] The new e2e test for the lost tick on Trends couldn't fail in a full-file run: an earlier test had saved the same
+  picks, so the save changed nothing (correctness). It now saves new ones; run in file order it fails on the old page and
+  passes on the new one.
+- [Verified, no fix needed] When the most played mode can't be fetched, Ranked 2v2 goes into the URL, so a reload keeps it
+  (correctness). The Trends tab opens afresh, and the request is retried before the fallback.
+- [Fixed] One comment and the test counts above (arch).
+
+**Step 2, round 3** (2026-12-26, that test and comment): correctness-reviewer. One nit [Fixed]: the test now requires the save to
+succeed. Review closed.
 
 ## Plan review
 Independent review (plan-reviewer, 2026-12-26): the approach fits, no simpler one found. All 12 findings folded in:

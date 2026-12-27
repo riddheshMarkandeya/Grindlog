@@ -1,8 +1,8 @@
 // The With list's two-friend ticks against the trio seed: Kim and Lee together, Max never with them.
-// Recap greys from the session's matches, Trends from the Friends page's pairs.
+// Recap greys from every match you've played, Trends from the Friends page's pairs.
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { option, options, withButton } from "./dropdown";
+import { option, options, slowCrossfade, withButton } from "./dropdown";
 import { expect, test, waitLive } from "./fixtures";
 
 test.use({ seed: "trio" });
@@ -17,16 +17,16 @@ test.afterEach(({ consoleErrors }) => {
   expect(consoleErrors).toEqual([]);
 });
 
-for (const [where, path, never] of [
-  ["Recap", "/recap/e2e-trio-0?filter=classic", "Not on your team with Kim this session"],
-  ["Trends", "/trends?kind=all", "Not enough matches with Kim on your team"],
+for (const [where, path, never, solo] of [
+  ["Recap", "/recap/e2e-trio-0?filter=classic", "Never on your team with Kim", "SoloqueueNot in this session"],
+  ["Trends", "/trends?kind=all", "Not enough matches with Kim on your team", "Soloqueue"],
 ] as const) {
   test(`${where}: two ticks make a trio, the list stays open, and friends who can't join are greyed with why`, async ({ page }) => {
     const toggles: string[] = [];
     page.on("console", (m) => { if (m.text().includes("[grindlog] with/toggle")) toggles.push(m.text()); });
     await page.goto(path);
     await withButton(page).click();
-    await expect(options(page)).toHaveText(["Anyone", "Soloqueue", "Kim", "Lee", "Max"]);
+    await expect(options(page)).toHaveText(["Anyone", solo, "Kim", "Lee", "Max"]);
 
     await option(page, "Kim").click();
     await expect(page).toHaveURL(new RegExp(`with=${KIM}$`));
@@ -62,6 +62,18 @@ for (const [where, path, never] of [
   });
 }
 
+test("a second friend ticked before the page has caught up with the first makes a pair", async ({ page }) => {
+  await slowCrossfade(page);
+  await page.goto("/recap/e2e-trio-0?filter=classic");
+  await withButton(page).click();
+  await option(page, "Kim").focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect(page).toHaveURL(new RegExp(`with=${KIM}%2C${LEE}$`));
+  await expect(withButton(page)).toHaveText("Kim + Lee");
+});
+
 test("Soloqueue clears the ticks and closes the list; Esc closes it without a change; focus goes back to the button", async ({ page }) => {
   await page.goto(`/trends?kind=all&with=${KIM}%2C${LEE}`);
   await expect(withButton(page)).toHaveText("Kim + Lee");
@@ -91,7 +103,7 @@ test("clicking the With already set is no change: the list closes and the URL (x
   await withButton(page).click();
   await option(page, "Anyone").click();
   await expect(page.getByRole("listbox")).toHaveCount(0);
-  await expect(page).toHaveURL(/\/trends\?kind=all&x=date$/);
+  await expect(page).toHaveURL(/\/trends\?kind=all&filter=[^&]+&x=date$/);
 });
 
 test("Recap while a tick loads: the old With's matches don't grey anyone but the cap, and Share hides", async ({ page }) => {
@@ -115,7 +127,7 @@ test("Recap while a tick loads: the old With's matches don't grey anyone but the
   await expect(withButton(page)).toHaveText("Kim");
   await expect(option(page, "Lee")).not.toHaveAttribute("aria-disabled", "true");
   release();
-  await expect(reason(page, "Max")).toHaveText("Not on your team with Kim this session");
+  await expect(reason(page, "Max")).toHaveText("Never on your team with Kim");
   await page.keyboard.press("Escape");
 
   // From Anyone, Share (which would carry Anyone's stats under "with Kim") hides until Kim's land.

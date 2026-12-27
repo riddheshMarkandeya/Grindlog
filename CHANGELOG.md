@@ -11,6 +11,13 @@ All notable changes to Grindlog are listed here. The format is based on
   keep your choices.
 
 ### Changed
+- The playlist dropdown on Recap and Trends takes any number of modes, from one short list: casual and ranked 1v1, 2v2
+  and 3v3, Honor Duel, Extra modes and private matches. Modes not in the session or period are dimmed.
+- Recap opens on Everything you played, private matches included. Picking a mode or a friend that isn't in the session
+  takes you to the latest session that has them.
+- Trends opens on the modes you last picked, or your most played one at first. A note says when the picked modes mix,
+  since per-game numbers then move with how much of each you played.
+- The two playlist settings are gone, as the pages now remember or don't need them. Old links still work.
 - Settings' startup switch has a plainer name, and Updates says that new versions download by themselves.
 - Recap compares each match with your usual at its own team size, so a night of mostly 3v3 no longer reads as better or
   worse just for the mix. Honor Duel, Extra modes and private matches are compared only with their own kind. A size

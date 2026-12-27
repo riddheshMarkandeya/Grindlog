@@ -9,7 +9,7 @@ import { STOOD_OUT_MAX } from "../../shared/noise";
 import type { MatchClutch } from "../../shared/clutch";
 import type { FlagReason } from "../../shared/flags";
 import type { AggregateWire, MatchDetail, MyMatchWire, SessionDetail } from "../../shared/schemas/responses";
-import { filterValue, inFilter, matchFilter } from "../../shared/playlist-filter";
+import { filterValue, inFilter, matchFilter, pickOf } from "../../shared/playlist-filter";
 import { teammateValue, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
 import { clock, dayLabel, decimal, mmss, netText, plural, SPEED_LABEL, speedIn, type Units, whole } from "./format";
 import { filterLabel } from "./filter-options";
@@ -138,10 +138,14 @@ export function playlistRows(byPlaylist: SessionDetail["byPlaylist"]): PlaylistR
 
 type Shown = readonly { playlistId: number | null }[];
 
+// Extra modes alone. The notes count only its matches: while new picks load, the list is still the last ones'.
+const onlyExtra = (filter: PlaylistFilter) => filterValue(filter) === "extra";
+const isExtra = ({ playlistId }: { playlistId: number | null }) => pickOf(playlistId) === "extra";
+
 /** Under Extra modes, the modes the session mixes (ranked and casual of one mode are one); null for one mode or another pick. */
 export function mixedModesNote(filter: PlaylistFilter, byPlaylist: Shown): string | null {
-  if (filter !== "extra") return null;
-  const modes = [...new Set(byPlaylist.map(({ playlistId }) => playlistInfo(playlistId).name.replace(/^Ranked /, "")))];
+  if (!onlyExtra(filter)) return null;
+  const modes = [...new Set(byPlaylist.filter(isExtra).map(({ playlistId }) => playlistInfo(playlistId).name.replace(/^Ranked /, "")))];
   return modes.length < 2 ? null : `Mixed modes: ${modes.join(", ")}`;
 }
 
@@ -149,7 +153,7 @@ const CASUAL_QUADS = 4;
 
 /** Under Extra modes, why Contribution covers less than the session: only Casual Quads has a team breakdown. */
 export function contributionNote(filter: PlaylistFilter, byPlaylist: Shown): string | null {
-  if (filter !== "extra" || byPlaylist.every(({ playlistId }) => playlistId === CASUAL_QUADS)) return null;
+  if (!onlyExtra(filter) || byPlaylist.filter(isExtra).every(({ playlistId }) => playlistId === CASUAL_QUADS)) return null;
   return "Quads only (other modes have no team breakdown)";
 }
 
@@ -225,17 +229,15 @@ export const isDense = (matches: number): boolean => matches > 24;
 export type RecapView = "overview" | "matches" | { match: string };
 
 /**
- * A session's recap (or the latest one's, for a null key), normally with its filter: the default is a setting, so
- * a URL without one would change meaning when the setting does. A null filter leaves it out on purpose, for links
- * (from Friends) that should open on the Settings default.
+ * A session's recap (or the latest one's, for a null key) with its filters. The playlist filter is always written,
+ * Everything too, so a link names what it shows.
  */
-export function recapPath(key: string | null, filter: PlaylistFilter | null, view: RecapView = "overview", teammate: TeammateFilter = "anyone"): string {
+export function recapPath(key: string | null, filter: PlaylistFilter, view: RecapView = "overview", teammate: TeammateFilter = "anyone"): string {
   const session = key === null ? "/recap" : `/recap/${encodeURIComponent(key)}`;
   const path = key === null || view === "overview" ? session : view === "matches" ? `${session}/matches` : `${session}/match/${encodeURIComponent(view.match)}`;
   const t = teammateValue(teammate);
   // A PrimaryId has bars, so it's encoded.
-  const query = [filter === null ? null : `filter=${filterValue(filter)}`, t === null ? null : `with=${encodeURIComponent(t)}`].filter((q) => q !== null);
-  return query.length ? `${path}?${query.join("&")}` : path;
+  return `${path}?filter=${filterValue(filter)}${t === null ? "" : `&with=${encodeURIComponent(t)}`}`;
 }
 
 export interface NotInViewFix {
@@ -259,12 +261,12 @@ export function notInViewFix(match: { playlistId: number | null; friends: readon
   const holdsWith = withTeammate(match.friends, teammate);
   if (holdsWith) return holdsFilter ? null : { kind: "filter", filter: own, teammate, label: `Show it under ${filterLabel(own)}` };
   if (holdsFilter) return { kind: "teammate", filter, teammate: "anyone", label: "Show it with no teammate filter" };
-  return { kind: "both", filter: own, teammate: "anyone", label: "Show it with no filters" };
+  return { kind: "both", filter: "everything", teammate: "anyone", label: "Show it with no filters" };
 }
 
-/** What counts toward stats: Settings' help line under the playlist rows, and the hidden tag's tooltip. */
+/** What counts toward stats: the hidden tag's tooltip. */
 export const WHAT_COUNTS =
-  "Stats count Classic, Duel (1v1) and Extra modes. Limited-time modes, tournaments and unknown playlists stay in a session's match list, marked, and count toward nothing.";
+  "Stats count casual and ranked matches, Honor Duel, Extra modes and private matches. Limited-time modes, tournaments and unknown playlists stay in a session's match list, marked, and count toward nothing.";
 
 /** A session's counted and uncounted matches in start order; counted ones are numbered 1…k, uncounted ones get null. */
 export function sessionRows({ matches, uncounted }: Pick<SessionDetail, "matches" | "uncounted">): { m: MyMatchWire; n: number | null }[] {
@@ -295,15 +297,18 @@ export function hiddenOnlyText({ day, matches }: { day: string; matches: number 
   return `${what} ${matches === 1 ? "was in a mode that doesn't" : "were all in modes that don't"} count toward stats`;
 }
 
-/** The line under the filter bar: matches with the teammate filter's friends that Friends counts but this pick doesn't. */
-export function withElsewhereText(label: string, who: string, n: number, inSession: boolean): string {
-  return `Showing ${label}: ${whole(n)} more with ${who}${inSession ? " this session" : ""} in other modes`;
+/** The line under the filter bar: the session's matches with the teammate filter's friends that Friends counts but this pick doesn't. */
+export function withElsewhereText(label: string, who: string, n: number): string {
+  return `Showing ${label}: ${whole(n)} more with ${who} this session in other modes`;
 }
 
-/** The line pointing to a newer session under another pick, naming the pick as the dropdown will after the click. */
-export function newerSessionText(newer: { day: string; matches: number; filter: PlaylistFilter }, todayDay: string): string {
+/**
+ * The line pointing to a newer session the filters leave out; it opens under Everything. With a teammate filter the
+ * session may well have the picked modes, just not in a match that fits both.
+ */
+export function newerSessionText(newer: { day: string; matches: number }, todayDay: string, withTeammates: boolean): string {
   const when = newer.day === todayDay ? "today" : dayLabel(newer.day);
-  return `A newer session (${when}, ${plural(newer.matches, "match", "matches")}) is under ${filterLabel(newer.filter)}`;
+  return `A newer session (${when}, ${plural(newer.matches, "match", "matches")}) has ${withTeammates ? "no match under both filters" : "none of these modes"}`;
 }
 
 const counted = (r: "win" | "loss") => `counted as a ${r}`;
@@ -410,10 +415,8 @@ export function scoreboardTeams(players: readonly MatchPlayer[], myTeam: number 
 }
 
 /**
- * Whether Recap keeps showing the previous session detail while the next one loads: only when the With
- * filter alone changed (same session, same playlist), so the open With list survives a tick. Keys are
- * `["session", key, filter, with]`: With is last, and everything before it must match.
+ * Whether Recap keeps showing the previous session detail while the next one loads: only while it's the same session
+ * under other filters, so an open filter list survives a tick. Keys are `["session", key, filter, with]`.
  */
-export function keepDetailWhileWithChanges(prev: readonly unknown[] | undefined, next: readonly unknown[]): boolean {
-  return prev?.length === next.length && next.slice(0, -1).every((part, i) => part === prev[i]);
-}
+export const keepDetailInSession = (prev: readonly unknown[] | undefined, next: readonly unknown[]): boolean =>
+  prev?.[0] === next[0] && prev?.[1] === next[1];

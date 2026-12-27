@@ -1,25 +1,61 @@
-// The playlist dropdown, the same on Recap and Trends: only what was played, no counts. The
-// filter lives in the query string as its API value.
-import { playlistInfo, type PlaylistScope } from "../../shared/playlists";
-import { filterValue, type NamedFilter, type PlaylistFilter } from "../../shared/playlist-filter";
+// The playlist and teammate dropdowns' rules, the same on Recap and Trends but for Everything, which only Recap has.
+// The filters live in the query string as their API values.
+import { inFilter, MODES, picksFilter, picksOf, pickOf, type ModePick, type PlaylistFilter } from "../../shared/playlist-filter";
 import { filterParam, teammateParam } from "../../shared/schemas/params";
-import { pairKey, type TeammateFilter } from "../../shared/teammate-filter";
+import { pairKey, withTeammate, type TeammateFilter } from "../../shared/teammate-filter";
 
-export interface FilterOption {
-  value: string;
-  label: string;
-}
-export interface FilterGroup {
-  /** The optgroup's label; null for the top entry. */
-  label: string | null;
-  options: FilterOption[];
-}
-
-/** The filter a query value names; left out is the fallback (the page's default), a bad value is the fallback and `bad`. */
-export function parseFilter(value: string | null, fallback: PlaylistFilter = "classic"): { filter: PlaylistFilter; bad: boolean } {
+/** The filter a query value names; left out is the fallback (the page's own), a bad value is the fallback and `bad`. */
+export function parseFilter(value: string | null, fallback: PlaylistFilter): { filter: PlaylistFilter; bad: boolean } {
   if (value === null) return { filter: fallback, bad: false };
   const parsed = filterParam.safeParse(value);
   return parsed.success ? { filter: parsed.data, bad: false } : { filter: fallback, bad: true };
+}
+
+export type FilterPage = "recap" | "trends";
+
+/** What a dimmed choice says to a screen reader. */
+export const NOT_HERE: Readonly<Record<FilterPage, string>> = { recap: "Not in this session", trends: "Not in this period" };
+
+/** The filter after ticking or unticking a mode. The last untick is Everything on Recap; Trends has none, so there it changes nothing. */
+export function togglePick(value: PlaylistFilter, pick: ModePick, page: FilterPage): PlaylistFilter {
+  const picks = picksOf(value);
+  const next = picksFilter(picks.includes(pick) ? picks.filter((p) => p !== pick) : [...picks, pick]);
+  return next === "everything" && page === "trends" ? value : next;
+}
+
+/** A match of yours as the filters see it. */
+interface FilteredMatch { playlistId: number | null; friends: readonly string[] }
+
+/** Whether any of these matches is under both filters: whether a session still shows something after a pick. */
+export const holds = (played: readonly FilteredMatch[], filter: PlaylistFilter, teammate: TeammateFilter): boolean =>
+  played.some((m) => inFilter(m.playlistId, filter) && withTeammate(m.friends, teammate));
+
+export interface ModeChoice {
+  pick: ModePick;
+  label: string;
+  /** Nothing of it here (the session or period shown); it can still be ticked. */
+  dimmed: boolean;
+  /** Never played at all, so it can't be ticked. */
+  never: boolean;
+}
+
+/**
+ * Every mode, in one order whatever was played. `ever` is every playlist you've played (undefined while it loads:
+ * nothing is ruled out). A ticked mode is never ruled out, so it can be unticked.
+ */
+export function modeChoices(value: PlaylistFilter, ever: readonly number[] | undefined, here: (pick: ModePick) => boolean): ModeChoice[] {
+  const played = new Set(ever?.map(pickOf));
+  const ticked = picksOf(value);
+  return MODES.map(({ pick, label }) => ({ pick, label, dimmed: !here(pick), never: ever !== undefined && !played.has(pick) && !ticked.includes(pick) }));
+}
+
+/** Which of the two filters a jump to another session keeps when no session fits both: the one just used. */
+export type Keep = "filter" | "with";
+
+/** The filters to try when no session fits both, and which one gave way; null when only one is set, so nothing can. */
+export function noSessionReset(filter: PlaylistFilter, teammate: TeammateFilter, keep: Keep | undefined): { filter: PlaylistFilter; teammate: TeammateFilter; reset: Keep } | null {
+  if (teammate === "anyone") return null;
+  return filter === "everything" || keep === "filter" ? { filter, teammate: "anyone", reset: "with" } : { filter: "everything", teammate, reset: "filter" };
 }
 
 /** The teammate filter `?with=` names; left out is anyone, a bad value is anyone and `bad`. */
@@ -71,14 +107,17 @@ export interface FriendChoice {
   disabled: boolean;
   /** Why it's greyed, shown under the name; null when it can be ticked. */
   reason: string | null;
+  /** Ticking them would show nothing here (the session shown); they can still be ticked. */
+  dimmed: boolean;
 }
 
 /**
  * The friends in the With list, ticked or greyed. A third friend is greyed once two are ticked; with
  * one ticked, a friend never on your team alongside them is. A ticked friend never is, so it can be
- * unticked. Trends' pairs are thresholded, so its wording doesn't claim "never".
+ * unticked. Trends' pairs are thresholded, so its wording doesn't claim "never". `shows` says whether the page would
+ * have a match under a teammate filter.
  */
-export function friendChoices(value: TeammateFilter, friends: readonly { id: string; name: string }[], together: Together, page: "trends" | "recap"): FriendChoice[] {
+export function friendChoices(value: TeammateFilter, friends: readonly { id: string; name: string }[], together: Together, page: FilterPage, shows: (t: TeammateFilter) => boolean = () => true): FriendChoice[] {
   const t = ticked(value);
   const one = t.length === 1 ? t[0] : undefined;
   const first = one === undefined ? null : { id: one, name: friends.find((f) => f.id === one)?.name ?? "them" };
@@ -87,25 +126,17 @@ export function friendChoices(value: TeammateFilter, friends: readonly { id: str
     let reason: string | null = null;
     if (!checked && t.length >= 2) reason = "Two friends at most";
     else if (!checked && first !== null && !together(first.id, id)) {
-      reason = page === "trends" ? `Not enough matches with ${first.name} on your team` : `Not on your team with ${first.name} this session`;
+      reason = page === "trends" ? `Not enough matches with ${first.name} on your team` : `Never on your team with ${first.name}`;
     }
-    return { id, name, disabled: reason !== null, reason };
+    return { id, name, disabled: reason !== null, reason, dimmed: !shows(checked ? value : toggleFriend(value, id)) };
   });
 }
 
-/** Trends: together when the Friends page lists the pair. While the pairs load (undefined), nobody is ruled out. */
-export function pairsTogether(named: readonly { pair: { ids: readonly string[] } }[] | undefined): Together {
-  if (named === undefined) return () => true;
-  // A pair's ids come in key order, so one string per pair.
-  const pairs = new Set(named.map((n) => n.pair.ids.join(",")));
+/** Together when the pair is one of these, each with its ids in key order. While they load (undefined), nobody is ruled out. */
+export function pairsTogether(listed: readonly (readonly string[])[] | undefined): Together {
+  if (listed === undefined) return () => true;
+  const pairs = new Set(listed.map((ids) => ids.join(",")));
   return (a, b) => pairs.has(pairKey(a, b).join(","));
-}
-
-/** Recap: together when one of the shown matches had both on your team. While they're the previous
- *  With's (undefined: placeholder data), nobody is ruled out. */
-export function togetherInMatches(matches: readonly { friends: readonly string[] }[] | undefined): Together {
-  if (matches === undefined) return () => true;
-  return (a, b) => matches.some((m) => m.friends.includes(a) && m.friends.includes(b));
 }
 
 /** The closed With button's text. A friend not offered is left out: the filter is about to reset to Anyone. */
@@ -116,57 +147,11 @@ export function teammateLabel(value: TeammateFilter, friends: readonly { id: str
   return names.length === 0 ? "Anyone" : names.join(" + ");
 }
 
-const LABELS = {
-  classic: "Classic (2v2, 3v3)",
-  duel: "Duel (1v1)",
-  extra: "Extra modes",
-  "classic-ranked": "Classic ranked",
-  "classic-casual": "Classic casual",
-  private: "Private matches",
-} satisfies Record<NamedFilter, string>;
-
-/** A filter's name where no dropdown is beside it to explain it. */
+/** A filter's name, on the closed dropdown and where no dropdown is beside it: up to two modes, or the first and how many more. */
 export function filterLabel(filter: PlaylistFilter): string {
-  return typeof filter === "object" ? playlistInfo(filter.playlist).name : LABELS[filter];
-}
-
-interface Candidate {
-  option: FilterOption;
-  /** Whether it shows on its own merits; the selected value shows regardless. */
-  shows: boolean;
-}
-
-const entry = (f: NamedFilter, shows: boolean): Candidate => ({ option: { value: f, label: LABELS[f] }, shows });
-const rankedFirst = (a: number, b: number) => Number(playlistInfo(b).ranked) - Number(playlistInfo(a).ranked) || a - b;
-
-/**
- * The dropdown: Classic always, then Duel (1v1) and Extra modes when played, then sections of singles.
- * An entry is left out when it would pick the same matches as the one above it (one playlist in a section,
- * one side of Classic), unless it's the selected value, which always shows in its own place. Private is one
- * entry; offline playlists show singly, with no entry.
- */
-export function filterOptions(present: readonly number[], selected: PlaylistFilter): FilterGroup[] {
-  const value = filterValue(selected);
-  const played = (scope: PlaylistScope) => present.filter((id) => playlistInfo(id).scope === scope);
-  // A selected single joins its section's list, so it sits in its usual order.
-  const listed = (scope: PlaylistScope) => {
-    const ids = new Set(played(scope));
-    if (typeof selected === "object" && playlistInfo(selected.playlist).scope === scope) ids.add(selected.playlist);
-    return [...ids].sort(rankedFirst);
-  };
-  const singles = (scope: PlaylistScope, shows: boolean): Candidate[] =>
-    listed(scope).map((id) => ({ option: { value: String(id), label: playlistInfo(id).name }, shows }));
-  const classic = played("classic");
-  const bothSides = classic.some((id) => playlistInfo(id).ranked) && classic.some((id) => !playlistInfo(id).ranked);
-  const sections: { label: string | null; candidates: Candidate[] }[] = [
-    { label: null, candidates: [entry("classic", true), entry("duel", played("duel").length > 0), entry("extra", played("extra").length > 0)] },
-    { label: "Classic", candidates: [entry("classic-ranked", bothSides), entry("classic-casual", bothSides), ...singles("classic", classic.length > 1)] },
-    { label: "Duel", candidates: singles("duel", played("duel").length > 1) },
-    { label: "Extra", candidates: singles("extra", played("extra").length > 1) },
-    { label: "Private", candidates: [entry("private", played("private").length > 0), ...singles("private", false)] },
-    { label: "Offline", candidates: singles("offline", true) },
-  ];
-  return sections
-    .map(({ label, candidates }) => ({ label, options: candidates.filter((c) => c.shows || c.option.value === value).map((c) => c.option) }))
-    .filter((g) => g.options.length > 0);
+  const picks = picksOf(filter);
+  const [first, second, ...more] = MODES.filter((m) => picks.includes(m.pick)).map((m) => m.label);
+  if (first === undefined) return "Everything";
+  if (second === undefined) return first;
+  return more.length ? `${first} + ${String(more.length + 1)} more` : `${first} + ${second}`;
 }

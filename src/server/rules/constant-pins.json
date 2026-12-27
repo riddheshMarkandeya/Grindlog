@@ -205,7 +205,7 @@
     }
   },
   "chance_range": {
-    "version": 1,
+    "version": 2,
     "constants": {
       "RANGE_SHUFFLES": 1000,
       "RANGE_COVERAGE": 0.99,

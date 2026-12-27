@@ -31,8 +31,8 @@ test("the card opens on the session with its name, record and tiles, fits, and p
   const dialog = shareDialog(page);
   await expect(dialog.getByRole("img", { name: "1 win, 0 losses" })).toBeVisible();
   await expect(dialog.locator("[data-part=name]")).toHaveText("Epic|me|0");
-  // Every playlist pick is a slice, the default included, so the card names it.
-  await expect(dialog.locator("[data-part=filter]")).toHaveText("Classic (2v2, 3v3)");
+  // The playlist filter is always named, the default included, so a friend can tell what was counted.
+  await expect(dialog.locator("[data-part=filter]")).toHaveText("Everything");
   // The seed's player hit the woodwork and scored no aerial goal: crossbar hits fill the 8th tile.
   await expect(dialog.locator("[data-tile]")).toHaveCount(8);
   await expect(dialog.locator("[data-tile=woodwork]")).toContainText("Crossbar hits");
@@ -64,11 +64,11 @@ test("Download saves a 1080×1440 PNG named for the session's start and filter",
   expect(await filterLines(page)).toBe(1);
   // No fill: small caps from CSS while the text stays as written.
   const label = shareDialog(page).locator("[data-part=filter]");
-  await expect(label).toHaveText("Ranked Standard");
+  await expect(label).toHaveText("Ranked 3v3");
   await expect(label).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(label).toHaveCSS("text-transform", "uppercase");
   const [download] = await Promise.all([page.waitForEvent("download"), shareDialog(page).getByRole("button", { name: "Download PNG" }).click()]);
-  expect(download.suggestedFilename()).toMatch(/^rl-session-\d{4}-\d{2}-\d{2}-\d{4}-ranked-standard\.png$/);
+  expect(download.suggestedFilename()).toMatch(/^rl-session-\d{4}-\d{2}-\d{2}-\d{4}-ranked-3v3\.png$/);
   const png = readFileSync(await download.path());
   expect(png.subarray(1, 4).toString("latin1")).toBe("PNG");
   // IHDR's width and height, big-endian, right after the chunk's type.
@@ -126,14 +126,14 @@ test("without the remarks the card still opens, leaves the mood out, and warns",
 test("the label follows the filter; Escape or the backdrop closes the card, and focus returns to Share", async ({ page }) => {
   await page.goto("/recap/e2e-seed-won?filter=classic-ranked");
   await openCard(page);
-  await expect(shareDialog(page).locator("[data-part=filter]")).toHaveText("Classic ranked");
+  await expect(shareDialog(page).locator("[data-part=filter]")).toHaveText("Ranked 2v2 + Ranked 3v3");
   await page.keyboard.press("Escape");
   await expect(shareDialog(page)).toBeHidden();
   await expect(shareButton(page)).toBeFocused();
 
   await page.goto("/recap/e2e-seed-won?filter=13");
   await openCard(page);
-  await expect(shareDialog(page).locator("[data-part=filter]")).toHaveText("Ranked Standard");
+  await expect(shareDialog(page).locator("[data-part=filter]")).toHaveText("Ranked 3v3");
   await page.mouse.click(5, 5);
   await expect(shareDialog(page)).toBeHidden();
 });

@@ -67,7 +67,7 @@ export function Bug({ friends, view }: { friends: readonly Who[]; view: View }) 
       </p>
       <p className={styles.private}>
         {friends.length > 1 && "Counts only matches where both were on your team, or both on the other. "}
-        Private matches count here; Recap and Trends leave them out unless filtered to Private.
+        Private matches count here and on Recap; Trends counts them only when you pick them.
       </p>
     </>
   );
@@ -86,7 +86,7 @@ export function Zones({ friends, view }: { friends: readonly Who[]; view: View }
           <>
             <WithZone side={view.with} friends={friends} copy={copy} />
             <div className={styles.links}>
-              <Link to={recapPath(null, null, "overview", teammate)}>Matches with {copy.who} →</Link>
+              <Link to={recapPath(null, "everything", "overview", teammate)}>Matches with {copy.who} →</Link>
               <Link to={`/trends?with=${encodeURIComponent(teammateValue(teammate) ?? "")}`}>Trends with {copy.who} →</Link>
             </div>
           </>

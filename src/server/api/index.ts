@@ -179,8 +179,8 @@ export function createApi({ tracker, reader, status, staticDir, logger, now = Da
     {
       method: "GET",
       path: "/api/sessions/current",
-      // No params: the chip follows the Recap default from Settings, so a leftover filter= or with= is ignored.
-      handler: () => ok(currentResponse, pages.current(settings.get().recapFilter)),
+      // No params: the chip counts what Recap opens on, so a leftover filter= or with= is ignored.
+      handler: () => ok(currentResponse, pages.current("everything")),
     },
     {
       method: "GET",

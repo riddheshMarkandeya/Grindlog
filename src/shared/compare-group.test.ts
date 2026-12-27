@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { compareGroup } from "./compare-group";
+import { compareGroup, mixParts } from "./compare-group";
 
 describe("compareGroup", () => {
   test("casual and ranked of one size are one group", () => {
@@ -24,5 +24,21 @@ describe("compareGroup", () => {
     expect(compareGroup(6, undefined)).toBeNull();
     expect(compareGroup(8, undefined)).toBeNull();
     expect(compareGroup(null, undefined)).toBeNull();
+  });
+});
+
+describe("mixParts", () => {
+  test.each([
+    ["casual and ranked of one size", [2, 11], ["2v2"]],
+    ["the retired ranked 3v3 with the others", [3, 12, 13], ["3v3"]],
+    ["two sizes, smallest first", [13, 2], ["2v2", "3v3"]],
+    ["1v1 and Honor Duel", [53, 10], ["1v1", "Honor Duel"]],
+    ["2v2 and Hoops", [17, 11], ["2v2", "Extra 2v2"]],
+    ["2v2 and private", [6, 11], ["2v2", "private matches"]],
+    ["both private playlists are one part", [6, 26], ["private matches"]],
+    ["everything, extra after the standard sizes", [6, 4, 17, 13, 53, 2, 1], ["1v1", "Honor Duel", "2v2", "3v3", "Extra 2v2", "Extra 4v4", "private matches"]],
+    ["nothing", [], []],
+  ])("%s", (_, ids, parts) => {
+    expect(mixParts(ids)).toEqual(parts);
   });
 });

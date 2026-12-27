@@ -1,4 +1,6 @@
 import { describe, expect, test } from "vitest";
+import { picksFilter } from "../../shared/playlist-filter";
+import { CLASSIC, CLASSIC_CASUAL, CLASSIC_RANKED } from "../../shared/testing";
 import type { Season } from "../../shared/periods";
 import type { TrendStats } from "../../shared/trends";
 import { pillTone } from "./tiers";
@@ -8,6 +10,7 @@ import {
   metricJudged,
   metricNote,
   metricValue,
+  mixNote,
   parseTrends,
   patchTrends,
   periodTitle,
@@ -29,11 +32,11 @@ const seasons: Season[] = [
 ];
 const TODAY = "2026-10-27"; // a Tuesday
 
-const parse = (q: string) => parseTrends(new URLSearchParams(q), "classic-ranked");
+const parse = (q: string) => parseTrends(new URLSearchParams(q), CLASSIC_RANKED);
 
 describe("the URL", () => {
   test("left out: last 30 days, the page default filter, win %, the strip on the period's year", () => {
-    expect(parse("")).toEqual({ state: { spec: { kind: "last30" }, filter: "classic-ranked", teammate: "anyone", metric: "win", year: null, x: "auto" }, bad: [] });
+    expect(parse("")).toEqual({ state: { spec: { kind: "last30" }, filter: CLASSIC_RANKED, teammate: "anyone", metric: "win", year: null, x: "auto" }, bad: [] });
   });
 
   test("a week is stored as its Monday and a month as its 1st", () => {
@@ -44,7 +47,7 @@ describe("the URL", () => {
 
   test("bad values fall back to the default, each named once", () => {
     const { state, bad } = parse("kind=year&day=2026-01-01&filter=nope&with=nobody&metric=boost&year=26&x=time");
-    expect(state).toEqual({ spec: { kind: "last30" }, filter: "classic-ranked", teammate: "anyone", metric: "win", year: null, x: "auto" });
+    expect(state).toEqual({ spec: { kind: "last30" }, filter: CLASSIC_RANKED, teammate: "anyone", metric: "win", year: null, x: "auto" });
     expect(bad).toEqual(["kind", "filter", "with", "metric", "year", "x"]);
     expect(parse("kind=week&day=2026-02-30").bad).toEqual(["kind"]);
     expect(parse("x=auto").bad).toEqual([]);
@@ -52,28 +55,34 @@ describe("the URL", () => {
 
   test("a hidden playlist is a bad filter: the default stands in", () => {
     const { state, bad } = parse("filter=65");
-    expect(state.filter).toBe("classic-ranked");
+    expect(state.filter).toBe(CLASSIC_RANKED);
+    expect(bad).toEqual(["filter"]);
+  });
+
+  test("everything isn't a Trends filter: the default stands in, named as bad", () => {
+    const { state, bad } = parse("filter=everything");
+    expect(state.filter).toBe(CLASSIC_RANKED);
     expect(bad).toEqual(["filter"]);
   });
 
   test("round trip, defaults left out", () => {
-    const state: TrendsState = { spec: { kind: "week", day: "2026-10-26" }, filter: { playlist: 13 }, teammate: { friends: ["Epic|sam|0"] }, metric: "saves", year: 2025, x: "match" };
+    const state: TrendsState = { spec: { kind: "week", day: "2026-10-26" }, filter: picksFilter(["13"]), teammate: { friends: ["Epic|sam|0"] }, metric: "saves", year: 2025, x: "match" };
     expect(trendsPath(state)).toBe("/trends?kind=week&day=2026-10-26&filter=13&with=Epic%7Csam%7C0&metric=saves&year=2025&x=match");
     expect(parse(trendsPath(state).slice("/trends?".length)).state).toEqual(state);
     expect(parse("with=solo").state.teammate).toBe("solo");
-    expect(trendsPath({ spec: { kind: "last30" }, filter: "classic-ranked", teammate: "anyone", metric: "win", year: null, x: "auto" })).toBe("/trends?filter=classic-ranked");
-    expect(trendsPath({ spec: { kind: "season", id: 3 }, filter: "classic", teammate: "anyone", metric: "win", year: null, x: "date" })).toBe("/trends?kind=season&season=3&filter=classic&x=date");
+    expect(trendsPath({ spec: { kind: "last30" }, filter: CLASSIC_RANKED, teammate: "anyone", metric: "win", year: null, x: "auto" })).toBe("/trends?filter=11%2C13");
+    expect(trendsPath({ spec: { kind: "season", id: 3 }, filter: CLASSIC, teammate: "anyone", metric: "win", year: null, x: "date" })).toBe("/trends?kind=season&season=3&filter=2%2C11%2C3%2C13&x=date");
   });
 
   test("a teammate change puts the x axis back on auto too", () => {
-    const state: TrendsState = { spec: { kind: "last30" }, filter: "classic-ranked", teammate: "anyone", metric: "win", year: 2025, x: "date" };
+    const state: TrendsState = { spec: { kind: "last30" }, filter: CLASSIC_RANKED, teammate: "anyone", metric: "win", year: 2025, x: "date" };
     expect(patchTrends(state, { teammate: "solo" })).toMatchObject({ teammate: "solo", x: "auto" });
   });
 
   test("a period or filter change puts the x axis back on auto; a metric or year change keeps it", () => {
-    const state: TrendsState = { spec: { kind: "last30" }, filter: "classic-ranked", teammate: "anyone", metric: "win", year: 2025, x: "date" };
+    const state: TrendsState = { spec: { kind: "last30" }, filter: CLASSIC_RANKED, teammate: "anyone", metric: "win", year: 2025, x: "date" };
     expect(patchTrends(state, { spec: { kind: "all" }, year: null })).toMatchObject({ spec: { kind: "all" }, year: null, x: "auto" });
-    expect(patchTrends(state, { filter: "classic-casual" }).x).toBe("auto");
+    expect(patchTrends(state, { filter: CLASSIC_CASUAL }).x).toBe("auto");
     expect(patchTrends(state, { metric: "saves" })).toEqual({ ...state, metric: "saves" });
     expect(patchTrends(state, { year: 2026 }).x).toBe("date");
     expect(patchTrends({ ...state, x: "auto" }, { x: "match" }).x).toBe("match");
@@ -282,5 +291,14 @@ describe("metricJudged: each tile against the previous period on the noise tiers
     expect(metricJudged("win", cur, agg({ matches: 0, wins: null, losses: null }))).toBeNull();
     expect(metricJudged("goals", agg({ matches: 0, perGame: { goals: null, assists: null, saves: null, shots: null, demos: null, score: null } }), prev)).toBeNull();
     expect(metricJudged("demosTaken", agg({ matches: 12 }), prev)).toBeNull();
+  });
+});
+
+describe("mixNote", () => {
+  test("names what's mixed; none for one kind and size", () => {
+    expect(mixNote([13, 11])).toBe("Mixing 2v2 and 3v3: per-game numbers move with how much of each you played, so trends are less accurate.");
+    expect(mixNote([6, 11, 13])).toMatch(/^Mixing 2v2, 3v3 and private matches: /);
+    expect(mixNote([2, 11])).toBeNull();
+    expect(mixNote([])).toBeNull();
   });
 });

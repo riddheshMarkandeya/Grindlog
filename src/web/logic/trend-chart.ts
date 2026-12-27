@@ -2,12 +2,12 @@
 // bucket, or By match as a rolling average) and the W/L bars with where each bucket opens. Both are
 // laid out at the measured pixel width, so axis text keeps its size on a phone.
 import { dayOf, dayStart, monthOf, type Season } from "../../shared/periods";
-import { teamSizesOf } from "../../shared/playlists";
+import { mixParts } from "../../shared/compare-group";
 import type { PeriodView, RangeView } from "../../shared/schemas/responses";
-import { isRateMetric, RANGE_COVERAGE, type BucketKind } from "../../shared/trends";
+import { isRateMetric, RANGE_COVERAGE, rangeShown, type BucketKind } from "../../shared/trends";
 import { dayLabel, monthLabel, plural, shortDayLabel, shortMonthLabel } from "./format";
 import { recapPath } from "./recap";
-import { formatMetric, metricMatches, metricValue, patchTrends, polyline, rawValue, trendsPath, type MetricId, type TrendsState, type XAsk, type XMode } from "./trends";
+import { AND, formatMetric, metricMatches, metricValue, patchTrends, polyline, rawValue, trendsPath, type MetricId, type TrendsState, type XAsk, type XMode } from "./trends";
 
 /** Under this many matches a bucket's value swings on one game, so its chart dot is hollow. */
 export const FEW = 3;
@@ -333,20 +333,12 @@ export function wlLabel(b: ViewBucket, kind: BucketKind, locale?: string): strin
   return `${wlRecord(b, kind, locale)}. ${kind === "day" ? "Open its recap." : `Open that ${kind}.`}`;
 }
 
-const AND = new Intl.ListFormat("en-GB", { type: "conjunction" });
-
 /**
- * The per-game line's caveat when its matches mix team sizes (Doubles with Standard, or Quads with Snow Day under
- * Extra): those run different per-game numbers, so the mix moves the line as much as form does. None on a rate.
- * It sees only the period's matches: a By match window reaching back before the period into another size goes
- * unnoted, a rare gap on at most a window's tail.
+ * Why a By match line on a per-game metric has no chance range: its matches mix kinds or sizes, or are private, whose
+ * size isn't known here. Null where the range shows, or with no matches.
  */
-export function teamSizeNote(metric: MetricId, playlistIds: readonly number[], mode: XMode = "date"): string | null {
-  if (isRateMetric(metric)) return null;
-  const sizes = teamSizesOf(playlistIds);
-  if (sizes.length < 2) return null;
-  const mix = AND.format(sizes.map((s) => `${String(s)}v${String(s)}`));
-  // By match is where the chance range would draw, and it doesn't on a mix (rangeShown), so the note says why.
-  const pick = mode === "match" ? "Pick one playlist to compare like with like and to see the line's chance range." : "Pick one playlist to compare like with like.";
-  return `These matches mix ${mix}, which run different per-game numbers, so the mix moves this line as well as your form. ${pick}`;
+export function noRangeNote(metric: MetricId, playlistIds: readonly number[]): string | null {
+  const parts = mixParts(playlistIds);
+  if (!parts.length || rangeShown(metric, playlistIds)) return null;
+  return `No chance range on this line: ${parts.length > 1 ? `it needs one kind and size of match, and these mix ${AND.format(parts)}` : "private matches have no fixed team size"}.`;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { DEFAULT_SETTINGS, OUTSIDE_SETTINGS, pageFilter, SETTINGS_SECTIONS, settingsPatch, settingsSchema, windowParam } from "./settings";
+import { DEFAULT_SETTINGS, OUTSIDE_SETTINGS, picksParam, SETTINGS_SECTIONS, settingsPatch, settingsSchema, windowParam } from "./settings";
 
 describe("settings", () => {
   test("the defaults are a valid settings object, and every key is in one section or set outside the Settings page", () => {
@@ -8,14 +8,13 @@ describe("settings", () => {
     expect(keys).toEqual(Object.keys(DEFAULT_SETTINGS).sort());
   });
 
-  test("the defaults: carbon, 24h, km/h, recap, Classic on both pages, Auto window, remarks and mood on, seasons automatic, all accounts", () => {
+  test("the defaults: carbon, 24h, km/h, recap, no saved Trends picks, Auto window, remarks and mood on, seasons automatic, all accounts", () => {
     expect(DEFAULT_SETTINGS).toEqual({
       theme: "carbon",
       clock: "24h",
       speed: "kmh",
       startPage: "recap",
-      recapFilter: "classic",
-      trendsFilter: "classic",
+      trendsPicks: null,
       trendsWindow: "auto",
       remarks: true,
       moodLine: true,
@@ -36,12 +35,12 @@ describe("settingsPatch", () => {
   });
 
   test("query strings become typed values", () => {
-    expect(settingsPatch.parse({ trendsWindow: "50", remarks: "false", moodLine: "true", autoSeasons: "false", trendsFilter: "duel" })).toEqual({
+    expect(settingsPatch.parse({ trendsWindow: "50", remarks: "false", moodLine: "true", autoSeasons: "false", trendsPicks: "13,11" })).toEqual({
       trendsWindow: 50,
       remarks: false,
       moodLine: true,
       autoSeasons: false,
-      trendsFilter: "duel",
+      trendsPicks: ["11", "13"],
     });
   });
 
@@ -56,10 +55,12 @@ describe("settingsPatch", () => {
       { remarks: "yes" },
       { autoSeasons: "1" },
       { theme: "midnight" },
-      { recapFilter: "13" },
-      { recapFilter: "everything" },
-      { trendsFilter: "ranked" },
-      { trendsFilter: "casual" },
+      { recapFilter: "classic" },
+      { trendsFilter: "classic" },
+      { trendsPicks: "everything" },
+      { trendsPicks: "null" },
+      { trendsPicks: "" },
+      { trendsPicks: "13,38" },
       { clock: "24H" },
       { colour: "red" },
       {},
@@ -68,9 +69,16 @@ describe("settingsPatch", () => {
   });
 });
 
-describe("pageFilter", () => {
-  test("the six scope values, in the Settings row order", () => {
-    expect(pageFilter.options).toEqual(["classic", "duel", "extra", "classic-ranked", "classic-casual", "private"]);
+describe("trendsPicks", () => {
+  test("stored as a list of picks, or null before any save; an empty list and anything that isn't a pick are refused", () => {
+    const field = settingsSchema.shape.trendsPicks;
+    expect(field.parse(null)).toBeNull();
+    expect(field.parse(["11", "extra"])).toEqual(["11", "extra"]);
+    for (const bad of [[], ["12"], ["classic"], "11", [11]]) expect(field.safeParse(bad).success, JSON.stringify(bad)).toBe(false);
+  });
+
+  test("the query value is the picks joined by commas, put in list order", () => {
+    expect(picksParam.parse("private,2")).toEqual(["2", "private"]);
   });
 });
 

@@ -13,6 +13,7 @@ import type { SeasonNumbers } from "../recap";
 import type { RecapCards } from "../recap-cards";
 import type { RecapClaim } from "../recap-claims";
 import type { TrendStats } from "../trends";
+import { modePick } from "./settings";
 
 const counted = z.object({ goals: z.number(), assists: z.number(), saves: z.number(), shots: z.number(), demos: z.number(), score: z.number() });
 const countedOrNull = z.object({
@@ -177,27 +178,28 @@ export const monthsResponse = z.object({
 });
 
 /**
- * `running`: the current session has a match you played, in any playlist. `session`: that session under the
- * Recap default from Settings, with no teammate filter; null when nothing in it is under that default.
+ * `running`: the current session has a match you played, in any playlist. `session`: that session under
+ * Everything with no teammate filter, as Recap opens; null when it lists none of its matches.
  */
 export const currentResponse = z.object({ running: z.boolean(), session: sessionSummarySchema.nullable() });
 
 /**
- * The newest session under the filter, and every playlist you've played, so an empty history and a narrow filter
- * can be told apart. `newer` is the newest session another pick covers, when it's newer than that one: `filter`
- * is the pick's query value and `matches` counts what it opens.
+ * The newest session under the filters. `newer` is the newest one Everything lists under the same teammate filter,
+ * when it's newer than that; `matches` counts what it lists there. The rest covers every match you played, whatever
+ * the filters: the playlists (so an empty history and a narrow filter can be told apart), the mode with most matches
+ * and every two friends who were ever on your team together.
  */
 export const latestResponse = z.object({
   session: sessionSummarySchema.nullable(),
   playlistsPresent: z.array(z.number()),
-  newer: z.object({ key: z.string(), day: z.string(), startedAt: z.number(), matches: z.number(), filter: z.string() }).nullable(),
+  mostPlayed: modePick.nullable(),
+  friendPairs: z.array(z.tuple([z.string(), z.string()])),
+  newer: z.object({ key: z.string(), day: z.string(), startedAt: z.number(), matches: z.number() }).nullable(),
   /**
-   * The newest session with a hidden match or a pick, when it has no pick and is newer than `session`; whatever the
-   * teammate filter, since with no counted match a scope pick offers no friend there. `matches` counts its hidden ones.
+   * The newest session with a hidden or listed match, when Everything lists none of it and it's newer than `session`;
+   * whatever the teammate filter, since no friend can be picked there. `matches` counts its hidden ones.
    */
   hiddenOnly: z.object({ key: z.string(), day: z.string(), startedAt: z.number(), matches: z.number() }).nullable(),
-  /** Played matches with the teammate filter's friends in Friends' set but outside the pick, over all history; 0 unless it names friends. */
-  withElsewhere: z.number(),
 });
 
 export const sessionDetailResponse = z.object({
@@ -216,8 +218,8 @@ export const sessionDetailResponse = z.object({
   withElsewhere: z.number(),
   aggregate: aggregateSchema,
   byPlaylist: z.array(z.object({ playlistId: z.number().nullable(), aggregate: aggregateSchema })),
-  /** Every playlist you played in the session, whatever the filter, for the dropdown. */
-  playlistsPresent: z.array(z.number()),
+  /** Every match of yours in the session whatever the filters, oldest first, with the friends on your team: what the filters could show here. */
+  played: z.array(z.object({ playlistId: z.number().nullable(), friends: z.array(z.string()) })),
   /** Friends on your team in the session's matches under the playlist filter (not the teammate filter), by name. */
   friendsPresent: z.array(z.object({ id: z.string(), name: z.string() })),
   /**

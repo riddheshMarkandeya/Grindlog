@@ -1,4 +1,5 @@
 import { mkdtempSync, rmSync } from "node:fs";
+import { CLASSIC, DUELS, EXTRA_MODES } from "../../shared/testing";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "vitest";
@@ -95,7 +96,7 @@ describe("the counted set", () => {
     const got = recap.get(1);
     if (got?.state !== "ready") throw new Error(`expected ready, got ${String(got?.state)}`);
     expect(got.counted).toBe(30);
-    const trends = (["classic", "duel", "extra"] as const).map((f) => pages.period({ kind: "season", id: 1 }, f, "auto")?.aggregate);
+    const trends = [CLASSIC, DUELS, EXTRA_MODES].map((f) => pages.period({ kind: "season", id: 1 }, f, "auto")?.aggregate);
     const total = (pick: (a: NonNullable<(typeof trends)[number]>) => number | null) => trends.reduce((s, a) => s + (a ? (pick(a) ?? 0) : 0), 0);
     expect(got.numbers).toMatchObject({
       matches: total((a) => a.matches),
@@ -284,7 +285,7 @@ describe("the recap log line", () => {
           season_recap_records: 1,
           season_recap_claims: 1,
           season_range: 1,
-          playlist_filters: 5,
+          playlist_filters: 6,
           local_day: 1,
           clutch_goal_order: 2,
           clutch_one_goal: 1,

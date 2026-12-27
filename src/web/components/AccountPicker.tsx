@@ -33,7 +33,7 @@ export function AccountPicker() {
   };
   return (
     <div className={styles.picker}>
-      <Select label={{ text: "Account", hidden: true }} value={picked ?? picker.value} groups={[{ label: null, options: picker.options }]} onChange={save} />
+      <Select label="Account" value={picked ?? picker.value} options={picker.options} onChange={save} />
       {/* No tick: the pages refetching is the feedback. A failure says so, with a retry. */}
       <SaveStatus m={{ ...m, isSuccess: false }} retry={() => { if (m.variables?.account !== undefined) save(m.variables.account); }} />
     </div>

@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
+import { CLASSIC_RANKED } from "../../shared/testing";
 import { dayStart, shiftDay, type Season } from "../../shared/periods";
 import type { PeriodView } from "../../shared/schemas/responses";
 import type { TrendStats } from "../../shared/trends";
-import { autoNote, bandGeometry, rangeText, rangeTitle, teamSizeNote, bucketHref, bucketLabel, chartMode, chartSummary, LINE_PAD, modeText, linePoints, lineGeometry, seasonMarks, tweenPoints, wlEnds, wlGeometry, wlLabel, wlRecord, type LinePoint } from "./trend-chart";
+import { autoNote, bandGeometry, rangeText, rangeTitle, noRangeNote, bucketHref, bucketLabel, chartMode, chartSummary, LINE_PAD, modeText, linePoints, lineGeometry, seasonMarks, tweenPoints, wlEnds, wlGeometry, wlLabel, wlRecord, type LinePoint } from "./trend-chart";
 import type { TrendsState } from "./trends";
 
 type ViewBucket = PeriodView["buckets"][number];
@@ -308,23 +309,23 @@ describe("the W/L chart", () => {
 });
 
 describe("where a bucket goes", () => {
-  const state: TrendsState = { spec: { kind: "last30" }, filter: "classic-ranked", teammate: "anyone", metric: "saves", year: 2025, x: "date" };
+  const state: TrendsState = { spec: { kind: "last30" }, filter: CLASSIC_RANKED, teammate: "anyone", metric: "saves", year: 2025, x: "date" };
 
   test("a day opens its session's recap under the filter; an empty one goes nowhere", () => {
     const bs = days("2026-10-12", [3, 0]);
-    expect(bucketHref(first(bs), "day", state)).toBe("/recap/s-2026-10-12?filter=classic-ranked");
+    expect(bucketHref(first(bs), "day", state)).toBe("/recap/s-2026-10-12?filter=11,13");
     expect(bucketHref(first(bs.slice(1)), "day", state)).toBeNull();
   });
 
   test("a day's recap keeps the teammate filter, encoded", () => {
     const bs = days("2026-10-12", [3]);
-    expect(bucketHref(first(bs), "day", { ...state, teammate: { friends: ["Epic|sam|0"] } })).toBe("/recap/s-2026-10-12?filter=classic-ranked&with=Epic%7Csam%7C0");
+    expect(bucketHref(first(bs), "day", { ...state, teammate: { friends: ["Epic|sam|0"] } })).toBe("/recap/s-2026-10-12?filter=11,13&with=Epic%7Csam%7C0");
   });
 
   test("a week or month opens that period on Trends, the year and x axis reset", () => {
     const b = first(days("2026-10-12", [3]));
-    expect(bucketHref({ ...b, session: null }, "week", state)).toBe("/trends?kind=week&day=2026-10-12&filter=classic-ranked&metric=saves");
-    expect(bucketHref({ ...b, day: "2026-10-01", session: null }, "month", state)).toBe("/trends?kind=month&day=2026-10-01&filter=classic-ranked&metric=saves");
+    expect(bucketHref({ ...b, session: null }, "week", state)).toBe("/trends?kind=week&day=2026-10-12&filter=11%2C13&metric=saves");
+    expect(bucketHref({ ...b, day: "2026-10-01", session: null }, "month", state)).toBe("/trends?kind=month&day=2026-10-01&filter=11%2C13&metric=saves");
   });
 });
 
@@ -354,22 +355,17 @@ describe("tweenPoints", () => {
   });
 });
 
-describe("teamSizeNote", () => {
-  const note = "These matches mix 2v2 and 3v3, which run different per-game numbers, so the mix moves this line as well as your form. Pick one playlist to compare like with like.";
-  test("on a per-game metric over matches that mix team sizes", () => {
-    expect(teamSizeNote("goals", [11, 13])).toBe(note);
-    expect(teamSizeNote("demosTaken", [2, 3, 12])).toBe(note);
-    expect(teamSizeNote("saves", [4, 15])).toBe("These matches mix 3v3 and 4v4, which run different per-game numbers, so the mix moves this line as well as your form. Pick one playlist to compare like with like.");
-    expect(teamSizeNote("shots", [17, 15, 4])).toMatch(/^These matches mix 2v2, 3v3 and 4v4, /);
+describe("noRangeNote", () => {
+  test("a mix says which kinds it mixes", () => {
+    expect(noRangeNote("goals", [11, 13])).toBe("No chance range on this line: it needs one kind and size of match, and these mix 2v2 and 3v3.");
+    expect(noRangeNote("saves", [1, 53])).toMatch(/these mix 1v1 and Honor Duel\.$/);
   });
-  test("none on a rate, or over one team size", () => {
-    expect(teamSizeNote("win", [11, 13])).toBeNull();
-    expect(teamSizeNote("shooting", [11, 13])).toBeNull();
-    expect(teamSizeNote("goals", [11, 2])).toBeNull();
-    expect(teamSizeNote("goals", [17, 63])).toBeNull();
-    expect(teamSizeNote("goals", [])).toBeNull();
+  test("private matches alone have no known size", () => {
+    expect(noRangeNote("goals", [6])).toBe("No chance range on this line: private matches have no fixed team size.");
   });
-  test("By match says why the line has no chance range", () => {
-    expect(teamSizeNote("goals", [11, 13], "match")).toBe("These matches mix 2v2 and 3v3, which run different per-game numbers, so the mix moves this line as well as your form. Pick one playlist to compare like with like and to see the line's chance range.");
+  test("none where the range shows, or with no matches", () => {
+    expect(noRangeNote("win", [11, 13])).toBeNull();
+    expect(noRangeNote("goals", [11, 2])).toBeNull();
+    expect(noRangeNote("goals", [])).toBeNull();
   });
 });

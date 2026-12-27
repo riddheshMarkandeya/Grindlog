@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { CLASSIC, CLASSIC_RANKED } from "../../shared/testing";
 import type { ClutchView } from "../../shared/schemas/responses";
 import { clutchTiles, rungLabel, swingLink } from "./clutch";
 
@@ -123,19 +124,19 @@ test("rung labels in words", () => {
 
 describe("swingLink", () => {
   test("the best comeback opens its match", () => {
-    expect(swingLink(view(), "down", "classic-ranked", "anyone")).toEqual({ text: "Best: won 5–4 from 0–4", path: "/recap/S1/match/B?filter=classic-ranked" });
+    expect(swingLink(view(), "down", CLASSIC_RANKED, "anyone")).toEqual({ text: "Best: won 5–4 from 0–4", path: "/recap/S1/match/B?filter=11,13" });
   });
 
   test("the worst collapse keeps the With filter", () => {
-    expect(swingLink(view(), "up", "classic", { friends: ["Epic|sam|0"] })).toEqual({
+    expect(swingLink(view(), "up", CLASSIC, { friends: ["Epic|sam|0"] })).toEqual({
       text: "Worst: lost 3–4 after leading 2–0",
-      path: "/recap/S2/match/W?filter=classic&with=Epic%7Csam%7C0",
+      path: "/recap/S2/match/W?filter=2,11,3,13&with=Epic%7Csam%7C0",
     });
   });
 
   test("no link with no swing, or no session to open it in (it would open the latest recap)", () => {
-    expect(swingLink(view({ best: null }), "down", "classic-ranked", "anyone")).toBeNull();
+    expect(swingLink(view({ best: null }), "down", CLASSIC_RANKED, "anyone")).toBeNull();
     const orphan = view().worst;
-    expect(swingLink(view({ worst: orphan && { ...orphan, sessionKey: null } }), "up", "classic-ranked", "anyone")).toBeNull();
+    expect(swingLink(view({ worst: orphan && { ...orphan, sessionKey: null } }), "up", CLASSIC_RANKED, "anyone")).toBeNull();
   });
 });

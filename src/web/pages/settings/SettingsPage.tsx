@@ -4,20 +4,17 @@
 // failed save leaves the old one. Each settings section resets to its defaults. A sticky list of
 // links jumps to each section.
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { pageFilter, THEMES, type Settings, type SettingsPatch } from "../../../shared/schemas/settings";
+import { THEMES, type Settings, type SettingsPatch } from "../../../shared/schemas/settings";
 import { cx } from "../../components/cx";
 import { EmptyState } from "../../components/EmptyState";
 import { useIndicator } from "../../components/useIndicator";
 import { useNow } from "../../components/useNow";
-import { filterLabel } from "../../logic/filter-options";
 import { clockOrDay, SPEED_LABEL } from "../../logic/format";
-import { WHAT_COUNTS } from "../../logic/recap";
 import type { UpdateResponse } from "../../../shared/schemas/responses";
 import { lastApplyLink, lastApplyText } from "../../../shared/update-text";
 import { useAutostart, useCheckForUpdates, useInstallUpdate, useSetAutoApply, useSetAutostart, useSettings, useSettingsQuery, useUpdate } from "../../queries";
 import { ApiError, codeOf } from "../../api";
 import { SaveStatus, type SaveState } from "../../components/SaveStatus";
-import { Select } from "../../components/Select";
 import { Section, SECTIONS, TableState, useSave } from "./parts";
 import { SeasonsSection } from "./SeasonsSection";
 import styles from "./Settings.module.css";
@@ -96,11 +93,6 @@ function Segments({ labelId, value, children }: GroupProps) {
 function Switch({ labelId, checked, disabled = false, onToggle }: { labelId: string; checked: boolean; disabled?: boolean; onToggle: (on: boolean) => void }) {
   return <input type="checkbox" role="switch" className={styles.switch} aria-labelledby={labelId} checked={checked} disabled={disabled} onChange={(e) => { onToggle(e.target.checked); }} />;
 }
-const FILTER_OPTIONS = [{ label: null, options: pageFilter.options.map((f) => ({ value: f, label: filterLabel(f) })) }];
-
-function FilterSelect({ labelId, value, onPick }: { labelId: string; value: Settings["recapFilter"]; onPick: (f: Settings["recapFilter"]) => void }) {
-  return <Select label={{ labelledBy: labelId }} value={value} groups={FILTER_OPTIONS} onChange={(v) => { onPick(pageFilter.parse(v)); }} />;
-}
 
 const THEME_NAMES: Record<Settings["theme"], string> = { carbon: "Carbon", slate: "Slate", oled: "OLED" };
 
@@ -124,14 +116,6 @@ function Form({ s }: { s: Settings }) {
         <Row label="Start page" help="Where the dashboard opens." labelId={id("start")}>
           {(save) => <Choice labelId={id("start")} name="startPage" value={s.startPage} options={[["recap", "Recap"], ["trends", "Trends"]]} onPick={(startPage) => { save({ startPage }); }} />}
         </Row>
-        <Row label="Recap playlist" help="The recap's filter when you open it." labelId={id("recapFilterL")}>
-          {(save) => <FilterSelect labelId={id("recapFilterL")} value={s.recapFilter} onPick={(recapFilter) => { save({ recapFilter }); }} />}
-        </Row>
-        <Row label="Trends playlist" help="The Trends filter when you open it." labelId={id("trendsFilterL")}>
-          {(save) => <FilterSelect labelId={id("trendsFilterL")} value={s.trendsFilter} onPick={(trendsFilter) => { save({ trendsFilter }); }} />}
-        </Row>
-        {/* What either playlist pick can count, under both rows. */}
-        <div className={styles.counts}><p className={styles.help}>{WHAT_COUNTS}</p></div>
       </Section>
       <Section anchor="remarks" title="Remarks" reset={{ id: "remarks", s }}>
         <Row label="Show remarks" help="The mood line and quip, on the recap and the share card." labelId={id("remarks")}>

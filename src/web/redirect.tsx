@@ -15,8 +15,8 @@ export function redirect(navigate: NavigateFunction, to: string, rendered: Pick<
   void navigate(to, { ...opts, replace: true });
 }
 
-/** `<Navigate replace>` with the check above. */
-export function Redirect({ to }: { to: string }) {
+/** `<Navigate replace>` with the check above; `state` is the navigation state to arrive with. */
+export function Redirect({ to, state }: { to: string; state?: unknown }) {
   const navigate = useNavigate();
   const rendered = useLocation();
   // Once per target and location: StrictMode's second effect run would find the URL already moved
@@ -26,7 +26,7 @@ export function Redirect({ to }: { to: string }) {
     const key = `${to} ${where(rendered)}`;
     if (fired.current === key) return;
     fired.current = key;
-    redirect(navigate, to, rendered);
-  }, [navigate, to, rendered]);
+    redirect(navigate, to, rendered, { state });
+  }, [navigate, to, rendered, state]);
   return null;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { PLAYLISTS, TIMELINE_PLAYLISTS, isMapped, playlistInfo, teamSizesOf, type PlaylistScope } from "./playlists";
+import { PLAYLISTS, TIMELINE_PLAYLISTS, isMapped, playlistInfo, TEAM_SIZE, type PlaylistScope } from "./playlists";
 
 describe("playlistInfo", () => {
   test("known ids", () => {
@@ -72,22 +72,8 @@ describe("TIMELINE_PLAYLISTS", () => {
   });
 });
 
-describe("teamSizesOf", () => {
-  test("the distinct team sizes, smallest first", () => {
-    expect(teamSizesOf([11, 13, 11, 2])).toEqual([2, 3]);
-    expect(teamSizesOf([11, 2])).toEqual([2]);
-    expect(teamSizesOf([12])).toEqual([3]);
-  });
-  test("Extra mixes sizes too: Hoops and Heatseeker are 2v2, Snow Day 3v3, Quads 4v4", () => {
-    expect(teamSizesOf([17, 63, 27])).toEqual([2]);
-    expect(teamSizesOf([17, 15])).toEqual([2, 3]);
-    expect(teamSizesOf([4, 18, 28, 23, 29, 30])).toEqual([3, 4]);
-  });
-  test("ids without a fixed size are left out", () => {
-    expect(teamSizesOf([6, 999])).toEqual([]);
-  });
-  test("duels are one size", () => {
-    expect(teamSizesOf([1, 10, 53])).toEqual([1]);
-    expect(teamSizesOf([])).toEqual([]);
+describe("TEAM_SIZE", () => {
+  test("every playlist that counts toward stats has one; private and unknown ones don't", () => {
+    for (const [id, { scope }] of Object.entries(PLAYLISTS)) expect(id in TEAM_SIZE, id).toBe(["classic", "duel", "extra"].includes(scope));
   });
 });
